@@ -599,3 +599,8 @@ You don't hold the permissions this app requires.,Je hebt niet de machtigingen d
 You don't hold any of the requested permissions,Je hebt geen van de gevraagde machtigingen
 {0} will lose access right away.,{0} verliest meteen de toegang.
 Global permissions,Algemene machtigingen
+Manage installations,Installaties beheren
+Installations,Installaties
+Read events,Events lezen
+Read the team's event log and manage event cursors,Het eventlog van het team lezen en eventcursors beheren
+List\, create\, and delete installations and installation tokens,Installaties en installation tokens weergeven\, aanmaken en verwijderen

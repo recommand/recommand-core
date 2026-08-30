@@ -21,6 +21,13 @@ export type AuthenticatedUserContext = {
     };
     team: Team | null;
     teamId: string | null;
+    installation: {
+      id: string;
+      teamId: string;
+    } | null;
+    service: {
+      id: string;
+    } | null;
     apiKey: {
       id: string;
       teamId: string;
@@ -209,6 +216,8 @@ export type TeamAccessOptions = {
    * to send it. Every route accepts the header either way.
    */
   documentTeamHeader?: boolean;
+  /** Only an installation token passes. */
+  installationOnly?: boolean;
 };
 
 /**
@@ -267,8 +276,8 @@ export type TeamAccess = { allowed: true } | { allowed: false; reason: TeamAcces
  * Decides whether a verified session may act on a team. An OAuth access token
  * reaches the teams of its grant while its user is still a member, never through
  * admin access. A credential bound to a team (an API key or an integration
- * token) reaches only that team, any other session only the teams its user is a
- * member of. Admins reach every team.
+ * token) reaches only that team, a service session every team, any other session
+ * only the teams its user is a member of. Admins reach every team.
  */
 export const checkTeamAccess = async (c: Context, teamId: string): Promise<TeamAccess> => {
   const user: { id: string | null; isAdmin: boolean } | null = c.get("user");
@@ -289,6 +298,11 @@ export const checkTeamAccess = async (c: Context, teamId: string): Promise<TeamA
   const credentialTeamId: string | null = c.get("teamId");
   if (credentialTeamId) {
     return credentialTeamId === teamId ? { allowed: true } : { allowed: false, reason: "team_id_mismatch" };
+  }
+
+  // A service session acts on the team the request names
+  if (c.get("service")) {
+    return { allowed: true };
   }
 
   if (!user?.id) {
@@ -408,6 +422,20 @@ export function requireTeamAccess(options: TeamAccessOptions = {}) {
       // can't tell anyone else whether that team holds what the path names
       if (headerTeamId && namedTeamId && headerTeamId !== namedTeamId) {
         return refuseTeamMismatch(c);
+      }
+
+      if (options.installationOnly && !c.get("installation")) {
+        await audit(c, {
+          action: "authorize",
+          subsystem: "core.team_access",
+          outcome: "denied",
+          objectType: "core.team",
+          objectId: teamId,
+          teamId,
+          reasonCode: "installation_required",
+        });
+
+        return c.json(actionFailure("Only an installation token can use this endpoint"), 403);
       }
 
       const team = await getTeam(teamId);

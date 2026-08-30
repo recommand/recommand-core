@@ -16,6 +16,8 @@ import account from "./api/account";
 import teamLogo from "./api/team-logo";
 import manifest from "./api/manifest";
 import rules from "./api/rules";
+import installations from "./api/installations";
+import events from "./api/events";
 import { initializeApiKeyCronJobs } from "./data/api-key-cron";
 import { initializeIdempotencyKeyCronJobs } from "./data/idempotency-keys-cron";
 import { initializeOAuthClientCronJobs } from "./data/oauth-client-cron";
@@ -61,5 +63,7 @@ server.route("/", account);
 server.route("/", teamLogo);
 server.route("/", manifest);
 server.route("/", rules);
+server.route("/", installations);
+server.route("/", events);
 
 export default server;

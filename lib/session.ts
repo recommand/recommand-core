@@ -5,6 +5,14 @@ import {
   deleteCookie,
 } from "@recommand/lib/api/cookie";
 import { checkApiKey, getApiKey, type ApiKey } from "@core/data/api-keys";
+import {
+  getValidInstallation,
+  INSTALLATION_TOKEN_TYPE,
+} from "@core/data/installations";
+import {
+  isValidServiceToken,
+  SERVICE_TOKEN_TYPE,
+} from "@core/data/service-principals";
 import { verify, sign } from "./jwt";
 import { addMilliseconds } from "date-fns";
 import { db } from "@recommand/db";
@@ -81,6 +89,15 @@ const setSessionCookie = async (c: Context, sessionId: string, user: SessionUser
   });
 };
 
+export type InstallationSession = {
+  id: string;
+  teamId: string;
+};
+
+export type ServiceSession = {
+  id: string;
+};
+
 export type Session = {
   userId: string | null;
   isAdmin: boolean;
@@ -88,6 +105,8 @@ export type Session = {
   apiKey: ApiKey | null;
   teamId: string | null;
   grant?: RequestGrant | null;
+  installation?: InstallationSession | null;
+  service?: ServiceSession | null;
 }
 export type SessionVerificationExtension = (c: Context) => Promise<Session | null>;
 export type AuthenticationMethod = "cookie" | "apiKey" | "extension" | "oauth";
@@ -160,6 +179,9 @@ export async function verifySession(c: Context, extensions: SessionVerificationE
   } else {
     c.set("apiKey", null);
   }
+
+  c.set("installation", result.installation ?? null);
+  c.set("service", result.service ?? null);
 
   // Add teamId to context
   if (result.teamId) {
@@ -321,8 +343,50 @@ async function verifyJwtAuth(c: Context): Promise<Session | null> {
   }
 
   const jwtPayload = await verify(encodedCredentials);
-  if (!jwtPayload?.sub || !jwtPayload.jti || !jwtPayload.teamId) {
+  if (!jwtPayload?.sub || !jwtPayload.jti) {
     return null;
+  }
+
+  if (jwtPayload.tokenType === SERVICE_TOKEN_TYPE) {
+    if (!isValidServiceToken(jwtPayload.sub as string, jwtPayload.jti)) {
+      return null;
+    }
+
+    return {
+      userId: null,
+      isAdmin: false,
+      language: "en",
+      apiKey: null,
+      teamId: null,
+      service: { id: jwtPayload.sub as string },
+    };
+  }
+
+  if (!jwtPayload.teamId) {
+    return null;
+  }
+
+  if (jwtPayload.tokenType === INSTALLATION_TOKEN_TYPE) {
+    const installation = await getValidInstallation(
+      jwtPayload.sub as string,
+      jwtPayload.jti as string,
+      jwtPayload.teamId as string
+    );
+    if (!installation) {
+      return null;
+    }
+
+    return {
+      userId: null,
+      isAdmin: false,
+      language: "en",
+      apiKey: null,
+      teamId: installation.teamId,
+      installation: {
+        id: installation.id,
+        teamId: installation.teamId,
+      },
+    };
   }
 
   // Cross-check the JWT with the database to ensure it has not been revoked and is fully valid

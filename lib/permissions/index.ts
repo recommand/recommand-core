@@ -143,6 +143,33 @@ registerPermission({
   scope: "global",
 });
 
+registerPermission({
+  // An app could create an installation of its own and keep access after it's disconnected
+  delegation: "never",
+  description: "List, create, and delete installations and installation tokens",
+  hasAdminPrerequisite: false,
+  id: "core.installations.manage",
+  isAddedOnTeamCreation: true,
+  name: "Manage installations",
+  prerequisiteActorPermissionIds: ["core.team.manage"],
+  resource: "Installations",
+  scope: "team",
+});
+
+registerPermission({
+  delegation: "never",
+  description: "Read the team's event log and manage event cursors",
+  hasAdminPrerequisite: false,
+  id: "core.events.read",
+  isAddedOnTeamCreation: false,
+  name: "Read events",
+  prerequisiteActorPermissionIds: ["core.installations.manage"],
+  resource: "Installations",
+  scope: "team",
+});
+
+export const DEFAULT_INSTALLATION_PERMISSION_IDS = ["core.events.read"];
+
 // Every member could use these routes before they required a permission, so every member gets them
 [
   // An app could create a key of its own and keep access after it's disconnected

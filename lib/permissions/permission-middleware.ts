@@ -17,10 +17,20 @@ import { getDelegablePermission } from "@core/lib/permissions";
 import { hasRequestGlobalPermission } from "@core/lib/permissions/request-global-permission";
 
 /**
- * Who a request acts as in a team, for a permission check: its OAuth grant, its
- * API key, or else its user.
+ * Who a request acts as in a team, for a permission check: its service, its
+ * installation, its OAuth grant, its API key, or else its user.
  */
 export const requestPrincipal = (c: Context, user: { id: string; isAdmin: boolean }, teamId: string): ActorPrincipal => {
+  const service = c.get("service");
+  if (service) {
+    return { serviceId: service.id, type: "service" as const };
+  }
+
+  const installation = c.get("installation");
+  if (installation) {
+    return { installationId: installation.id, type: "installation" as const };
+  }
+
   const apiKey = c.get("apiKey");
   const grant = c.get("grant");
 
@@ -31,7 +41,7 @@ export const requestPrincipal = (c: Context, user: { id: string; isAdmin: boolea
       : { type: "user" as const, userId: user.id };
 };
 
-/** Whether the request's user, or the API key or OAuth grant it authenticated with, holds the team permission in its team. */
+/** Whether the request's user, or the credential it authenticated with, holds the team permission in its team. */
 export const hasRequestPermission = async <E extends AuthenticatedUserContext>(c: Context<E>, permissionId: string) => {
   const user = c.var.user;
   const teamId = c.get("team")?.id;
@@ -67,7 +77,7 @@ export const listRequestTeams = async <E extends AuthenticatedUserContext>(c: Co
 };
 
 /**
- * Lets the request through when its user, or the API key or OAuth grant it authenticated with, holds the team permission.
+ * Lets the request through when its user, or the credential it authenticated with, holds the team permission.
  * The operation's OpenAPI description gains the 403, which names the permission, and lists the permission on
  * its `httpBasic` and `jwt` security requirements, and on `oauth2` when an app can be granted it. A route that sets
  * its own `security` must do so before this middleware, since a later description replaces it.

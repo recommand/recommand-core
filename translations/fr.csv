@@ -599,3 +599,8 @@ You don't hold the permissions this app requires.,Vous ne disposez pas des autor
 You don't hold any of the requested permissions,Vous ne disposez d'aucune des autorisations demandées
 {0} will lose access right away.,{0} perdra immédiatement l'accès.
 Global permissions,Autorisations globales
+Manage installations,Gérer les installations
+Installations,Installations
+Read events,Lire les événements
+Read the team's event log and manage event cursors,Lire le journal d'événements de l'équipe et gérer les curseurs d'événements
+List\, create\, and delete installations and installation tokens,Répertorier\, créer et supprimer des installations et des jetons d'installation

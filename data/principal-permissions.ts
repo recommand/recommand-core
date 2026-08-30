@@ -1,12 +1,15 @@
 import { listGrantGlobalPermissionIds, listGrantPermissionIds } from "@core/data/oauth-grants";
 import { principalGlobalPermissions, principalPermissions } from "@core/db/schema";
-import { getDelegablePermission, getRegisteredPermission } from "@core/lib/permissions";
+import { getDelegablePermission, getRegisteredPermission, getRegisteredPermissionsByScope } from "@core/lib/permissions";
 import { db } from "@recommand/db";
 import { and, eq, inArray } from "drizzle-orm";
 import type { PermissionReader } from "./permissions";
+import { serviceHasPermission } from "./service-principals";
 import {
+  getGrantablePermissions,
   hasGlobalPermission,
   hasPermission,
+  InvalidPermissionScopeError,
   listExplicitGlobalPermissionIds,
   listMemberTeamPermissionIds,
   listOwnerGlobalPermissionIds,
@@ -19,7 +22,9 @@ export type ActorPrincipal =
   | { type: "user"; userId: string }
   | { apiKeyId: string; ownerIsAdmin: boolean; ownerUserId: string; teamId: string; type: "api_key" }
   // `permissionIds`: what the grant holds in the team, when the request already loaded it
-  | { globalPermissionIds?: string[]; grantId: string; permissionIds?: string[]; type: "oauth_grant"; userId: string };
+  | { globalPermissionIds?: string[]; grantId: string; permissionIds?: string[]; type: "oauth_grant"; userId: string }
+  | { installationId: string; type: "installation" }
+  | { serviceId: string; type: "service" };
 
 export const hasPrincipalPermission = async (
   principal: ActorPrincipal,
@@ -66,6 +71,14 @@ export const hasPrincipalPermission = async (
     return (await listMemberTeamPermissionIds(principal.userId, teamId)).includes(permissionId);
   }
 
+  if (principal.type === "installation") {
+    return (await listInstallationPermissionIds(principal.installationId, teamId)).includes(permissionId);
+  }
+
+  if (principal.type === "service") {
+    return getRegisteredPermission(permissionId)?.scope === "team" && serviceHasPermission();
+  }
+
   throw new Error("Invalid principal type");
 };
 
@@ -93,6 +106,14 @@ export const listPrincipalTeamPermissionIds = async (principal: ActorPrincipal, 
     return stored.filter((permissionId) => getRegisteredPermission(permissionId)?.scope === "team" && owned.includes(permissionId));
   }
 
+  if (principal.type === "installation") {
+    return listInstallationPermissionIds(principal.installationId, teamId);
+  }
+
+  if (principal.type === "service") {
+    return serviceHasPermission() ? getRegisteredPermissionsByScope("team").map((permission) => permission.id) : [];
+  }
+
   const [granted, held] = await Promise.all([
     principal.permissionIds ?? listGrantPermissionIds(principal.grantId).then((byTeam) => byTeam.get(teamId) ?? []),
     listMemberTeamPermissionIds(principal.userId, teamId),
@@ -111,7 +132,8 @@ export const hasPrincipalGlobalPermission = async (principal: ActorPrincipal, pe
     return hasGlobalPermission(principal.userId, permissionId);
   }
 
-  if (getRegisteredPermission(permissionId)?.scope !== "global") {
+  // A service or an installation only acts in a team
+  if (principal.type === "service" || principal.type === "installation" || getRegisteredPermission(permissionId)?.scope !== "global") {
     return false;
   }
 
@@ -135,7 +157,7 @@ export const hasPrincipalGlobalPermission = async (principal: ActorPrincipal, pe
   return hasGlobalPermission(principal.ownerUserId, permissionId);
 };
 
-export type PrincipalType = "api_key" | "oauth_grant";
+export type PrincipalType = "api_key" | "installation" | "oauth_grant";
 export type PrincipalPermission = typeof principalPermissions.$inferSelect;
 
 // A key's permissions are stored in its own team and apply wherever the key may
@@ -239,6 +261,12 @@ export const listPrincipalPermissionsForIds = async (
     ])
   );
 };
+
+/** The team permissions an installation holds in a team. */
+const listInstallationPermissionIds = async (installationId: string, teamId: string) =>
+  ((await listPrincipalPermissionsForIds("installation", [installationId], teamId)).get(installationId) ?? []).filter(
+    (permissionId) => getRegisteredPermission(permissionId)?.scope === "team"
+  );
 
 export const hasStoredPrincipalPermission = async (
   principalType: PrincipalType,
@@ -344,6 +372,62 @@ export const setPrincipalPermissions = async (input: {
           permissionId,
           principalId: input.principalId,
           principalType: input.principalType,
+        }))
+      );
+    }
+
+    return uniqueIds;
+  };
+
+  return executor ? write(executor) : db.transaction(write);
+};
+
+/**
+ * Replaces the team permissions of an installation. It has no owner whose permissions limit it, so
+ * the actor has to be able to grant each of them.
+ */
+export const setInstallationPrincipalPermissions = async (input: {
+  actorUserId: string;
+  installationId: string;
+  permissionIds: string[];
+  teamId: string;
+}, executor?: PermissionWriter): Promise<string[]> => {
+  const uniqueIds = [...new Set(input.permissionIds)];
+  const grantableIds = new Set((await getGrantablePermissions(input.actorUserId, input.teamId)).map((permission) => permission.id));
+
+  uniqueIds.forEach((permissionId) => {
+    const permission = getRegisteredPermission(permissionId);
+    if (!permission) {
+      throw new PermissionNotRegisteredError(permissionId);
+    }
+
+    if (permission.scope !== "team") {
+      throw new InvalidPermissionScopeError(permissionId, "team", permission.scope ?? "team");
+    }
+
+    if (!grantableIds.has(permissionId)) {
+      throw new NotAuthorizedError("You don't have permission to grant this permission");
+    }
+  });
+
+  const write = async (tx: PermissionWriter) => {
+    await tx
+      .delete(principalPermissions)
+      .where(
+        and(
+          eq(principalPermissions.principalType, "installation"),
+          eq(principalPermissions.principalId, input.installationId),
+          eq(principalPermissions.teamId, input.teamId)
+        )
+      );
+    if (uniqueIds.length > 0) {
+      await tx.insert(principalPermissions).values(
+        uniqueIds.map((permissionId) => ({
+          grantedByUserId: input.actorUserId,
+          permissionId,
+          principalId: input.installationId,
+          principalType: "installation" as const,
+          teamId: input.teamId,
         }))
       );
     }

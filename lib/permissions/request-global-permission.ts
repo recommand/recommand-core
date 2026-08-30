@@ -11,7 +11,8 @@ export const hasRequestGlobalPermission = async <E extends AuthenticatedUserCont
   const apiKey = c.get("apiKey");
   const grant = c.get("grant");
   const user = c.var.user;
-  if (!user) {
+  // A service or an installation only acts in a team
+  if (!user || c.get("service") || c.get("installation")) {
     return false;
   }
 
