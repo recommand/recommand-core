@@ -21,6 +21,7 @@ import events from "./api/events";
 import { initializeApiKeyCronJobs } from "./data/api-key-cron";
 import { initializeIdempotencyKeyCronJobs } from "./data/idempotency-keys-cron";
 import { initializeOAuthClientCronJobs } from "./data/oauth-client-cron";
+import { initializeEventDataOffloadCronJobs } from "./data/event-data-offload";
 import { initializeRuleCronJobs } from "./data/rules/cron";
 import { initializeMetricsServer } from "./lib/metrics";
 import { ensureCliOAuthClient } from "./lib/oauth/cli-client";
@@ -49,6 +50,7 @@ export async function init(app: RecommandApp, server: Server) {
 
 export function start() {
   initializeMetricsServer(logger);
+  await initializeEventDataOffloadCronJobs(logger);
 }
 
 server.route("/", auth);
