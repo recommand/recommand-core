@@ -604,3 +604,7 @@ Installations,Installations
 Read events,Lire les événements
 Read the team's event log and manage event cursors,Lire le journal d'événements de l'équipe et gérer les curseurs d'événements
 List\, create\, and delete installations and installation tokens,Répertorier\, créer et supprimer des installations et des jetons d'installation
+Is more than,Est supérieur à
+Is at least,Est au moins
+Is less than,Est inférieur à
+Is at most,Est au plus

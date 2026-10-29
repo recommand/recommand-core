@@ -604,3 +604,7 @@ Installations,Installationen
 Read events,Ereignisse lesen
 Read the team's event log and manage event cursors,Das Ereignisprotokoll des Teams lesen und Ereignis-Cursor verwalten
 List\, create\, and delete installations and installation tokens,Installationen und Installation-Tokens auflisten\, erstellen und löschen
+Is more than,Ist größer als
+Is at least,Ist mindestens
+Is less than,Ist kleiner als
+Is at most,Ist höchstens

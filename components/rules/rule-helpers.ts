@@ -1,3 +1,4 @@
+import type { TranslationFunction } from "@core/lib/translations";
 import { z } from "zod";
 import type { EventFieldOperator, VersionedCondition } from "../../lib/rules/types";
 import type { RuleConditionRow } from "./types";
@@ -48,7 +49,7 @@ export function sortConditionRows<T extends Pick<RuleConditionRow, "path" | "ope
   rows: T[],
   fieldPaths: string[]
 ) {
-  const operatorOrder: EventFieldOperator[] = ["eq", "neq", "in", "notIn", "contains", "exists"];
+  const operatorOrder: EventFieldOperator[] = ["eq", "neq", "gt", "gte", "lt", "lte", "in", "notIn", "contains", "exists"];
   const rank = (path: string) => {
     const index = fieldPaths.indexOf(path);
     return index === -1 ? fieldPaths.length : index;
@@ -145,4 +146,29 @@ const urlSchema = z.string().url();
 /** Whether a webhook URL is one the rules API accepts. */
 export function isValidUrl(value: string) {
   return urlSchema.safeParse(value).success;
+}
+
+export function getConditionOperatorLabel(operator: EventFieldOperator, t: TranslationFunction) {
+  switch (operator) {
+    case "eq":
+      return t`Equals`;
+    case "neq":
+      return t`Doesn't equal`;
+    case "in":
+      return t`Is one of`;
+    case "notIn":
+      return t`Is not one of`;
+    case "contains":
+      return t`Contains`;
+    case "exists":
+      return t`Exists`;
+    case "gt":
+      return t`Is more than`;
+    case "gte":
+      return t`Is at least`;
+    case "lt":
+      return t`Is less than`;
+    case "lte":
+      return t`Is at most`;
+  }
 }
