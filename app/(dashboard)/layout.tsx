@@ -1,28 +1,19 @@
 import { AppSidebar } from '@core/components/app-sidebar';
 import { SidebarInset, SidebarProvider } from '@core/components/ui/sidebar';
+import { useSidebarOpen } from '@core/hooks/use-sidebar-open';
 import { useUser } from '@core/hooks/user';
 import { useUncompletedOnboardingSteps } from '@core/lib/onboarding-store';
 import { useIsNamingNewTeam } from '@core/lib/new-team-store';
 import NewTeamName from '@core/components/onboarding/new-team';
 import { useUIConfig } from '@core/lib/ui-config-store';
-import { useIsLargeScreen } from '@core/hooks/use-media-query';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Outlet } from 'react-router';
 import Onboarding from './onboarding';
 import { useBanners } from '@core/lib/banner-store';
 import { trackRecentTeams } from '@core/lib/recent-teams';
 
 export default function Layout() {
-  const defaultOpen = localStorage.getItem('sidebar_state') !== 'closed';
-  const [open, setOpen] = useState(defaultOpen);
-  // Below the large breakpoint the sidebar starts as icons, so the page keeps
-  // room for its content. Opening it there lasts until the window grows or
-  // shrinks past the breakpoint, and is not remembered as the user's choice.
-  const isLargeScreen = useIsLargeScreen();
-  const [isOpenOnSmallScreen, setIsOpenOnSmallScreen] = useState(false);
-  useEffect(() => {
-    setIsOpenOnSmallScreen(false);
-  }, [isLargeScreen]);
+  const sidebarOpen = useSidebarOpen();
   // Leaving or deleting a team goes back to the team used before it.
   useEffect(() => {
     trackRecentTeams();
@@ -44,19 +35,7 @@ export default function Layout() {
   }
 
   return (
-    <SidebarProvider
-      defaultOpen={defaultOpen}
-      open={isLargeScreen ? open : isOpenOnSmallScreen}
-      theme={sidebarTheme}
-      onOpenChange={(open) => {
-        if (!isLargeScreen) {
-          setIsOpenOnSmallScreen(open);
-          return;
-        }
-        localStorage.setItem('sidebar_state', open ? 'open' : 'closed');
-        setOpen(open);
-      }}
-    >
+    <SidebarProvider {...sidebarOpen} theme={sidebarTheme}>
       <AppSidebar />
       <SidebarInset>
         {banners.map(({ id, component: Banner }) => <Banner key={id} />)}
