@@ -41,6 +41,17 @@ export const requestPrincipal = (c: Context, user: { id: string; isAdmin: boolea
       : { type: "user" as const, userId: user.id };
 };
 
+/** Who a request acts as in its team, or null without a team or an authenticated actor. */
+export const getActorPrincipal = <E extends AuthenticatedUserContext>(c: Context<E>): ActorPrincipal | null => {
+  const user = c.var.user;
+  const teamId = c.get("team")?.id;
+  if (!teamId || (!c.get("service") && !c.get("installation") && !user?.id)) {
+    return null;
+  }
+
+  return requestPrincipal(c, user, teamId);
+};
+
 /** Whether the request's user, or the credential it authenticated with, holds the team permission in its team. */
 export const hasRequestPermission = async <E extends AuthenticatedUserContext>(c: Context<E>, permissionId: string) => {
   const user = c.var.user;
