@@ -18,9 +18,11 @@ import manifest from "./api/manifest";
 import rules from "./api/rules";
 import installations from "./api/installations";
 import events from "./api/events";
+import notifications from "./api/notifications";
 import { initializeApiKeyCronJobs } from "./data/api-key-cron";
 import { initializeIdempotencyKeyCronJobs } from "./data/idempotency-keys-cron";
 import { initializeOAuthClientCronJobs } from "./data/oauth-client-cron";
+import { initializeNotificationCronJobs } from "./data/notifications/cron";
 import { initializeEventDataOffloadCronJobs } from "./data/event-data-offload";
 import { initializeRuleCronJobs } from "./data/rules/cron";
 import { initializeMetricsServer } from "./lib/metrics";
@@ -36,6 +38,8 @@ export async function init(app: RecommandApp, server: Server) {
   logger.info("Initializing core app");
   await initializeIdempotencyKeyCronJobs(logger);
   await initializeRuleCronJobs(logger);
+  await initializeEventDataOffloadCronJobs(logger);
+  initializeNotificationCronJobs(logger);
   initializeApiKeyCronJobs(logger);
   initializeOAuthClientCronJobs(logger);
   await ensureCliOAuthClient();
@@ -50,7 +54,6 @@ export async function init(app: RecommandApp, server: Server) {
 
 export function start() {
   initializeMetricsServer(logger);
-  await initializeEventDataOffloadCronJobs(logger);
 }
 
 server.route("/", auth);
@@ -67,5 +70,6 @@ server.route("/", manifest);
 server.route("/", rules);
 server.route("/", installations);
 server.route("/", events);
+server.route("/", notifications);
 
 export default server;
