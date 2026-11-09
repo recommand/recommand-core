@@ -28,7 +28,7 @@ const request = {
 
 useTestDatabase();
 beforeEach(async () => {
-  await pool.query("TRUNCATE users, teams, oauth_clients, audit_events CASCADE");
+  await pool.query("TRUNCATE users, teams, oauth_clients, audit_events, rate_limit_buckets CASCADE");
   await pool.query(`INSERT INTO users (id, email, password_hash, is_admin) VALUES
     ('member', 'member@example.com', 'unused', false),
     ('admin', 'admin@example.com', 'unused', true)`);
@@ -48,7 +48,7 @@ const cookie = async (userId = "member") => {
 const show = async (parameters: Record<string, string> = request, userId = "member") => {
   const response = await app.request(`/oauth/authorize?${new URLSearchParams(parameters)}`, { headers: await cookie(userId) });
 
-  return { body: (await response.json()) as any, status: response.status };
+  return { body: (await response.json()) as any, headers: response.headers, status: response.status };
 };
 const decide = async (teamIds: string[] | null, permissionIds?: string[], parameters: Record<string, string> = request) => {
   const response = await app.request("/oauth/authorize", {
@@ -195,4 +195,18 @@ describe("deciding on the request", () => {
     const { rows } = await pool.query("SELECT action, outcome, reason_code FROM audit_events WHERE subsystem = 'core.oauth'");
     expect(rows).toEqual([{ action: "authorize", outcome: "denied", reason_code: "user_denied" }]);
   });
+});
+
+test("authorization stops after 30 requests in 10 minutes from one user", async () => {
+  const statuses = [];
+  for (let attempt = 0; attempt < 30; attempt++) {
+    statuses.push((await show()).status);
+  }
+  expect(statuses.filter((status) => status === 200)).toHaveLength(30);
+
+  const limited = await show();
+  expect(limited.status).toBe(429);
+  expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThan(0);
+  expect(limited.body.errors).toEqual({ request: ["Too many requests, try again later"] });
+  expect((await show(request, "admin")).status).toBe(200);
 });

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Context } from "@recommand/lib/api";
 import { auditEvents } from "@core/db/schema";
+import { getClientIp } from "@core/lib/client-ip";
 import { db } from "@recommand/db";
 
 export type AuditOutcome = "allowed" | "denied" | "failed";
@@ -59,10 +60,6 @@ function contextValue<T>(c: Context, key: string): T | undefined {
   }
 }
 
-function firstHeaderValue(value: string | undefined): string | null {
-  return value?.split(",")[0]?.trim() || null;
-}
-
 export function hashAuditIdentifier(value: string): string {
   return createHash("sha256").update(value.trim().toLowerCase()).digest("hex");
 }
@@ -111,10 +108,7 @@ export async function audit(c: Context, event: AuditEventInput): Promise<void> {
       actorUserId: event.actorUserId ?? user?.id ?? null,
       actorApiKeyId: event.actorApiKeyId ?? apiKey?.id ?? null,
       actorIp:
-        event.actorIp ??
-        firstHeaderValue(c.req.header("cf-connecting-ip")) ??
-        firstHeaderValue(c.req.header("x-forwarded-for")) ??
-        firstHeaderValue(c.req.header("x-real-ip")),
+        event.actorIp ?? getClientIp(c),
       actorUserAgent: event.actorUserAgent ?? c.req.header("user-agent") ?? null,
       teamId,
       requestId:

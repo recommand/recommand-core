@@ -4,16 +4,20 @@ import { listMemberTeamPermissionIds } from "@core/data/permissions";
 import { getUserTeams } from "@core/data/teams";
 import { describeErrorResponse, describeSuccessResponse, describeValidationErrorResponse } from "@core/lib/api-docs";
 import { audit } from "@core/lib/audit";
+import type { AuthenticatedUserContext } from "@core/lib/auth-middleware";
 import { requireAuth } from "@core/lib/auth-middleware";
 import type { AuthorizationRequest } from "@core/lib/oauth/authorization-request";
 import { buildRedirect, parseAuthorizationRequest } from "@core/lib/oauth/authorization-request";
 import { isLoopbackRedirectUri } from "@core/lib/oauth/redirect-uri";
 import { getDelegablePermission } from "@core/lib/permissions";
+import { rateLimit, withRateLimitHeaders } from "@core/lib/rate-limit";
 import { withTranslation } from "@core/lib/translation-middleware";
+import type { TranslationFunction } from "@core/lib/translations";
 import { Server } from "@recommand/lib/api";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { zodValidator } from "@recommand/lib/zod-validator";
 import type { Context } from "hono";
+import { createMiddleware } from "hono/factory";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 
@@ -70,8 +74,19 @@ const consentSchema = z
   })
   .openapi({ ref: "OAuthConsent" });
 
-// Only someone signed in to the web app consents, not an API key
-const isSignedInToWebApp = (c: Context) => c.get("authenticationMethod") === "cookie";
+// Each request can fetch a client's metadata document, and approving stores a
+// code, so one user can't make the server do either without end
+const authorizationLimits = [
+  { key: (c: Context) => c.get("user").id, limit: 30, name: "oauth.authorize.user", windowMs: 10 * 60 * 1_000 },
+];
+const limitAuthorizations = () =>
+  rateLimit(authorizationLimits, (c) => actionFailure({ request: [c.get("t")`Too many requests, try again later`] }));
+
+// Only someone signed in to the web app consents, not an API key; checked before
+// the limit, so another credential doesn't use up the user's requests
+const requireWebAppSignIn = createMiddleware<AuthenticatedUserContext & { Variables: { t: TranslationFunction } }>(async (c, next) =>
+  c.get("authenticationMethod") === "cookie" ? next() : c.json(actionFailure({ login: [c.get("t")`Sign in again to continue`] }), 401)
+);
 
 // Per team the user is a member of, the requested permissions they hold there
 const listTeamChoices = async (userId: string, request: AuthorizationRequest) => {
@@ -104,26 +119,28 @@ const _getAuthorization = server.get(
     description: "Check an authorization request and return what the consent screen shows, or where to send the user back to with an error.",
     hide: true,
     operationId: "getOAuthConsent",
+    // The sign-in check comes before the limit, so its `401` has no rate limit headers
     responses: {
-      ...describeSuccessResponse("What the consent screen shows, or the redirect for an error", z.object({
-        consent: consentSchema.nullable().openapi({ description: "Null when the request can only be answered with an error at `redirectTo`." }),
-        redirectTo: z.string().nullable(),
-      })),
-      ...describeValidationErrorResponse("The request is invalid before its client and redirect URI can be trusted"),
+      ...withRateLimitHeaders(authorizationLimits, {
+        ...describeSuccessResponse("What the consent screen shows, or the redirect for an error", z.object({
+          consent: consentSchema.nullable().openapi({ description: "Null when the request can only be answered with an error at `redirectTo`." }),
+          redirectTo: z.string().nullable(),
+        })),
+        ...describeValidationErrorResponse("The request is invalid before its client and redirect URI can be trusted"),
+      }),
       ...describeErrorResponse(401, "The user isn't signed in to the web app"),
+      ...withRateLimitHeaders(authorizationLimits, describeErrorResponse(429, "The user made too many authorization requests")),
     },
     summary: "Get an OAuth Consent",
     tags: ["OAuth"],
   }),
   requireAuth(),
   withTranslation(),
+  requireWebAppSignIn,
+  limitAuthorizations(),
   zodValidator("query", parametersSchema),
   async (c) => {
     const t = c.get("t");
-    if (!isSignedInToWebApp(c)) {
-      return c.json(actionFailure({ login: [t`Sign in again to continue`] }), 401);
-    }
-
     const result = await parseAuthorizationRequest(c.req.valid("query"), (clientId) => findClient(clientId));
     if (result.type === "invalid") {
       return c.json(actionFailure({ request: [result.description] }), 400);
@@ -172,16 +189,22 @@ const _decideAuthorization = server.post(
     description: "Approve an authorization request with the teams and permissions the user chose, or deny it, and return where to send the user back to.",
     hide: true,
     operationId: "decideOAuthConsent",
+    // The sign-in check comes before the limit, so its `401` has no rate limit headers
     responses: {
-      ...describeSuccessResponse("Where to send the user back to, with a code or an error", z.object({ redirectTo: z.string() })),
-      ...describeValidationErrorResponse("The request is invalid, or the choice grants nothing"),
+      ...withRateLimitHeaders(authorizationLimits, {
+        ...describeSuccessResponse("Where to send the user back to, with a code or an error", z.object({ redirectTo: z.string() })),
+        ...describeValidationErrorResponse("The request is invalid, or the choice grants nothing"),
+      }),
       ...describeErrorResponse(401, "The user isn't signed in to the web app"),
+      ...withRateLimitHeaders(authorizationLimits, describeErrorResponse(429, "The user made too many authorization requests")),
     },
     summary: "Decide on an OAuth Consent",
     tags: ["OAuth"],
   }),
   requireAuth(),
   withTranslation(),
+  requireWebAppSignIn,
+  limitAuthorizations(),
   zodValidator(
     "json",
     z.object({
@@ -194,10 +217,6 @@ const _decideAuthorization = server.post(
   ),
   async (c) => {
     const t = c.get("t");
-    if (!isSignedInToWebApp(c)) {
-      return c.json(actionFailure({ login: [t`Sign in again to continue`] }), 401);
-    }
-
     const { parameters, permissionIds: chosen, teamIds } = c.req.valid("json");
     const result = await parseAuthorizationRequest(parameters, (clientId) => findClient(clientId));
     if (result.type === "invalid") {

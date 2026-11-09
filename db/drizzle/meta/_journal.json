@@ -239,6 +239,13 @@
       "when": 1796911205000,
       "tag": "20261210140005_peaceful_ego",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796911206000,
+      "tag": "20261210140006_rate_limit_buckets",
+      "breakpoints": true
     }
   ]
 }
