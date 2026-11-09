@@ -204,6 +204,13 @@
       "when": 1796911200000,
       "tag": "20261210140000_stiff_plazm",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796911201000,
+      "tag": "20261210140001_brainy_franklin_richards",
+      "breakpoints": true
     }
   ]
 }
