@@ -190,6 +190,13 @@
       "when": 1796899866660,
       "tag": "20261210105106_complete_team_name_step",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796907600000,
+      "tag": "20261210130000_bitter_the_anarchist",
+      "breakpoints": true
     }
   ]
 }

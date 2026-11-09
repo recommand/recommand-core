@@ -312,6 +312,10 @@ Light mode,Lichtmodus
 Loading rules...,Regels laden...
 Logo,Logo
 Magyar,Hongaars
+API key permissions,API-sleutelrechten
+This key can only receive permissions its creator has.,Deze sleutel kan alleen rechten krijgen die de maker heeft.
+Basic auth with key ID and secret · each key holds only the permissions it is given,Basic auth met sleutel-ID en secret · elke sleutel heeft alleen de rechten die je hem geeft
+API keys belong to a team and hold only the permissions they are given. Keys you created stop working when you leave the team\, so give integrations keys of their own.,API-sleutels horen bij een team en hebben alleen de rechten die je ze geeft. Sleutels die jij hebt aangemaakt\, werken niet meer zodra je het team verlaat. Geef integraties daarom hun eigen sleutels.
 Manage Team,Team beheren
 Manage the team and its members,Het team en de teamleden beheren
 More,Meer

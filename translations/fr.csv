@@ -381,6 +381,10 @@ this team,cette équipe
 {0} actions,{0} actions
 {0} of {1} rows selected.,{0} lignes sélectionnées sur {1}.
 {0} selected,{0} sélectionné(s)
+API key permissions,Autorisations de la clé API
+This key can only receive permissions its creator has.,Cette clé ne peut recevoir que les autorisations de son créateur.
+Basic auth with key ID and secret · each key holds only the permissions it is given,Authentification Basic avec ID de clé et secret · chaque clé n'a que les autorisations que vous lui donnez
+API keys belong to a team and hold only the permissions they are given. Keys you created stop working when you leave the team\, so give integrations keys of their own.,Les clés API appartiennent à une équipe et n'ont que les autorisations que vous leur donnez. Les clés que vous avez créées cessent de fonctionner lorsque vous quittez l'équipe : attribuez donc aux intégrations leurs propres clés.
 Manage Team,Gérer l'équipe
 Manage the team and its members,Gérer l'équipe et ses membres
 English,Anglais
