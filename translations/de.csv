@@ -205,7 +205,7 @@ This key can only receive permissions its creator has.,Dieser Schlüssel kann nu
 Basic auth with key ID and secret · each key holds only the permissions it is given,Basic Auth mit Schlüssel-ID und Secret · jeder Schlüssel hat nur die Berechtigungen\, die Sie ihm geben
 API keys belong to a team and hold only the permissions they are given. Keys you created stop working when you leave the team\, so give integrations keys of their own.,API-Schlüssel gehören zu einem Team und haben nur die Berechtigungen\, die Sie ihnen geben. Von Ihnen erstellte Schlüssel funktionieren nicht mehr\, wenn Sie das Team verlassen. Geben Sie Integrationen daher eigene Schlüssel.
 Manage permissions,Berechtigungen verwalten
-Manage Team,Team verwalten
+Manage team,Team verwalten
 Manage the team and its members,Team und seine Mitglieder verwalten
 Manage what this team member is allowed to do. Toggle permissions on or off instantly.,Legen Sie fest, was dieses Teammitglied tun darf. Aktivieren oder deaktivieren Sie Berechtigungen sofort.
 Manage your account settings,Kontoeinstellungen verwalten
@@ -608,3 +608,20 @@ Confirm password,Passwort bestätigen
 Profile updated successfully,Profil erfolgreich aktualisiert
 Team updated successfully,Team erfolgreich aktualisiert
 Toggle sidebar,Seitenleiste ein-/ausblenden
+Delete API keys,API-Schlüssel löschen
+Read API keys,API-Schlüssel anzeigen
+See API keys and the permissions they hold,API-Schlüssel und ihre Berechtigungen anzeigen
+Manage API keys,API-Schlüssel verwalten
+Create API keys and change their permissions,API-Schlüssel erstellen und ihre Berechtigungen ändern
+Read members,Mitglieder anzeigen
+Delete rules,Regeln löschen
+Read rules,Regeln anzeigen
+See automation rules\, their deliveries and the events they can react to,Automatisierungsregeln\, ihre Zustellungen und die Ereignisse\, auf die sie reagieren können\, anzeigen
+Manage rules,Regeln verwalten
+Create and change automation rules\, and retry their deliveries,Automatisierungsregeln erstellen und ändern und ihre Zustellungen erneut versuchen
+Delete API keys\, which stops every client that uses them,API-Schlüssel löschen\, wodurch jeder Client\, der sie verwendet\, nicht mehr funktioniert
+See who is in the team\, with their email addresses,Sehen\, wer im Team ist\, mit ihren E-Mail-Adressen
+Delete automation rules\, so they no longer react to events,Automatisierungsregeln löschen\, damit sie nicht mehr auf Ereignisse reagieren
+API keys,API-Schlüssel
+Members,Mitglieder
+Rules,Regeln

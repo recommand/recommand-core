@@ -385,7 +385,7 @@ API key permissions,Autorisations de la clé API
 This key can only receive permissions its creator has.,Cette clé ne peut recevoir que les autorisations de son créateur.
 Basic auth with key ID and secret · each key holds only the permissions it is given,Authentification Basic avec ID de clé et secret · chaque clé n'a que les autorisations que vous lui donnez
 API keys belong to a team and hold only the permissions they are given. Keys you created stop working when you leave the team\, so give integrations keys of their own.,Les clés API appartiennent à une équipe et n'ont que les autorisations que vous leur donnez. Les clés que vous avez créées cessent de fonctionner lorsque vous quittez l'équipe : attribuez donc aux intégrations leurs propres clés.
-Manage Team,Gérer l'équipe
+Manage team,Gérer l'équipe
 Manage the team and its members,Gérer l'équipe et ses membres
 English,Anglais
 Nederlands,Néerlandais
@@ -608,3 +608,20 @@ Confirm password,Confirmer le mot de passe
 Profile updated successfully,Profil mis à jour avec succès
 Team updated successfully,Équipe mise à jour avec succès
 Toggle sidebar,Afficher ou masquer la barre latérale
+Delete API keys,Supprimer les clés API
+Read API keys,Consulter les clés API
+See API keys and the permissions they hold,Voir les clés API et leurs autorisations
+Manage API keys,Gérer les clés API
+Create API keys and change their permissions,Créer des clés API et modifier leurs autorisations
+Read members,Consulter les membres
+Delete rules,Supprimer les règles
+Read rules,Consulter les règles
+See automation rules\, their deliveries and the events they can react to,Voir les règles d'automatisation\, leurs livraisons et les événements auxquels elles peuvent réagir
+Manage rules,Gérer les règles
+Create and change automation rules\, and retry their deliveries,Créer et modifier des règles d'automatisation\, et relancer leurs livraisons
+Delete API keys\, which stops every client that uses them,Supprimer des clés API\, ce qui arrête tous les clients qui les utilisent
+See who is in the team\, with their email addresses,Voir qui fait partie de l'équipe\, avec leurs adresses e-mail
+Delete automation rules\, so they no longer react to events,Supprimer des règles d'automatisation\, pour qu'elles ne réagissent plus aux événements
+API keys,Clés API
+Members,Membres
+Rules,Règles
