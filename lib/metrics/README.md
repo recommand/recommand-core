@@ -14,6 +14,27 @@ A package registers its metrics with `registry.register(...)`, importing
 
 `initializeMetricsServer(logger)` is called once from the core package `start`.
 
+## Core's metrics
+
+| Metric                                  | Type      | Labels                                                                                                                                                     |
+| --------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mcp_server_operation_duration_seconds` | histogram | `error_code`, `error_type`, `gen_ai_operation_name`, `gen_ai_tool_name`, `mcp_method_name`, `mcp_protocol_version`, `network_transport`, `rpc_status_code` |
+
+How long MCP tool calls take, as OpenTelemetry's
+[`mcp.server.operation.duration`](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/mcp.md#metric-mcpserveroperationduration):
+its name, bucket boundaries, required and conditionally required attributes,
+and of the recommended ones `gen_ai_operation_name`, `mcp_protocol_version`
+and `network_transport`. `gen_ai_operation_name` is `execute_tool`,
+`mcp_method_name` is `tools/call` and `network_transport` is `tcp`.
+`mcp_protocol_version` is the protocol version the call came in, one the
+server supports. `error_type` is empty on success, `tool_error` for a result
+the tool failed with, or the JSON-RPC error code of a call that failed
+outright, such as `-32603` when the database is down, which
+`rpc_status_code` then carries too. `error_code`, a label outside the
+conventions, is the error a failed result ended with, such as
+`invalid_input`, `insufficient_permission` or a tool's own code. `_count`
+gives the number of calls per tool.
+
 ## Configuration
 
 

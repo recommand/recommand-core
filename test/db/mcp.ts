@@ -13,6 +13,7 @@ const { findClient } = await import("../../data/oauth-clients");
 const { createGrant } = await import("../../data/oauth-grants");
 const { issueTokens } = await import("../../data/oauth-tokens");
 const { requireAuth } = await import("../../lib/auth-middleware");
+const { registry } = await import("../../lib/metrics");
 const { registerPermission } = await import("../../lib/permissions");
 const { requirePermission } = await import("../../lib/permissions/permission-middleware");
 const { McpToolError, registerOperations, registerTool } = await import("../../lib/mcp/tools");
@@ -33,6 +34,10 @@ registerTool({
   handler: async ({ team }, input) => {
     if (input.text === "missing") {
       throw new McpToolError("Nothing found", "not_found");
+    }
+
+    if (input.text === "uncoded") {
+      throw new McpToolError("Something went wrong");
     }
 
     return { input, team: team.id };
@@ -146,7 +151,7 @@ const post = (authorization: string | null, method: string, params: Record<strin
   });
 
 /** A request in the 2026-07-28 protocol, which carries its envelope on every request. */
-const postModern = (authorization: string, method: string, params: Record<string, unknown> = {}) =>
+const postModern = (authorization: string, method: string, params: Record<string, unknown> = {}, headers: Record<string, string> = {}) =>
   app.request("/mcp", {
     body: JSON.stringify({
       id: 1,
@@ -167,6 +172,7 @@ const postModern = (authorization: string, method: string, params: Record<string
       "Content-Type": "application/json",
       "Mcp-Method": method,
       "MCP-Protocol-Version": "2026-07-28",
+      ...headers,
     },
     method: "POST",
   });
@@ -342,6 +348,45 @@ describe("the MCP endpoint", () => {
 
   test("hands a tool the request it's called in", async () => {
     expect((await callTool(await basic(["test.read", "test.write"]), "whoami")).structuredContent).toEqual({ apiKey: "key", user: "member" });
+  });
+
+  test("measures every tool call by tool, protocol version and how it ended", async () => {
+    const count = (tool: string, errorType = "", errorCode = "", protocolVersion = "2025-06-18") =>
+      Number(
+        registry
+          .render()
+          .split("\n")
+          .find((line) =>
+            line.startsWith(
+              `mcp_server_operation_duration_seconds_count{error_code="${errorCode}",error_type="${errorType}",gen_ai_operation_name="execute_tool",gen_ai_tool_name="${tool}",mcp_method_name="tools/call",mcp_protocol_version="${protocolVersion}",network_transport="tcp",rpc_status_code="${/^-\d+$/.test(errorType) ? errorType : ""}"}`
+            )
+          )
+          ?.split(" ")
+          .at(-1) ?? 0
+      );
+    const counts = () => [
+      count("list_teams"),
+      count("echo"),
+      count("echo", "", "", "2026-07-28"),
+      count("echo", "tool_error", "invalid_input"),
+      count("echo", "tool_error", "not_found"),
+      count("echo", "tool_error"),
+      count("broken", "-32603"),
+    ];
+    const before = counts();
+    const authorization = await basic(["test.read", "test.write"]);
+    await callTool(authorization, "list_teams", {});
+    await callTool(authorization, "echo", { text: "hi" });
+    await postModern(authorization, "tools/call", { arguments: { text: "hi" }, name: "echo" }, { "Mcp-Name": "echo" });
+    await callTool(authorization, "echo", {});
+    await callTool(authorization, "echo", { text: "missing" });
+    await callTool(authorization, "echo", { text: "uncoded" });
+    await message(authorization, "tools/call", { arguments: {}, name: "broken" });
+    await message(authorization, "tools/call", { arguments: {}, name: "missing" });
+
+    expect(counts()).toEqual(before.map((value) => value + 1));
+    // A name no tool has never becomes a label
+    expect(registry.render()).not.toContain('gen_ai_tool_name="missing"');
   });
 
   test("treats empty strings as not given", async () => {

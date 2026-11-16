@@ -4,11 +4,12 @@ import { audit } from "@core/lib/audit";
 import type { AuthenticatedUserContext } from "@core/lib/auth-middleware";
 import { checkTeamAccess, listReachableTeamIds } from "@core/lib/auth-middleware";
 import { LIST_TEAMS_TOOL, listTeamsTool, teamIdInput, toToolDefinition } from "@core/lib/mcp/definitions";
+import { measureToolCall } from "@core/lib/mcp/metrics";
 import type { McpTool } from "@core/lib/mcp/tools";
 import { getRegisteredTools, getToolPermissions, McpToolError } from "@core/lib/mcp/tools";
 import { requestPrincipal } from "@core/lib/permissions/permission-middleware";
 import type { CallToolResult } from "@modelcontextprotocol/server";
-import { ProtocolError, ProtocolErrorCode, Server } from "@modelcontextprotocol/server";
+import { PROTOCOL_VERSION_META_KEY, ProtocolError, ProtocolErrorCode, Server } from "@modelcontextprotocol/server";
 import type { Context } from "hono";
 import { z } from "zod";
 
@@ -251,22 +252,31 @@ export const createRequestServer = (c: RequestContext) => {
     })
   );
 
-  server.setRequestHandler("tools/call", (request) =>
+  server.setRequestHandler("tools/call", (request, context) =>
     answer("tools/call", async () => {
       const { arguments: args, name } = request.params;
-      const teamIds = await listReachableTeamIds(c);
-      if (name === LIST_TEAMS_TOOL) {
-        const teams = await Promise.all(teamIds.map(getTeam));
-
-        return success({ teams: teams.filter((team) => !!team).map((team) => ({ id: team.id, name: team.name })) });
-      }
-
-      const tool = getRegisteredTools().find((registered) => registered.name === name);
-      if (!tool) {
+      const tool = name === LIST_TEAMS_TOOL ? null : getRegisteredTools().find((registered) => registered.name === name);
+      if (tool === undefined) {
         throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Unknown tool: ${name}`);
       }
 
-      return callTool(c, tool, teamIds, args);
+      const call = {
+        envelopeVersion: (context.mcpReq.envelope as Record<string, unknown> | undefined)?.[PROTOCOL_VERSION_META_KEY],
+        headerVersion: c.req.header("MCP-Protocol-Version"),
+        tool: name,
+      };
+
+      // Measured once the tool is known, so a name no tool has never becomes a label
+      return measureToolCall(call, async () => {
+        const teamIds = await listReachableTeamIds(c);
+        if (!tool) {
+          const teams = await Promise.all(teamIds.map(getTeam));
+
+          return success({ teams: teams.filter((team) => !!team).map((team) => ({ id: team.id, name: team.name })) });
+        }
+
+        return callTool(c, tool, teamIds, args);
+      });
     })
   );
 
