@@ -8,7 +8,8 @@ import { refuseOAuthToken } from "../auth-middleware";
 import { actionFailure } from "@recommand/lib/utils";
 import { hasGlobalPermission } from "@core/data/permissions";
 import type { ActorPrincipal } from "@core/data/principal-permissions";
-import { hasPrincipalPermission } from "@core/data/principal-permissions";
+import { hasPrincipalPermission, listPrincipalTeamPermissionIds } from "@core/data/principal-permissions";
+import { getTeam } from "@core/data/teams";
 import { describeErrorResponse } from "@core/lib/api-docs";
 import { verifySession } from "../session";
 import { audit } from "@core/lib/audit";
@@ -48,6 +49,29 @@ export const hasRequestPermission = async <E extends AuthenticatedUserContext>(c
   }
 
   return hasPrincipalPermission(requestPrincipal(c, user, teamId), teamId, permissionId);
+};
+
+/**
+ * The teams the request's credential reaches, each with its name and the permissions the credential holds there,
+ * or `undefined` when the request didn't authenticate with an API key: a signed-in user holds permissions per team,
+ * and such a request names no team. An API key lists only its own team.
+ */
+export const listRequestTeams = async <E extends AuthenticatedUserContext>(c: Context<E>) => {
+  const apiKey = c.get("apiKey");
+  const user = c.var.user;
+  if (!apiKey || !user) {
+    return undefined;
+  }
+
+  const [team, permissions] = await Promise.all([
+    getTeam(apiKey.teamId),
+    listPrincipalTeamPermissionIds(
+      { apiKeyId: apiKey.id, ownerIsAdmin: user.isAdmin, ownerUserId: user.id, teamId: apiKey.teamId, type: "api_key" },
+      apiKey.teamId
+    ),
+  ]);
+
+  return [{ id: apiKey.teamId, name: team.name, permissions: permissions.toSorted() }];
 };
 
 /**
