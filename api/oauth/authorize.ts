@@ -139,6 +139,7 @@ const redirectWithError = (result: { description: string; error: string; redirec
 
 const _getAuthorization = server.get(
   "/oauth/authorize",
+  requireAuth(),
   describeRoute({
     description: "Check an authorization request and return what the consent screen shows, or where to send the user back to with an error.",
     hide: true,
@@ -158,7 +159,6 @@ const _getAuthorization = server.get(
     summary: "Get an OAuth Consent",
     tags: ["OAuth"],
   }),
-  requireAuth(),
   withTranslation(),
   requireWebAppSignIn,
   limitAuthorizations(),
@@ -225,6 +225,7 @@ const _getAuthorization = server.get(
 
 const _decideAuthorization = server.post(
   "/oauth/authorize",
+  requireAuth(),
   describeRoute({
     description: "Approve an authorization request with the teams and permissions the user chose, or deny it, and return where to send the user back to.",
     hide: true,
@@ -241,7 +242,6 @@ const _decideAuthorization = server.post(
     summary: "Decide on an OAuth Consent",
     tags: ["OAuth"],
   }),
-  requireAuth(),
   withTranslation(),
   requireWebAppSignIn,
   limitAuthorizations(),

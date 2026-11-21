@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, mock, test } from 'bun:test';
 import { drizzle } from 'drizzle-orm/pg-proxy';
 import { Hono } from 'hono';
 import { setSignedCookie } from 'hono/cookie';
-import { generateSpecs } from 'hono-openapi';
+import { describeRoute, generateSpecs } from 'hono-openapi';
 import { sessions, teamMembers, users } from '../db/schema';
 import type { AuthenticatedUserContext } from '../lib/auth-middleware';
 
@@ -113,7 +113,8 @@ mock.module('@core/lib/translations-server', () => ({
 }));
 const { createSession, deleteSession, verifySession } = await import('../lib/session');
 const { sign } = await import('../lib/jwt');
-const { requireAdmin, requireTeamAccess } = await import('../lib/auth-middleware');
+const { requireAdmin, requireAuth, requireTeamAccess } = await import('../lib/auth-middleware');
+const { requireGlobalPermission } = await import('../lib/permissions/permission-middleware');
 const { default: account } = await import('../api/account');
 const { default: auth } = await import('../api/auth');
 const app = new Hono<AuthenticatedUserContext>();
@@ -258,6 +259,38 @@ describe('admin-only routes', () => {
     expect(document.components?.schemas?.InsufficientPermissionErrorResponse).toMatchObject({
       properties: { code: { const: 'insufficient_permission' } },
     });
+  });
+});
+
+describe('OpenAPI description', () => {
+  const ok = () => new Response();
+  const documented = new Hono()
+    .get('/admin', requireAdmin(), ok)
+    .get('/global', requireGlobalPermission('test.global'), ok)
+    .get('/me', requireAuth(), ok)
+    .get('/own-401', requireAuth(), describeRoute({ responses: { 401: { description: 'The user is signed out' } } }), ok)
+    .get('/team', requireTeamAccess({ documentTeamHeader: true }), ok)
+    .get('/:teamId/data', requireTeamAccess(), ok);
+
+  test('documents the 401 on every route an authentication middleware guards', async () => {
+    const { paths } = await generateSpecs(documented);
+
+    ['/admin', '/global', '/me', '/team', '/{teamId}/data'].forEach((path) => {
+      expect(paths[path]?.get?.responses?.[401]).toMatchObject({ description: 'Unauthorized' });
+    });
+  });
+
+  test("keeps the team header's answers beside the 401", async () => {
+    const { paths } = await generateSpecs(documented);
+
+    expect(Object.keys(paths['/team']?.get?.responses ?? {})).toEqual(['400', '401', '404']);
+    expect(paths['/team']?.get?.parameters).toContainEqual(expect.objectContaining({ in: 'header', name: 'Recommand-Team' }));
+  });
+
+  test('lets a route describe its own 401 after the middleware', async () => {
+    const { paths } = await generateSpecs(documented);
+
+    expect(paths['/own-401']?.get?.responses?.[401]).toEqual({ description: 'The user is signed out' });
   });
 });
 

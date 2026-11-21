@@ -59,7 +59,6 @@ const _getConnectedApps = server.get(
     operationId: "listConnectedApps",
     responses: {
       ...describeSuccessResponse("The connected apps", z.object({ apps: z.array(connectedAppSchema) })),
-      ...describeErrorResponse(401, "Unauthorized"),
       ...describeErrorResponse(403, "Only a signed-in browser session can list connected apps"),
     },
     summary: "List Connected Apps",
@@ -124,7 +123,6 @@ const _disconnectApp = server.delete(
     operationId: "disconnectApp",
     responses: {
       ...describeSuccessResponse("The app was disconnected"),
-      ...describeErrorResponse(401, "Unauthorized"),
       ...describeErrorResponse(403, "Only a signed-in browser session can disconnect an app"),
       ...describeErrorResponse(404, "The user didn't connect this app"),
     },
