@@ -500,8 +500,8 @@ describe("API-key global grants", () => {
       await pool.query("INSERT INTO user_global_permissions (user_id, permission_id) VALUES ('owner', 'core.admin')");
       const { body } = await create(type, ["core.admin"]);
       expect(body.apiKey.permissionIds).toEqual(["core.admin"]);
-      expect(await readAdmin(credentials(body.apiKey))).toBe(401);
-      expect(await readAdmin(await cookie())).toBe(401);
+      expect(await readAdmin(credentials(body.apiKey))).toBe(403);
+      expect(await readAdmin(await cookie())).toBe(403);
     });
   });
   test("updates give and take a key's global grants with its team grants", async () => {

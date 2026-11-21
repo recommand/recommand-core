@@ -1,4 +1,4 @@
-import type { Context } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import { createMiddleware } from "hono/factory";
 import { describeRoute } from "hono-openapi";
 import { verifySession, type AuthenticationMethod, type SessionVerificationExtension } from "./session";
@@ -6,7 +6,7 @@ import { actionFailure } from "@recommand/lib/utils";
 import { z } from "zod";
 import "zod-openapi/extend";
 import { getTeam, isMember, type Team } from "@core/data/teams";
-import { describeErrorResponse, insufficientPermission } from "@core/lib/api-docs";
+import { describeErrorResponse, insufficientPermission, insufficientPermissionBody } from "@core/lib/api-docs";
 import { audit } from "@core/lib/audit";
 import type { RequestGrant } from "@core/lib/oauth/bearer";
 import { presentsBearerToken, setBearerChallenge } from "@core/lib/oauth/bearer";
@@ -92,10 +92,11 @@ export function requireAuth(options: AuthOptions = {}) {
 
 /**
  * Lets an admin through: their browser session, or an API key of theirs that
- * holds `core.admin`. An OAuth access token never passes.
+ * holds `core.admin`. An OAuth access token never passes. Anyone else who is
+ * signed in gets `403`, which the operation's OpenAPI description gains.
  */
-export function requireAdmin() {
-  return createMiddleware<AuthenticatedUserContext>(async (c, next) => {
+export function requireAdmin(): MiddlewareHandler<AuthenticatedUserContext> {
+  const middleware = createMiddleware<AuthenticatedUserContext>(async (c, next) => {
     // Verify user's session
     const session = await verifySession(c);
     if (!session?.userId) {
@@ -126,7 +127,8 @@ export function requireAdmin() {
         objectId: c.req.path,
         reasonCode: "not_admin",
       });
-      return c.json(actionFailure("Unauthorized"), 401);
+
+      return c.json(insufficientPermission("core.admin"), 403);
     }
 
     // An admin's API key acts as an admin only when the key itself was given `core.admin`
@@ -146,6 +148,18 @@ export function requireAdmin() {
     // Successfully authenticated, continue to next middleware
     await next();
   });
+
+  // The description travels as a symbol property of describeRoute's middleware, which Object.assign copies
+  return Object.assign(
+    middleware,
+    describeRoute({
+      responses: describeErrorResponse(
+        403,
+        "The user isn't an admin, their API key lacks the `core.admin` permission, or the request uses an OAuth access token.",
+        insufficientPermissionBody
+      ),
+    })
+  );
 }
 
 /**

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, mock, test } from 'bun:test';
 import { drizzle } from 'drizzle-orm/pg-proxy';
 import { Hono } from 'hono';
 import { setSignedCookie } from 'hono/cookie';
+import { generateSpecs } from 'hono-openapi';
 import { sessions, teamMembers, users } from '../db/schema';
 import type { AuthenticatedUserContext } from '../lib/auth-middleware';
 
@@ -208,7 +209,7 @@ describe('credential scope and current authorization', () => {
     const headers = { Cookie: await cookie() };
     expect((await app.request('/admin', { headers })).status).toBe(200);
     currentUser!.isAdmin = false;
-    expect((await app.request('/admin', { headers })).status).toBe(401);
+    expect((await app.request('/admin', { headers })).status).toBe(403);
     member = false;
     expect((await app.request('/other_team/data', { headers })).status).toBe(401);
   });
@@ -229,6 +230,34 @@ describe('credential scope and current authorization', () => {
   });
   test('extension identities retain their distinct authentication method', async () => {
     expect(await (await app.request('/extension')).json()).toEqual({ method: 'extension' });
+  });
+});
+
+describe('admin-only routes', () => {
+  test('answer a signed-in user who is not an admin with 403', async () => {
+    const response = await app.request('/admin', { headers: { Cookie: await cookie() } });
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      code: 'insufficient_permission',
+      errors: { root: ['This operation needs the core.admin permission.'] },
+      success: false,
+    });
+  });
+
+  test('answer a request without a session with 401', async () => {
+    expect((await app.request('/admin')).status).toBe(401);
+  });
+
+  test('document the 403 in the OpenAPI document', async () => {
+    const document = await generateSpecs(new Hono().get('/admin', requireAdmin(), (c) => c.json({ ok: true })));
+
+    expect(document.paths['/admin']?.get?.responses?.[403]).toMatchObject({
+      content: { 'application/json': { schema: { $ref: '#/components/schemas/InsufficientPermissionErrorResponse' } } },
+    });
+    expect(document.components?.schemas?.InsufficientPermissionErrorResponse).toMatchObject({
+      properties: { code: { const: 'insufficient_permission' } },
+    });
   });
 });
 
