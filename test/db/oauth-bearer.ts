@@ -238,6 +238,19 @@ describe("an OAuth access token", () => {
     await expect(tokenFor("member", ["one"], ["core.api_keys.read"])).rejects.toThrow();
   });
 
+  test("reads the event types without a team or a permission, as they're the same for every team", async () => {
+    const { accessToken } = await tokenFor("member", ["one", "two"], ["test.read"]);
+    expect((await call("/event-types", accessToken)).status).toBe(200);
+    expect((await call("/event-types/unknown", accessToken)).status).toBe(404);
+
+    const withoutCredentials = await call("/event-types");
+    expect(withoutCredentials.status).toBe(401);
+    expect(withoutCredentials.headers.get("WWW-Authenticate")).toBe(`Bearer ${metadata}`);
+    const withInvalidToken = await call("/event-types", "not-a-token");
+    expect(withInvalidToken.status).toBe(401);
+    expect(withInvalidToken.headers.get("WWW-Authenticate")).toBe(`Bearer ${metadata}, error="invalid_token"`);
+  });
+
   test("is only accepted when meant for this API", async () => {
     const forApi = await tokenFor("member", ["one"], ["test.read"], ["https://recommand.example.com/api"]);
     expect((await call("/one/access", forApi.accessToken)).status).toBe(200);

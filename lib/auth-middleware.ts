@@ -37,7 +37,7 @@ export type AuthenticatedTeamContext = {
 };
 
 export type AuthOptions = {
-  /** An OAuth access token passes too, for a route that only answers about the credential itself. */
+  /** An OAuth access token passes too: for a route that only answers about the credential itself, or reads the same for every team, so needs neither a team nor a permission. */
   allowOAuthToken?: boolean;
   /** Only a signed-in browser session passes, not an API key: for what a user manages about their own account. */
   browserSessionOnly?: boolean;
@@ -58,6 +58,13 @@ export function requireAuth(options: AuthOptions = {}) {
         objectId: c.req.path,
         reasonCode: "unauthenticated",
       });
+      // Tells a client where to find the API's metadata (RFC 9728, section 5.1), and one whose
+      // bearer token didn't authenticate it that the token is invalid (RFC 6750, section 3)
+      // https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/WWW-Authenticate
+      // https://www.rfc-editor.org/rfc/rfc6750#section-3
+      // https://www.rfc-editor.org/rfc/rfc9728#section-5.1
+      setBearerChallenge(c, presentsBearerToken(c) ? { error: "invalid_token" } : {});
+
       return c.json(actionFailure("Unauthorized"), 401);
     }
 
