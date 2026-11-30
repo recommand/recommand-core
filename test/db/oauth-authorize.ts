@@ -8,6 +8,7 @@ process.env.BASE_URL = "https://recommand.example.com";
 const { createSession } = await import("../../lib/session");
 const { default: oauthAuthorize } = await import("../../api/oauth/authorize");
 const { registerPermission } = await import("../../lib/permissions");
+const { CLI_CLIENT_ID, ensureCliOAuthClient } = await import("../../lib/oauth/cli-client");
 
 registerPermission({ id: "test.support", name: "Support", prerequisiteActorPermissionIds: [], scope: "global" });
 
@@ -239,6 +240,32 @@ describe("deciding on the request", () => {
       team_ids: [],
       user_id: "admin",
     });
+  });
+});
+
+describe("the Recommand CLI", () => {
+  const cliRequest = { ...request, client_id: CLI_CLIENT_ID, redirect_uri: "http://127.0.0.1:53817/callback" };
+
+  beforeEach(async () => {
+    await ensureCliOAuthClient();
+  });
+
+  test("is a first-party client that receives the code on any loopback port", async () => {
+    const { body, status } = await show(cliRequest);
+    expect(status).toBe(200);
+    expect(body.consent).toMatchObject({ client: { firstParty: true, name: "Recommand CLI" }, isLoopbackRedirect: true });
+    expect((await show({ ...cliRequest, redirect_uri: "http://[::1]:49152/callback" })).status).toBe(200);
+  });
+
+  test("refuses a redirect URI that isn't on a loopback address", async () => {
+    const { body, status } = await show({ ...cliRequest, redirect_uri: "https://app.example.com/callback" });
+    expect(status).toBe(400);
+    expect(body.redirectTo).toBeUndefined();
+  });
+
+  test("is never granted a global permission", async () => {
+    const { body } = await show({ ...cliRequest, scope: "test.support" }, "admin");
+    expect(new URL(body.redirectTo).searchParams.get("error")).toBe("invalid_scope");
   });
 });
 

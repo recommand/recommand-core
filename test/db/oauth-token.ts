@@ -9,6 +9,7 @@ const { default: oauthRevoke } = await import("../../api/oauth/revoke");
 const { createAuthorizationCode } = await import("../../data/oauth-authorization-codes");
 const { findGrant } = await import("../../data/oauth-grants");
 const { issueTokens } = await import("../../data/oauth-tokens");
+const { CLI_CLIENT_ID, ensureCliOAuthClient } = await import("../../lib/oauth/cli-client");
 
 const app = new Hono();
 app.route("/", oauthToken);
@@ -298,5 +299,33 @@ describe("revoking", () => {
   test("needs a known client and a token", async () => {
     expect((await revoke({ client_id: "dcr_unknown", token: "ort_x" })).status).toBe(400);
     expect(JSON.parse((await revoke({ client_id: "dcr_app" })).body).error).toBe("invalid_request");
+  });
+});
+
+describe("the Recommand CLI", () => {
+  test("stays logged in with a refresh token", async () => {
+    await ensureCliOAuthClient();
+    const cliRedirectUri = "http://127.0.0.1:53817/callback";
+    const code = await createAuthorizationCode({
+      clientId: CLI_CLIENT_ID,
+      codeChallenge,
+      permissionIds: ["core.rules.read"],
+      redirectUri: cliRedirectUri,
+      resources: [],
+      teamIds: ["one"],
+      userId: "member",
+    });
+    const { body } = await token({
+      client_id: CLI_CLIENT_ID,
+      code,
+      code_verifier: codeVerifier,
+      grant_type: "authorization_code",
+      redirect_uri: cliRedirectUri,
+    });
+    expect(body.refresh_token).toStartWith("ort_");
+
+    const refreshed = await refresh(body.refresh_token, CLI_CLIENT_ID);
+    expect(refreshed.status).toBe(200);
+    expect(refreshed.body.teams).toEqual([{ id: "one", name: "One", scope: "core.rules.read" }]);
   });
 });
