@@ -1,12 +1,23 @@
 import { registerDynamicClient } from "@core/data/oauth-clients";
 import { audit } from "@core/lib/audit";
+import { getClientNetwork } from "@core/lib/client-ip";
 import { clientMetadataSchema } from "@core/lib/oauth/client-metadata";
+import { rateLimit, withRateLimitHeaders } from "@core/lib/rate-limit";
 import { Server } from "@recommand/lib/api";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import { describeOAuthRequestBody, describeOAuthResponse, oauthErrorSchema } from "./responses";
 
 const server = new Server();
+
+const HOUR = 60 * 60 * 1_000;
+
+// Anyone can register, so the table can't be filled from one address or, with
+// addresses made up in forwarding headers, from many
+const registrationLimits = [
+  { key: getClientNetwork, limit: 20, name: "oauth.register.ip", windowMs: HOUR },
+  { key: () => null, limit: 1_000, name: "oauth.register", published: false, windowMs: HOUR },
+];
 
 const registeredClientSchema = z
   .object({
@@ -36,13 +47,18 @@ const _register = server.post(
     hide: true,
     operationId: "registerOAuthClient",
     requestBody: describeOAuthRequestBody("application/json", clientMetadataSchema),
-    responses: {
+    responses: withRateLimitHeaders(registrationLimits, {
       ...describeOAuthResponse(201, "The client was registered", registeredClientSchema),
       ...describeOAuthResponse(400, "The client metadata is invalid", oauthErrorSchema),
-    },
+      ...describeOAuthResponse(429, "Too many requests, try again later", oauthErrorSchema),
+    }),
     security: [],
     summary: "Register an OAuth Client",
     tags: ["OAuth"],
+  }),
+  rateLimit(registrationLimits, {
+    error: "too_many_requests",
+    error_description: "Too many clients were registered, try again later",
   }),
   async (c) => {
     const body: unknown = await c.req.json().catch(() => null);

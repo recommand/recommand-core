@@ -480,6 +480,7 @@ Sign in again to continue,Log opnieuw in om verder te gaan
 This app returns to a program on your own computer. Any program can claim to be this app.,Deze app keert terug naar een programma op je eigen computer. Elk programma kan zich als deze app voordoen.
 These start unticked\, so {0} only gets them if you choose to: {1}.,Deze staan eerst niet aangevinkt\, dus {0} krijgt ze alleen als je ervoor kiest: {1}.
 This request can't be handled,Dit verzoek kan niet worden verwerkt
+Too many requests\, try again later,Te veel verzoeken\, probeer het later opnieuw
 Unverified app,Niet-geverifieerde app
 Back to {0},Terug naar {0}
 You'll be sent back to {0},Je wordt teruggestuurd naar {0}

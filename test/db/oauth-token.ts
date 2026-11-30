@@ -22,7 +22,7 @@ const redirectUri = "https://app.example.com/callback";
 
 useTestDatabase();
 beforeEach(async () => {
-  await pool.query("TRUNCATE users, teams, oauth_clients, principal_permissions, audit_events CASCADE");
+  await pool.query("TRUNCATE users, teams, oauth_clients, principal_permissions, rate_limit_buckets, audit_events CASCADE");
   await pool.query("INSERT INTO users (id, email, password_hash, is_admin) VALUES ('member', 'member@example.com', 'unused', false)");
   await pool.query("INSERT INTO teams (id, name) VALUES ('one', 'One')");
   await pool.query("INSERT INTO team_members (team_id, user_id) VALUES ('one', 'member')");
