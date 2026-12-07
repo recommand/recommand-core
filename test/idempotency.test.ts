@@ -1,5 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import { Hono } from "hono";
+import { describeRoute, generateSpecs } from "hono-openapi";
+import z from "zod";
 
 // Parsing and fingerprinting don't touch the database the middleware's module loads
 mock.module("@recommand/db", () => ({ db: {} }));
@@ -12,7 +14,14 @@ mock.module("@core/data/idempotency-keys", () => ({
   releaseIdempotencyKey: async () => {},
   reserveIdempotencyKey: async () => reservation,
 }));
-const { fingerprintRequest, idempotent, parseIdempotencyKey } = await import("../lib/idempotency");
+const {
+  describeIdempotencyConflictResponse,
+  describeIdempotentUnprocessableResponse,
+  describeIdempotentValidationErrorResponse,
+  fingerprintRequest,
+  idempotent,
+  parseIdempotencyKey,
+} = await import("../lib/idempotency");
 
 describe("parseIdempotencyKey", () => {
   it("takes a key sent bare, as most clients send it", () => {
@@ -138,5 +147,59 @@ describe("idempotent", () => {
 
     reservation = { outcome: "outcome_unknown" };
     expect(await send()).toMatchObject({ body: { code: "idempotency_outcome_unknown" }, status: 409 });
+  });
+});
+
+describe("describeIdempotentUnprocessableResponse", () => {
+  it("keeps the name the route gives its body, beside the code it adds", async () => {
+    const app = new Hono().post(
+      "/",
+      describeRoute({
+        responses: describeIdempotentUnprocessableResponse(
+          "The note could not be saved",
+          z.object({ reason: z.string() }).openapi({ ref: "NoteNotSavedResponse" })
+        ),
+      }),
+      (c) => c.json({ errors: {}, reason: "full", success: false }, 422)
+    );
+
+    const document = await generateSpecs(app);
+
+    expect(document.paths["/"]?.post?.responses?.[422]).toMatchObject({
+      content: { "application/json": { schema: { $ref: "#/components/schemas/NoteNotSavedResponse" } } },
+    });
+    expect(document.components?.schemas?.NoteNotSavedResponse).toMatchObject({
+      properties: { code: { enum: ["idempotency_conflict"] }, reason: { type: "string" } },
+    });
+  });
+});
+
+describe("describeIdempotentValidationErrorResponse and describeIdempotencyConflictResponse", () => {
+  it("name the 400 and 409 bodies as components", async () => {
+    const app = new Hono().post(
+      "/",
+      describeRoute({
+        responses: {
+          ...describeIdempotentValidationErrorResponse("The note is not valid"),
+          ...describeIdempotencyConflictResponse(),
+        },
+      }),
+      (c) => c.json({ success: true })
+    );
+
+    const document = await generateSpecs(app);
+
+    expect(document.paths["/"]?.post?.responses?.[400]).toMatchObject({
+      content: { "application/json": { schema: { $ref: "#/components/schemas/IdempotentValidationErrorResponse" } } },
+    });
+    expect(document.paths["/"]?.post?.responses?.[409]).toMatchObject({
+      content: { "application/json": { schema: { $ref: "#/components/schemas/IdempotencyErrorResponse" } } },
+    });
+    expect(document.components?.schemas?.IdempotentValidationErrorResponse).toMatchObject({
+      properties: { code: { enum: ["invalid_idempotency_key"] } },
+    });
+    expect(document.components?.schemas?.IdempotencyErrorResponse).toMatchObject({
+      properties: { code: { enum: ["idempotency_in_progress", "idempotency_outcome_unknown"] } },
+    });
   });
 });

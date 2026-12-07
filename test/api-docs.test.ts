@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { describeRoute, generateSpecs } from 'hono-openapi';
 import z from 'zod';
 import { createSchema } from 'zod-openapi';
-import { booleanQuerySchema, describeSuccessResponse } from '../lib/api-docs';
+import { booleanQuerySchema, describeErrorResponse, describeSuccessResponse } from '../lib/api-docs';
 
 describe('booleanQuerySchema', () => {
   test('reads `true` and `false` as the booleans they spell', () => {
@@ -41,6 +41,33 @@ describe('describeSuccessResponse', () => {
 
     expect(document.paths['/']?.get?.responses?.[200]).toMatchObject({
       content: { 'application/json': { schema: { description: 'A note and its title.' } } },
+    });
+  });
+});
+
+describe('describeErrorResponse', () => {
+  test("names the response body as a component with the body schema's `ref`", async () => {
+    const app = new Hono().get(
+      '/',
+      describeRoute({
+        responses: describeErrorResponse(
+          404,
+          'No such note',
+          z.object({ noteId: z.string() }).openapi({ ref: 'NoteNotFoundResponse' }),
+        ),
+      }),
+      (c) => c.json({ errors: {}, noteId: 'note_1', success: false }, 404),
+    );
+
+    const document = await generateSpecs(app);
+
+    expect(document.paths['/']?.get?.responses?.[404]).toMatchObject({
+      content: {
+        'application/json': { schema: { $ref: '#/components/schemas/NoteNotFoundResponse' } },
+      },
+    });
+    expect(document.components?.schemas?.NoteNotFoundResponse).toMatchObject({
+      properties: { noteId: { type: 'string' } },
     });
   });
 });
