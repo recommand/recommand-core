@@ -7,6 +7,7 @@ import { useOnboardingSteps } from '@core/lib/onboarding-store';
 import { cn } from '@core/lib/utils';
 import { appIdentity } from '@recommand/lib/app-identity-client';
 import { rc } from '@recommand/lib/client';
+import { useUser } from '@core/hooks/user';
 import type { Languages } from '@core/api/languages';
 
 const languagesClient = rc<Languages>('core');
@@ -17,7 +18,16 @@ const languagesClient = rc<Languages>('core');
  * with the app's logo, artwork and links. The app's logo sits above the form
  * when there is no panel, or on screens too narrow to show it.
  */
-export function AuthLayout({ children, activeStep }: { children: ReactNode; activeStep?: number }) {
+export function AuthLayout({
+  children,
+  activeStep,
+  wide = false,
+}: {
+  children: ReactNode;
+  activeStep?: number;
+  /** Room for wider content, such as the onboarding steps, next to the panel. */
+  wide?: boolean;
+}) {
   const aside = useUIConfig<AuthAsideUIConfig | null>(AUTH_ASIDE_UI_CONFIG, null);
   const logoSrc = useUIConfig<string | undefined>('auth.logo-src', undefined);
 
@@ -26,7 +36,7 @@ export function AuthLayout({ children, activeStep }: { children: ReactNode; acti
       {aside && <AuthAside config={aside} activeStep={activeStep} />}
       <main className="relative flex min-h-svh flex-col items-center justify-center px-6 py-20">
         <LanguageSwitch className="absolute top-6 right-6 lg:top-10 lg:right-10" />
-        <div className="flex w-full max-w-[380px] flex-col gap-6">
+        <div className={cn('flex w-full flex-col gap-6', wide ? 'max-w-[720px]' : 'max-w-[380px]')}>
           <div className={cn('flex', aside ? 'lg:hidden' : 'justify-center')}>
             <AppLogo src={logoSrc} className={aside ? 'h-8 w-auto' : 'h-10 w-auto'} />
           </div>
@@ -40,7 +50,7 @@ export function AuthLayout({ children, activeStep }: { children: ReactNode; acti
 function AuthAside({ config, activeStep }: { config: AuthAsideUIConfig; activeStep?: number }) {
   const logo = appIdentity.sidebarLogo;
   return (
-    <aside className="relative hidden min-h-svh overflow-hidden bg-sidebar lg:block">
+    <aside className="relative hidden overflow-hidden bg-sidebar lg:sticky lg:top-0 lg:block lg:h-svh">
       {config.imageSrc && (
         <img src={config.imageSrc} alt="" className="absolute inset-0 size-full object-cover" aria-hidden />
       )}
@@ -118,6 +128,16 @@ function GettingStartedSteps({ activeStep }: { activeStep: number }) {
   );
 }
 
+/** The title and introduction of a sign-in or onboarding page. */
+export function AuthHeading({ title, description }: { title: ReactNode; description?: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <h1 className="text-page-title">{title}</h1>
+      {description && <p className="text-sm text-balance text-foreground/80">{description}</p>}
+    </div>
+  );
+}
+
 const LANGUAGE_ORDER = ['en', 'nl', 'fr', 'de'];
 
 function orderLanguages(codes: string[]) {
@@ -130,6 +150,7 @@ function orderLanguages(codes: string[]) {
 
 function LanguageSwitch({ className }: { className?: string }) {
   const { language } = useTranslation();
+  const user = useUser();
   const [codes, setCodes] = useState<string[]>([]);
 
   useEffect(() => {
@@ -148,7 +169,8 @@ function LanguageSwitch({ className }: { className?: string }) {
     };
   }, []);
 
-  if (codes.length < 2) return null;
+  // A signed-in user's own language wins over the one picked here.
+  if (user || codes.length < 2) return null;
 
   return (
     <div className={cn('flex items-center gap-1.5 text-micro', className)}>

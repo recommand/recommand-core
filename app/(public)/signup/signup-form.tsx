@@ -13,6 +13,7 @@ import { useTranslation } from "@core/hooks/use-translation";
 import { Checkbox } from "../../../components/ui/checkbox";
 import { useLegalDocuments } from "@core/hooks/use-legal-documents";
 import { usePublicSignupEnabled } from "@core/hooks/use-manifest";
+import { AuthHeading } from "@core/components/auth-layout";
 
 const client = rc<Auth>("core");
 
@@ -228,21 +229,6 @@ export default function SignupForm({
         </Button>
       </form>
       {loginLink}
-    </div>
-  );
-}
-
-function AuthHeading({
-  title,
-  description,
-}: {
-  title: string;
-  description: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-2">
-      <h1 className="text-page-title">{title}</h1>
-      <p className="text-sm text-foreground/80">{description}</p>
     </div>
   );
 }
