@@ -7,6 +7,8 @@ export interface OnboardingStep {
   scope: "user" | "team";
   title: string;
   description?: string;
+  // A few words about the step, shown in the list of steps next to the sign-up form.
+  summary?: string;
   showContinueButton?: boolean;
   // Position among the steps (lower comes first, default 0). Steps with equal
   // order keep registration order, which across packages follows effect timing,

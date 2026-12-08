@@ -3,6 +3,7 @@ import { AppLogo } from '@core/components/app-logo';
 import { setPreferredLanguage, useTranslation } from '@core/hooks/use-translation';
 import { AUTH_ASIDE_UI_CONFIG, type AuthAsideUIConfig } from '@core/lib/auth-ui-config';
 import { useUIConfig } from '@core/lib/ui-config-store';
+import { useOnboardingSteps } from '@core/lib/onboarding-store';
 import { cn } from '@core/lib/utils';
 import { appIdentity } from '@recommand/lib/app-identity-client';
 import { rc } from '@recommand/lib/client';
@@ -16,13 +17,13 @@ const languagesClient = rc<Languages>('core');
  * with the app's logo, artwork and links. The app's logo sits above the form
  * when there is no panel, or on screens too narrow to show it.
  */
-export function AuthLayout({ children }: { children: ReactNode }) {
+export function AuthLayout({ children, activeStep }: { children: ReactNode; activeStep?: number }) {
   const aside = useUIConfig<AuthAsideUIConfig | null>(AUTH_ASIDE_UI_CONFIG, null);
   const logoSrc = useUIConfig<string | undefined>('auth.logo-src', undefined);
 
   return (
     <div className={cn('min-h-svh w-full', aside && 'lg:grid lg:grid-cols-[minmax(0,620px)_minmax(0,1fr)]')}>
-      {aside && <AuthAside config={aside} />}
+      {aside && <AuthAside config={aside} activeStep={activeStep} />}
       <main className="relative flex min-h-svh flex-col items-center justify-center px-6 py-20">
         <LanguageSwitch className="absolute top-6 right-6 lg:top-10 lg:right-10" />
         <div className="flex w-full max-w-[380px] flex-col gap-6">
@@ -36,7 +37,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
   );
 }
 
-function AuthAside({ config }: { config: AuthAsideUIConfig }) {
+function AuthAside({ config, activeStep }: { config: AuthAsideUIConfig; activeStep?: number }) {
   const logo = appIdentity.sidebarLogo;
   return (
     <aside className="relative hidden min-h-svh overflow-hidden bg-sidebar lg:block">
@@ -50,6 +51,7 @@ function AuthAside({ config }: { config: AuthAsideUIConfig }) {
           <span className="font-title text-xl text-sidebar-foreground">{appIdentity.name}</span>
         )}
       </div>
+      {activeStep !== undefined && <GettingStartedSteps activeStep={activeStep} />}
       {config.links && config.links.length > 0 && (
         <nav className="absolute bottom-8 left-8 flex gap-5 bg-sidebar px-4 py-3">
           {config.links.map((link) => (
@@ -66,6 +68,53 @@ function AuthAside({ config }: { config: AuthAsideUIConfig }) {
         </nav>
       )}
     </aside>
+  );
+}
+
+function GettingStartedSteps({ activeStep }: { activeStep: number }) {
+  const { t } = useTranslation();
+  const onboardingSteps = useOnboardingSteps();
+  const steps = [
+    { id: 'core.account', title: t`Create your account`, summary: t`Email and password` },
+    { id: 'core.email', title: t`Confirm your email`, summary: t`We send a confirmation link` },
+    ...onboardingSteps.map((step) => ({ id: step.id, title: step.title, summary: step.summary })),
+  ];
+
+  return (
+    <div className="absolute top-1/2 left-8 flex w-[420px] max-w-[calc(100%-4rem)] -translate-y-1/2 flex-col gap-6 border border-sidebar-border bg-sidebar p-6">
+      <div className="text-micro font-semibold tracking-wide text-sidebar-muted-foreground uppercase">
+        {t`Getting started · ${steps.length} steps`}
+      </div>
+      <ol className="flex flex-col gap-6">
+        {steps.map((step, index) => {
+          const isActive = index === activeStep;
+          return (
+            <li key={step.id} className="flex items-start gap-3" aria-current={isActive ? 'step' : undefined}>
+              <span
+                className={cn(
+                  'flex size-6 shrink-0 items-center justify-center text-micro tabular-nums',
+                  isActive
+                    ? 'bg-sidebar-primary text-sidebar-primary-foreground'
+                    : 'border border-sidebar-border-strong text-sidebar-foreground'
+                )}
+              >
+                {String(index + 1).padStart(2, '0')}
+              </span>
+              <div className="flex flex-col gap-1 pt-0.5">
+                <span
+                  className={cn(
+                    isActive ? 'text-base font-semibold text-sidebar-accent-foreground' : 'text-sm text-sidebar-foreground'
+                  )}
+                >
+                  {step.title}
+                </span>
+                {step.summary && <span className="text-[13px] text-sidebar-muted-foreground">{step.summary}</span>}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 

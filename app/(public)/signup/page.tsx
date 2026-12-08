@@ -1,11 +1,12 @@
+import { useState } from "react";
+import { AuthLayout } from "@core/components/auth-layout";
 import SignupForm from "./signup-form";
 
 export default function SignupPage() {
+  const [isSignupComplete, setIsSignupComplete] = useState(false);
   return (
-    <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">
-      <div className="w-full max-w-sm">
-        <SignupForm />
-      </div>
-    </div>
+    <AuthLayout activeStep={isSignupComplete ? 1 : 0}>
+      <SignupForm onSignupComplete={() => setIsSignupComplete(true)} />
+    </AuthLayout>
   );
 }
