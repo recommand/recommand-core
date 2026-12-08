@@ -16,10 +16,36 @@ function normalizeLanguage(value: string | null | undefined): string {
   return /^[a-z]{2}$/.test(base) ? base : DEFAULT_LANGUAGE;
 }
 
+const PREFERRED_LANGUAGE_KEY = "preferred-language";
+
+/**
+ * The language for someone who is not signed in: the one they picked, such as
+ * on the login page, or else the browser's.
+ */
 function getBrowserLanguage(): string {
+  try {
+    const preferred = localStorage.getItem(PREFERRED_LANGUAGE_KEY);
+    if (preferred) return normalizeLanguage(preferred);
+  } catch {
+    // Storage can be unavailable, such as in some private modes.
+  }
   return normalizeLanguage(
     typeof navigator === "undefined" ? undefined : navigator.language
   );
+}
+
+/**
+ * Remembers the language picked by someone who is not signed in. A signed-in
+ * user's own language still wins.
+ */
+export function setPreferredLanguage(language: string) {
+  const normalized = normalizeLanguage(language);
+  try {
+    localStorage.setItem(PREFERRED_LANGUAGE_KEY, normalized);
+  } catch {
+    // Without storage the choice lasts until the page is reloaded.
+  }
+  return useTranslationStore.getState().loadTranslations(normalized);
 }
 
 export function useTranslation() {

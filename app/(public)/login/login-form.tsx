@@ -1,12 +1,4 @@
 import { Button } from "../../../components/ui/button";
-import { AppLogo } from "@core/components/app-logo";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "../../../components/ui/card";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import { PasswordInput } from "../../../components/form/password-input";
@@ -16,7 +8,6 @@ import { cn } from "../../../lib/utils";
 import { useUserStore } from "../../../lib/user-store";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "@core/hooks/use-translation";
-import { useUIConfig } from "../../../lib/ui-config-store";
 import { usePublicSignupEnabled } from "@core/hooks/use-manifest";
 
 export function LoginForm({
@@ -29,9 +20,6 @@ export function LoginForm({
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { publicSignupEnabled } = usePublicSignupEnabled();
-  const logoSrc = useUIConfig<string | undefined>("auth.logo-src", undefined);
-  const logoClassName = useUIConfig("auth.logo-class", "h-12 w-auto");
-  const containerClassName = useUIConfig("auth.container-class", "flex flex-col gap-6");
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -49,75 +37,66 @@ export function LoginForm({
   };
 
   return (
-    <div className={cn(containerClassName, className)} {...props}>
-      <div className="flex justify-center mb-4">
-        <AppLogo src={logoSrc} className={logoClassName} />
+    <div className={cn("flex flex-col gap-6", className)} {...props}>
+      <div className="flex flex-col gap-2">
+        <h1 className="text-page-title">{t`Log in`}</h1>
+        <p className="text-sm text-foreground/80">
+          {t`Enter your email below to log in to your account.`}
+        </p>
       </div>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-2xl">{t`Login`}</CardTitle>
-          <CardDescription>
-            {t`Enter your email below to login to your account`}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit}>
-            <div className="flex flex-col gap-6">
-              <div className="grid gap-2">
-                <Label htmlFor="email">{t`Email`}</Label>
-                <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  placeholder="m@example.com"
-                  required
-                  tabIndex={1}
-                  value={email}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setEmail(e.target.value)
-                  }
-                />
-              </div>
-              <div className="grid gap-2">
-                <div className="flex items-center">
-                  <Label htmlFor="password">{t`Password`}</Label>
-                  <a
-                    href="/reset-password"
-                    className="ml-auto inline-block text-sm underline-offset-4 hover:underline"
-                    tabIndex={5}
-                  >
-                    {t`Forgot your password?`}
-                  </a>
-                </div>
-                <PasswordInput
-                  name="password"
-                  required
-                  tabIndex={2}
-                  value={password}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setPassword(e.target.value)
-                  }
-                />
-              </div>
-              <Button type="submit" className="w-full" tabIndex={3}>
-                {t`Login`}
-              </Button>
-            </div>
-            {publicSignupEnabled && (
-              <div className="mt-4 text-center text-sm">
-                {t`Don't have an account?`}{" "}
-                <a
-                  href="/signup"
-                  className="underline underline-offset-4"
-                  tabIndex={4}
-                >
-                  {t`Sign up`}
-                </a>
-              </div>
-            )}
-          </form>
-        </CardContent>
-      </Card>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+        <div className="grid gap-2">
+          <Label htmlFor="email">{t`Email`}</Label>
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            placeholder="m@example.com"
+            required
+            className="h-11 border-input px-3"
+            value={email}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+              setEmail(e.target.value)
+            }
+          />
+        </div>
+        <div className="grid gap-2">
+          <div className="flex items-center">
+            <Label htmlFor="password">{t`Password`}</Label>
+            <a
+              href="/reset-password"
+              className="ml-auto text-[13px] underline underline-offset-4 hover:text-foreground/80"
+            >
+              {t`Forgot your password?`}
+            </a>
+          </div>
+          <PasswordInput
+            name="password"
+            autoComplete="current-password"
+            required
+            className="h-11 border-input px-3"
+            value={password}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+              setPassword(e.target.value)
+            }
+          />
+        </div>
+        <Button type="submit" size="lg" className="h-11 w-full">
+          {t`Log in`}
+        </Button>
+      </form>
+      {publicSignupEnabled && (
+        <p className="text-center text-sm text-foreground/80">
+          {t`Don't have an account?`}{" "}
+          <a
+            href="/signup"
+            className="font-semibold text-foreground underline underline-offset-4"
+          >
+            {t`Sign up`}
+          </a>
+        </p>
+      )}
     </div>
   );
 }
