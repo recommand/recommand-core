@@ -368,15 +368,12 @@ export default function Page() {
       breadcrumbs={[{ label: t`Developer` }, { label: t`API keys` }]}
       description={t`Basic auth with key ID and secret · each key reaches everything of its team`}
       controls={
-        <>
-          {activeTeam?.id && <TeamIdControl teamId={activeTeam.id} />}
-          <Button
-            onClick={() => setIsCreateOpen(true)}
-            disabled={!activeTeam?.id || creationPermission.status !== "permitted"}
-          >
-            {t`Create key`}
-          </Button>
-        </>
+        <Button
+          onClick={() => setIsCreateOpen(true)}
+          disabled={!activeTeam?.id || creationPermission.status !== "permitted"}
+        >
+          {t`Create key`}
+        </Button>
       }
       aside={hasAsideRoom ? panel : null}
     >
@@ -504,19 +501,6 @@ function CopyButton({ value, message, label }: { value: string; message: string;
       <Copy className="size-3.5" />
       {label}
     </Button>
-  );
-}
-
-function TeamIdControl({ teamId }: { teamId: string }) {
-  const { t } = useTranslation();
-  return (
-    <div className="flex items-center gap-2 text-xs">
-      <span className="text-muted-foreground" title={t`This is your unique team identifier`}>
-        {t`Team ID`}
-      </span>
-      <span className="font-mono">{teamId}</span>
-      <CopyButton value={teamId} message={t`Team ID copied to clipboard`} />
-    </div>
   );
 }
 
