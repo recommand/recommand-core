@@ -42,23 +42,17 @@ User not found,Gebruiker niet gevonden
 Unauthorized,Niet geautoriseerd
 Internal server error,Interne serverfout
 Team deleted successfully,Team succesvol verwijderd
-Incorrect password,Onjuist wachtwoord
 Please confirm your email address before logging in,Bevestig je e-mailadres voordat je inlogt
-Account created successfully. Please check your email to confirm your account.,Account succesvol aangemaakt. Controleer je e-mail om je account te bevestigen.
-User already exists,Gebruiker bestaat al
 Invalid or expired confirmation token,Ongeldige of verlopen bevestigingstoken
 Email already verified,E-mail is al geverifieerd
 Email confirmed successfully. You are now logged in.,E-mail succesvol bevestigd. Je bent nu ingelogd.
 If an account with that email exists and is not verified\, a confirmation email has been sent.,Als er een account met dat e-mailadres bestaat en niet is geverifieerd\, is er een bevestigingsmail verzonden.
-Email is already verified,E-mail is al geverifieerd
 Invalid or expired reset token,Ongeldige of verlopen resettoken
 User ID is required,Gebruikers-ID is vereist
 Permission not found,Machtiging niet gevonden
 User is already a member of this team,Gebruiker is al lid van dit team
 Invitation sent successfully,Uitnodiging succesvol verzonden
 User added to team,Gebruiker toegevoegd aan team
-Account created successfully!,Account succesvol aangemaakt!
-Please check your email to confirm your account.,Controleer je e-mail om je account te bevestigen.
 Signup failed,Registratie mislukt
 Confirmation email sent!,Bevestigingsmail verzonden!
 Failed to resend confirmation,Opnieuw verzenden van bevestiging mislukt
@@ -435,3 +429,11 @@ Failed to load sessions,Sessies laden mislukt
 Failed to sign out the session,Sessie uitloggen mislukt
 Failed to sign out the other sessions,Andere sessies uitloggen mislukt
 Session not found,Sessie niet gevonden
+Incorrect email or password,Onjuist e-mailadres of wachtwoord
+Please check your email to continue.,Controleer je e-mail om verder te gaan.
+You already have a Recommand account,Je hebt al een Recommand-account
+You already have an account,Je hebt al een account
+Someone tried to sign up for Recommand with this email address\, but it already has an account. Log in to continue.,Iemand probeerde zich bij Recommand te registreren met dit e-mailadres\, maar er bestaat al een account voor. Log in om verder te gaan.
+Log in,Inloggen
+Forgot your password\, or never set one?,Wachtwoord vergeten\, of nooit een ingesteld?
+If you didn't try to sign up\, you can safely ignore this email.,Als jij dit niet was\, kun je deze e-mail gerust negeren.

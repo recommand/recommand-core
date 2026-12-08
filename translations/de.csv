@@ -4,8 +4,6 @@
 {0} selected,{0} ausgewählt
 A password reset link has been sent to your email address. Please check your inbox and follow the instructions to reset your password.,Ein Link zum Zurücksetzen des Passworts wurde an Ihre E-Mail-Adresse gesendet. Prüfen Sie Ihren Posteingang und folgen Sie den Anweisungen, um Ihr Passwort zurückzusetzen.
 Account,Konto
-Account created successfully!,Konto erfolgreich erstellt!
-Account created successfully. Please check your email to confirm your account.,Konto erfolgreich erstellt. Prüfen Sie Ihre E-Mails, um Ihr Konto zu bestätigen.
 Action,Aktion
 Action type,Aktionstyp
 Actions,Aktionen
@@ -108,7 +106,6 @@ Email already verified,E-Mail-Adresse bereits verifiziert
 Email confirmed successfully!,E-Mail-Adresse erfolgreich bestätigt!
 Email confirmed successfully. You are now logged in.,E-Mail-Adresse erfolgreich bestätigt. Sie sind jetzt angemeldet.
 Email Confirmed!,E-Mail bestätigt!
-Email is already verified,E-Mail-Adresse ist bereits verifiziert
 Enabled,Aktiviert
 Enabled and disabled,Aktiviert und deaktiviert
 English,Englisch
@@ -171,7 +168,6 @@ If an account with that email exists and is not verified\, a confirmation email 
 If you didn't create an account\, you can safely ignore this email.,Wenn Sie kein Konto erstellt haben, können Sie diese E-Mail ignorieren.
 If you didn't request this\, you can safely ignore this email.,Wenn Sie dies nicht angefordert haben, können Sie diese E-Mail ignorieren.
 In flight,In Bearbeitung
-Incorrect password,Falsches Passwort
 Internal server error,Interner Serverfehler
 Invalid confirmation link,Ungültiger Bestätigungslink
 Invalid file type. Allowed: PNG\, JPEG\, WebP\, SVG,Ungültiger Dateityp. Zulässig sind: PNG, JPEG, WebP und SVG
@@ -253,7 +249,6 @@ Permission revoked,Berechtigung entzogen
 Permissions for {0},Berechtigungen für {0}
 Pick a date,Datum auswählen
 Please check your email and click the confirmation link to activate your account.,Prüfen Sie Ihre E-Mails und klicken Sie auf den Bestätigungslink, um Ihr Konto zu aktivieren.
-Please check your email to confirm your account.,Prüfen Sie Ihre E-Mails, um Ihr Konto zu bestätigen.
 Please confirm your email address before logging in,Bestätigen Sie Ihre E-Mail-Adresse, bevor Sie sich anmelden
 Please enter a team name,Geben Sie einen Teamnamen ein
 Please enter a valid email address,Geben Sie eine gültige E-Mail-Adresse ein
@@ -361,7 +356,6 @@ Updated,Aktualisiert
 Updating...,Wird aktualisiert...
 Upload Logo,Logo hochladen
 User added to team,Benutzer zum Team hinzugefügt
-User already exists,Benutzer ist bereits vorhanden
 User ID,Benutzer-ID
 User ID copied to clipboard,Benutzer-ID in die Zwischenablage kopiert
 User ID is required,Benutzer-ID ist erforderlich
@@ -435,3 +429,11 @@ Failed to load sessions,Sitzungen konnten nicht geladen werden
 Failed to sign out the session,Sitzung konnte nicht abgemeldet werden
 Failed to sign out the other sessions,Andere Sitzungen konnten nicht abgemeldet werden
 Session not found,Sitzung nicht gefunden
+Incorrect email or password,E-Mail-Adresse oder Passwort falsch
+Please check your email to continue.,Prüfen Sie Ihre E-Mails\, um fortzufahren.
+You already have a Recommand account,Sie haben bereits ein Recommand-Konto
+You already have an account,Sie haben bereits ein Konto
+Someone tried to sign up for Recommand with this email address\, but it already has an account. Log in to continue.,Jemand hat versucht\, sich mit dieser E-Mail-Adresse bei Recommand zu registrieren\, aber es gibt bereits ein Konto dafür. Melden Sie sich an\, um fortzufahren.
+Log in,Anmelden
+Forgot your password\, or never set one?,Passwort vergessen oder nie festgelegt?
+If you didn't try to sign up\, you can safely ignore this email.,Wenn Sie das nicht waren\, können Sie diese E-Mail ignorieren.

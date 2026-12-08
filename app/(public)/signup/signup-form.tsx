@@ -57,10 +57,8 @@ export default function SignupForm({
       const response = await signup(email, password);
       if (response?.success) {
         setIsSignupComplete(true);
-        toast.success(t`Account created successfully!`, {
-          description:
-            response.message ||
-            t`Please check your email to confirm your account.`,
+        toast.success(t`Check your email`, {
+          description: response.message || t`Please check your email to continue.`,
         });
       }
     } catch (error) {
