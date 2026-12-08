@@ -28,6 +28,8 @@ interface PageProps {
   controls?: React.ReactNode;
   description?: string;
   title?: React.ReactNode;
+  aside?: React.ReactNode;
+  asideClassName?: string;
 }
 
 /**
@@ -39,6 +41,11 @@ interface PageProps {
  * publishing. `controls` act on what the page shows: view switches and
  * filters, or the decisions on the record the page is about. On small
  * screens the top bar has no room for the buttons, so they move to the head.
+ *
+ * `aside` is a panel to the right of the head and the content, below the top
+ * bar, for the detail of what is selected in the page. It stays in place while
+ * the content scrolls, and is left out on screens narrower than `lg`.
+ * `asideClassName` sets its width and look, 400px wide by default.
  */
 export function PageTemplate({
   children,
@@ -50,6 +57,8 @@ export function PageTemplate({
   controls,
   description,
   title,
+  aside,
+  asideClassName,
 }: PageProps) {
   const topbarActions = useUIConfig<ReactNode>('topbar.actions', null);
   const isMobile = useIsMobile();
@@ -106,28 +115,44 @@ export function PageTemplate({
           </div>
         )}
       </header>
-      {current && (
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-gutter pt-gutter pb-1">
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <h1 className="text-page-title">
-              {title !== undefined ? title : current.label || '...'}
-            </h1>
-            <title>{current.label || '...'}</title>
-            {description && (
-              <p className="max-w-2xl text-sm text-balance text-muted-foreground">{description}</p>
-            )}
-          </div>
-          {(controls || headButtons) && (
-            <div className="flex flex-wrap items-center gap-2">
-              {controls}
-              {headButtons}
+      <div className="flex flex-1">
+        <div className="flex min-w-0 flex-1 flex-col">
+          {current && (
+            <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-gutter pt-gutter pb-1">
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <h1 className="text-page-title">
+                  {title !== undefined ? title : current.label || '...'}
+                </h1>
+                <title>{current.label || '...'}</title>
+                {description && (
+                  <p className="max-w-2xl text-sm text-balance text-muted-foreground">
+                    {description}
+                  </p>
+                )}
+              </div>
+              {(controls || headButtons) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {controls}
+                  {headButtons}
+                </div>
+              )}
             </div>
           )}
+          <main className={cn('flex-1 space-y-4 px-gutter pt-4 pb-gutter', mainClassName)}>
+            {children}
+          </main>
         </div>
-      )}
-      <main className={cn('flex-1 space-y-4 px-gutter pt-4 pb-gutter', mainClassName)}>
-        {children}
-      </main>
+        {aside && (
+          <aside
+            className={cn(
+              'sticky top-topbar hidden h-[calc(100svh-var(--spacing-topbar)-1rem)] w-100 shrink-0 self-start overflow-y-auto border-l bg-background lg:block',
+              asideClassName,
+            )}
+          >
+            {aside}
+          </aside>
+        )}
+      </div>
     </div>
   );
 }
