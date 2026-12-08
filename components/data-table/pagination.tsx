@@ -17,10 +17,52 @@ import {
 
 interface DataTablePaginationProps<TData> {
   table: Table<TData>;
+  /**
+   * `full` (the default) shows the selection count, the page size and buttons
+   * to every end. `compact` shows only the range, such as "1–10 of 24", with
+   * Previous and Next, for lists that don't select rows.
+   */
+  variant?: 'full' | 'compact';
 }
 
-export function DataTablePagination<TData>({ table }: DataTablePaginationProps<TData>) {
-  const { t } = useTranslation();
+export function DataTablePagination<TData>({
+  table,
+  variant = 'full',
+}: DataTablePaginationProps<TData>) {
+  const { t, language } = useTranslation();
+
+  if (variant === 'compact') {
+    const { pageIndex, pageSize } = table.getState().pagination;
+    const total = table.getFilteredRowModel().rows.length;
+    const first = total === 0 ? 0 : pageIndex * pageSize + 1;
+    const last = Math.min(total, (pageIndex + 1) * pageSize);
+    const format = (value: number) => value.toLocaleString(language);
+    return (
+      <div className="flex items-center justify-between gap-4 pt-1">
+        <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          {t`${format(first)}–${format(last)} of ${format(total)}`}
+        </p>
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => table.previousPage()}
+            disabled={!table.getCanPreviousPage()}
+          >
+            {t`Previous`}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => table.nextPage()}
+            disabled={!table.getCanNextPage()}
+          >
+            {t`Next`}
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex items-center justify-between px-2">

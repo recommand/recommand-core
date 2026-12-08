@@ -1,7 +1,5 @@
-import { Button } from '@core/components/ui/button';
 import { useTranslation } from '@core/hooks/use-translation';
 import { cn } from '@core/lib/utils';
-import { X } from 'lucide-react';
 import { type ReactNode, useEffect } from 'react';
 
 /**
@@ -47,17 +45,15 @@ export function SidePanel({
       <div className="flex flex-col gap-2 border-b px-6 pt-6 pb-5">
         <div className="flex min-h-5 items-center justify-between gap-3">
           <div className="min-w-0 text-xs font-medium">{eyebrow}</div>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="-mr-2 h-6 px-2 text-xs font-normal text-muted-foreground"
+          <button
+            type="button"
+            className="-mr-1 rounded-sm px-1 text-xs text-muted-foreground uppercase hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             onClick={onClose}
             aria-label={t`Close`}
             title={t`Close`}
           >
-            <X className="size-3.5" />
             Esc
-          </Button>
+          </button>
         </div>
         <h2 className="text-xl font-semibold tracking-tight text-balance">{title}</h2>
         {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
