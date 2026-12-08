@@ -23,11 +23,14 @@ interface DataTablePaginationProps<TData> {
    * Previous and Next, for lists that don't select rows.
    */
   variant?: 'full' | 'compact';
+  /** For `compact`: a short note after the range, such as "Read-only". */
+  note?: string;
 }
 
 export function DataTablePagination<TData>({
   table,
   variant = 'full',
+  note,
 }: DataTablePaginationProps<TData>) {
   const { t, language } = useTranslation();
 
@@ -43,6 +46,7 @@ export function DataTablePagination<TData>({
       <div className="flex items-center justify-between gap-4 pt-1">
         <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
           {t`${format(first)}–${format(last)} of ${format(total)}`}
+          {note && ` · ${note}`}
         </p>
         <div className="flex items-center gap-1.5">
           <Button
