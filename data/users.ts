@@ -81,36 +81,29 @@ export const getCurrentUser = async (c: Context) => {
   } as UserWithoutPassword & { teams: (typeof teams.$inferSelect & { isMember: boolean })[] };
 };
 
+/**
+ * Creates an unverified user, or returns `null` when the email address is taken.
+ * The password is hashed either way, so a taken address answers as slowly as a
+ * free one.
+ */
 export const createUser = async (userInfo: {
   email: string;
   password: string;
   language?: string;
 }) => {
-  const normalizedEmail = normalizeEmail(userInfo.email);
-  // Check if user already exists
-  const existingUsers = await db
-    .select({
-      id: users.id,
-    })
-    .from(users)
-    .where(eq(users.email, normalizedEmail));
-  if (existingUsers.length > 0) {
-    throw new Error("User already exists");
-  }
-
-  // Create user
   const hashedPassword = await bcrypt.hash(userInfo.password, 10);
 
   const [user] = await db
     .insert(users)
     .values({
-      email: normalizedEmail,
+      email: normalizeEmail(userInfo.email),
       passwordHash: hashedPassword,
       ...(userInfo.language && { language: userInfo.language }),
     })
+    .onConflictDoNothing({ target: users.email })
     .returning({ id: users.id, isAdmin: users.isAdmin });
 
-  return user;
+  return user ?? null;
 };
 
 export const createUserForInvitation = async (email: string) => {
@@ -144,6 +137,10 @@ export const createUserForInvitation = async (email: string) => {
   return user;
 };
 
+// Compared against when no user has the email address, so an unknown address
+// takes as long to refuse as a wrong password.
+const unknownUserPasswordHash = bcrypt.hash(randomBytes(32).toString("hex"), 10);
+
 export const checkBasicAuth = async (username: string, password: string) => {
   const normalizedUsername = normalizeEmail(username);
   const user = await db
@@ -158,6 +155,7 @@ export const checkBasicAuth = async (username: string, password: string) => {
     .where(eq(users.email, normalizedUsername));
 
   if (user.length === 0) {
+    await bcrypt.compare(password, await unknownUserPasswordHash);
     return {
       user: null,
       passwordMatch: false,

@@ -42,23 +42,17 @@ User not found,Utilisateur introuvable
 Unauthorized,Non autorisé
 Internal server error,Erreur interne du serveur
 Team deleted successfully,Équipe supprimée avec succès
-Incorrect password,Mot de passe incorrect
 Please confirm your email address before logging in,Veuillez confirmer votre adresse e-mail avant de vous connecter
-Account created successfully. Please check your email to confirm your account.,Compte créé avec succès. Vérifiez votre e-mail pour confirmer votre compte.
-User already exists,L'utilisateur existe déjà
 Invalid or expired confirmation token,Jeton de confirmation invalide ou expiré
 Email already verified,E-mail déjà vérifié
 Email confirmed successfully. You are now logged in.,E-mail confirmé avec succès. Vous êtes maintenant connecté.
 If an account with that email exists and is not verified\, a confirmation email has been sent.,Si un compte avec cet e-mail existe et n'est pas vérifié\, un e-mail de confirmation a été envoyé.
-Email is already verified,L'e-mail est déjà vérifié
 Invalid or expired reset token,Jeton de réinitialisation invalide ou expiré
 User ID is required,L'identifiant utilisateur est requis
 Permission not found,Permission introuvable
 User is already a member of this team,L'utilisateur est déjà membre de cette équipe
 Invitation sent successfully,Invitation envoyée avec succès
 User added to team,Utilisateur ajouté à l'équipe
-Account created successfully!,Compte créé avec succès !
-Please check your email to confirm your account.,Vérifiez votre e-mail pour confirmer votre compte.
 Signup failed,Échec de l'inscription
 Confirmation email sent!,E-mail de confirmation envoyé !
 Failed to resend confirmation,Échec du renvoi de la confirmation
@@ -435,3 +429,11 @@ Failed to load sessions,Échec du chargement des sessions
 Failed to sign out the session,Échec de la déconnexion de la session
 Failed to sign out the other sessions,Échec de la déconnexion des autres sessions
 Session not found,Session introuvable
+Incorrect email or password,E-mail ou mot de passe incorrect
+Please check your email to continue.,Vérifiez votre e-mail pour continuer.
+You already have a Recommand account,Vous avez déjà un compte Recommand
+You already have an account,Vous avez déjà un compte
+Someone tried to sign up for Recommand with this email address\, but it already has an account. Log in to continue.,Quelqu'un a essayé de s'inscrire à Recommand avec cette adresse e-mail\, mais un compte existe déjà. Connectez-vous pour continuer.
+Log in,Se connecter
+Forgot your password\, or never set one?,Mot de passe oublié\, ou jamais défini ?
+If you didn't try to sign up\, you can safely ignore this email.,Si ce n'était pas vous\, vous pouvez ignorer cet e-mail en toute sécurité.

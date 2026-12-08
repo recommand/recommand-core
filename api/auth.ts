@@ -3,7 +3,7 @@ import { z } from "zod";
 import { checkBasicAuth, createUser, getCurrentUser, getUsers, type UserWithoutPassword } from "@core/data/users";
 import { createSession, deleteSession, revokeUserSessions } from "@core/lib/session";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
-import { Server } from "@recommand/lib/api";
+import { Server, type Context } from "@recommand/lib/api";
 import { db } from "@recommand/db";
 import { users, userGlobalPermissions, userPermissions } from "@core/db/schema";
 import { eq, inArray, and, sql } from "drizzle-orm";
@@ -28,6 +28,40 @@ const server = new Server();
 // Generate cryptographically secure random token
 function generateSecureToken(): string {
   return randomBytes(32).toString("hex"); // 64 character hex string
+}
+
+async function sendAccountExistsEmail(c: Context, email: string) {
+  const normalizedEmail = email.toLowerCase().trim();
+  const [user] = await db
+    .select({ id: users.id, language: users.language })
+    .from(users)
+    .where(eq(users.email, normalizedEmail));
+  if (!user) {
+    return;
+  }
+  await audit(c, {
+    action: "create",
+    subsystem: "core.auth",
+    outcome: "denied",
+    objectType: "core.user",
+    objectId: user.id,
+    reasonCode: "email_taken",
+    metadata: { emailHash: hashAuditIdentifier(email) },
+  });
+
+  const emailT = await createServerT(user.language);
+  const accountExistsEmail = await getEmailTemplate("account-exists");
+  const emailProps = {
+    firstName: null,
+    loginUrl: `${process.env.BASE_URL}/login`,
+    resetPasswordUrl: `${process.env.BASE_URL}/reset-password`,
+    t: emailT,
+  };
+  await sendEmail({
+    to: normalizedEmail,
+    subject: accountExistsEmail.subject(emailProps),
+    email: accountExistsEmail.render(emailProps),
+  });
 }
 
 const login = server.post(
@@ -57,7 +91,7 @@ const login = server.post(
           reasonCode: "invalid_credentials",
           metadata: { emailHash: hashAuditIdentifier(data.email) },
         });
-        return c.json(actionFailure(t`Incorrect password`), 401);
+        return c.json(actionFailure(t`Incorrect email or password`), 401);
       }
       if (!userInfo.emailVerified) {
         await audit(c, {
@@ -79,7 +113,7 @@ const login = server.post(
           reasonCode: "user_not_found",
           metadata: { emailHash: hashAuditIdentifier(data.email) },
         });
-        return c.json(actionFailure(t`User not found`), 404);
+        return c.json(actionFailure(t`Incorrect email or password`), 401);
       }
 
       const user = userInfo.user;
@@ -131,6 +165,12 @@ const signup = server.post(
       // it would leave the account stuck on an option the picker cannot show.
       const language = await resolveSupportedLanguage(c.get("language"));
       const user = await createUser({ ...data, language });
+      if (!user) {
+        // Answer as for a new account, so the response doesn't reveal that the
+        // address is taken: its owner learns about the attempt by email instead.
+        await sendAccountExistsEmail(c, data.email);
+        return c.json(actionSuccess({ message: t`Please check your email to continue.` }));
+      }
       await audit(c, {
         action: "create",
         subsystem: "core.auth",
@@ -169,19 +209,9 @@ const signup = server.post(
         email: signupEmail.render(emailProps),
       });
 
-      return c.json(
-        actionSuccess({
-          message:
-            t`Account created successfully. Please check your email to confirm your account.`,
-        })
-      );
+      return c.json(actionSuccess({ message: t`Please check your email to continue.` }));
     } catch (e) {
       console.error(e);
-
-      if (e instanceof Error && e.message === "User already exists") {
-        return c.json(actionFailure(t`User already exists`), 409);
-      }
-
       return c.json(actionFailure(t`Internal server error`), 500);
     }
   }
@@ -412,11 +442,13 @@ const requestPasswordReset = server.post(
       const resetLink = `${process.env.BASE_URL}/reset-password/${resetToken}`;
       const passwordResetEmail = await getEmailTemplate("password-reset-email");
       const resetEmailProps = { firstName: null, resetPasswordLink: resetLink, t: emailT };
-      await sendEmail({
+      // Not awaited: waiting on the mail service only when the account exists
+      // would let the response time reveal that it does
+      sendEmail({
         to: normalizedEmail,
         subject: passwordResetEmail.subject(resetEmailProps),
         email: passwordResetEmail.render(resetEmailProps),
-      });
+      }).catch((e) => console.error(e));
 
       return c.json(actionSuccess());
     } catch (e) {
@@ -551,7 +583,13 @@ const resendConfirmationEmail = server.post(
       }
 
       if (user.emailVerified) {
-        return c.json(actionFailure(t`Email is already verified`), 400);
+        // Don't reveal that the account exists and is verified
+        return c.json(
+          actionSuccess({
+            message:
+              t`If an account with that email exists and is not verified, a confirmation email has been sent.`,
+          })
+        );
       }
 
       // Generate new verification token
@@ -571,11 +609,13 @@ const resendConfirmationEmail = server.post(
       const confirmationUrl = `${process.env.BASE_URL}/email-confirmation/${verificationToken}`;
       const signupEmail = await getEmailTemplate("signup-confirmation");
       const emailProps = { firstName: null, confirmationUrl, t: emailT };
-      await sendEmail({
+      // Not awaited: waiting on the mail service only for an unverified account
+      // would let the response time reveal that it exists
+      sendEmail({
         to: normalizedEmail,
         subject: signupEmail.subject(emailProps),
         email: signupEmail.render(emailProps),
-      });
+      }).catch((e) => console.error(e));
 
       return c.json(
         actionSuccess({
