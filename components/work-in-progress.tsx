@@ -15,7 +15,7 @@ export function WorkInProgress({ description, className }: { description?: strin
         <EmptyMedia variant="icon">
           <Construction />
         </EmptyMedia>
-        <EmptyTitle>{t`Work in progress`}</EmptyTitle>
+        <EmptyTitle>{t`Under construction`}</EmptyTitle>
         <EmptyDescription>{description ?? t`This view is not available yet. It is being built.`}</EmptyDescription>
       </EmptyHeader>
     </Empty>
