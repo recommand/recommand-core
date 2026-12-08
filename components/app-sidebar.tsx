@@ -25,6 +25,11 @@ import type * as React from 'react';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
+// An item is active on its own page and on the pages below it, such as a
+// record opened from its list. The root path only matches itself.
+const isCurrent = (href: string | undefined, currentPath: string) =>
+  !!href && (href === currentPath || (href !== '/' && currentPath.startsWith(`${href}/`)));
+
 const buildMenuItems = (menuItems: MenuItem[], currentPath: string, prefix: string) => {
   return menuItems
     .filter((item) => item.id.startsWith(prefix))
@@ -36,12 +41,13 @@ const buildMenuItems = (menuItems: MenuItem[], currentPath: string, prefix: stri
           acc.push({
             title: item.title,
             url: item.href || '#',
+            external: item.external,
             onClick: item.onClick,
             icon: item.icon as LucideIcon,
             badge: item.badge,
             badgeVariant: item.badgeVariant,
             action: item.action,
-            isActive: item.isActive || item.href === currentPath,
+            isActive: item.isActive || (!item.external && isCurrent(item.href, currentPath)),
             items: menuItems
               .filter(
                 (subItem) =>
@@ -63,6 +69,7 @@ const buildMenuItems = (menuItems: MenuItem[], currentPath: string, prefix: stri
       [] as Array<{
         title: string;
         url: string;
+        external?: boolean;
         onClick?: () => void;
         icon?: LucideIcon;
         badge?: string | number;
@@ -102,6 +109,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     location.pathname,
     'main',
   );
+
+  // Items with a `footer.` ID, such as settings, sit above the user.
+  const footerItems = buildMenuItems(menuItems, location.pathname, 'footer');
 
   // Group user menu items by their group (second part of the ID)
   const userMenuItems = menuItems
@@ -172,17 +182,18 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             )}
           />
         ))}
+        {/* Footer items, such as settings, scroll with the menu; with room to
+            spare they sit at its bottom, just above the user. */}
+        {footerItems.length > 0 && <NavMain items={footerItems} className="mt-auto" />}
       </SidebarContent>
       <SidebarFooter>
         {userData ? (
           <NavUser user={userData} userMenuItems={userMenuItems} />
         ) : (
-          <div>
-            <ButtonLink variant="outline" className="w-full" render={<Link to="/login" />}>
-              <LogIn />
-              {t`Login`}
-            </ButtonLink>
-          </div>
+          <ButtonLink variant="outline" className="w-full" render={<Link to="/login" />}>
+            <LogIn />
+            {t`Login`}
+          </ButtonLink>
         )}
       </SidebarFooter>
       <SidebarRail />

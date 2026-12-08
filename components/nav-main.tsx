@@ -17,7 +17,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@core/components/ui/tooltip';
 import type { MenuItemAction } from '@core/lib/menu-store';
 import { cn } from '@core/lib/utils';
-import { ChevronRight, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 type BadgeVariant = 'default' | 'action';
@@ -81,6 +81,7 @@ function NavAction({ action, onNavigate }: { action: MenuItemAction; onNavigate:
 type NavItem = {
   title: string;
   url: string;
+  external?: boolean;
   icon?: LucideIcon;
   badge?: string | number;
   badgeVariant?: BadgeVariant;
@@ -96,22 +97,36 @@ type NavItem = {
   }[];
 };
 
-/** The label, icon and badge of an item. */
+/**
+ * The label, icon and badge of an item. The expanded sidebar is text only; the
+ * icon stands in for the label when the sidebar is collapsed to icons.
+ */
 function ItemContent({
   item,
 }: {
-  item: Pick<NavItem, 'icon' | 'title' | 'badge' | 'badgeVariant'>;
+  item: Pick<NavItem, 'icon' | 'title' | 'badge' | 'badgeVariant' | 'external'>;
 }) {
   return (
     <>
-      {item.icon && <item.icon />}
+      {item.icon && <item.icon className="hidden group-data-[collapsible=icon]:block" />}
       <span>{item.title}</span>
+      {item.external && (
+        <ArrowUpRight className="-ml-1 size-3.5! shrink-0 group-data-[collapsible=icon]:hidden" />
+      )}
       {item.badge != null && <NavBadge value={item.badge} variant={item.badgeVariant} />}
     </>
   );
 }
 
-export function NavMain({ label, items }: { label?: string; items: NavItem[] }) {
+export function NavMain({
+  label,
+  items,
+  className,
+}: {
+  label?: string;
+  items: NavItem[];
+  className?: string;
+}) {
   const { state, isMobile, setOpenMobile } = useSidebar();
 
   const closeMobileSidebar = () => {
@@ -119,7 +134,7 @@ export function NavMain({ label, items }: { label?: string; items: NavItem[] }) 
   };
 
   return (
-    <SidebarGroup>
+    <SidebarGroup className={className}>
       {label && <SidebarGroupLabel>{label}</SidebarGroupLabel>}
       <SidebarMenu>
         {items.map((item) => {
@@ -225,7 +240,11 @@ export function NavMain({ label, items }: { label?: string; items: NavItem[] }) 
                 onClick={item.onClick}
                 className={cn(hasAction && 'flex-1 rounded-r-none')}
                 render={
-                  item.onClick ? undefined : <Link to={item.url} onClick={closeMobileSidebar} />
+                  item.onClick ? undefined : item.external ? (
+                    <a href={item.url} target="_blank" rel="noreferrer" />
+                  ) : (
+                    <Link to={item.url} onClick={closeMobileSidebar} />
+                  )
                 }
               >
                 <ItemContent item={item} />
