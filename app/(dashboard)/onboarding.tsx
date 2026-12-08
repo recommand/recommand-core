@@ -24,6 +24,9 @@ export default function Onboarding({ step }: { step: OnboardingStep }) {
   // before the onboarding steps.
   const steps = useOnboardingSteps();
   const activeStep = 2 + Math.max(0, steps.findIndex((s) => s.id === step.id));
+  // Signing up sets up the account's first team. A team added later is set up
+  // on a plain page, without the sign-up panel and its steps.
+  const isSigningUp = useUserStore(x => x.teams.length <= 1);
 
   // A step can be long, such as the plans; start the next one at its title.
   useEffect(() => {
@@ -59,7 +62,7 @@ export default function Onboarding({ step }: { step: OnboardingStep }) {
   }, [activeTeam?.id, addCompletedOnboardingStep, step.id]);
 
   return (
-    <AuthLayout activeStep={activeStep} wide>
+    <AuthLayout activeStep={activeStep} wide showAside={isSigningUp}>
       <AuthHeading
         title={t(step.title)}
         description={step.description ? t(step.description) : undefined}

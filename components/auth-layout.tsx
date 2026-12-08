@@ -22,13 +22,17 @@ export function AuthLayout({
   children,
   activeStep,
   wide = false,
+  showAside = true,
 }: {
   children: ReactNode;
   activeStep?: number;
   /** Room for wider content, such as the onboarding steps, next to the panel. */
   wide?: boolean;
+  /** Leave out the panel, for pages that are not part of signing up. */
+  showAside?: boolean;
 }) {
-  const aside = useUIConfig<AuthAsideUIConfig | null>(AUTH_ASIDE_UI_CONFIG, null);
+  const configuredAside = useUIConfig<AuthAsideUIConfig | null>(AUTH_ASIDE_UI_CONFIG, null);
+  const aside = showAside ? configuredAside : null;
   const logoSrc = useUIConfig<string | undefined>('auth.logo-src', undefined);
 
   return (
