@@ -55,6 +55,7 @@ Extensions:
 | `destructive-soft` | The border of a destructive button and the fill of a destructive notice |
 | `info-soft`, `info-line` | The fill and border of an informational notice |
 | `status-normal`, `status-positive`, `status-attention` | Status indicators: in progress or in order; the outcome the user is after; needs attention |
+| `code` | The dark ground of code people copy, such as a new API key, in light and dark mode. Content on it is set in a `dark` scope inside it, so it uses the dark values of the other colours |
 
 ### Sizes
 

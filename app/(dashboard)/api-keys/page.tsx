@@ -545,7 +545,7 @@ function CredentialField({
         <span className="text-muted-foreground">{label}</span>
         <button
           type="button"
-          className="rounded-sm uppercase hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="rounded-sm text-primary uppercase hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           onClick={() => {
             navigator.clipboard.writeText(value);
             toast.success(message);
@@ -554,7 +554,7 @@ function CredentialField({
           {t`Copy`}
         </button>
       </div>
-      <span className="font-mono text-sm break-all">{value}</span>
+      <span className="font-mono text-sm break-all text-primary">{value}</span>
     </div>
   );
 }
@@ -658,19 +658,21 @@ function ApiKeyPanel({
         </div>
       )}
       {newKey ? (
-        <div className="flex flex-col gap-3 rounded-lg bg-muted p-5">
-          <CredentialField label={t`Key ID`} value={newKey.id} message={t`Key ID copied to clipboard`} />
-          <div className="h-px bg-border" />
-          {newKey.type === "basic" ? (
-            <CredentialField label={t`Secret`} value={newKey.secret} message={t`Secret copied to clipboard`} />
-          ) : (
-            <>
-              <CredentialField label={t`JWT token`} value={newKey.jwt} message={t`JWT token copied to clipboard`} />
-              <span className="text-xs text-muted-foreground">
-                {t`Expires ${newKey.expiresAt.toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })}`}
-              </span>
-            </>
-          )}
+        <div className="rounded-xl bg-code">
+          <div className="dark flex flex-col gap-3 p-5 text-foreground">
+            <CredentialField label={t`Key ID`} value={newKey.id} message={t`Key ID copied to clipboard`} />
+            <div className="h-px bg-border" />
+            {newKey.type === "basic" ? (
+              <CredentialField label={t`Secret`} value={newKey.secret} message={t`Secret copied to clipboard`} />
+            ) : (
+              <>
+                <CredentialField label={t`JWT token`} value={newKey.jwt} message={t`JWT token copied to clipboard`} />
+                <span className="text-xs text-muted-foreground">
+                  {t`Expires ${newKey.expiresAt.toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })}`}
+                </span>
+              </>
+            )}
+          </div>
         </div>
       ) : (
         <DetailSection title={t`Details`}>
