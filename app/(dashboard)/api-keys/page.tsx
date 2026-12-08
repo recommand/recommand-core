@@ -20,7 +20,7 @@ import { toast } from "@core/components/ui/sonner";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import type { ApiKey } from "@core/data/api-keys";
 import { useActiveTeam, useUser } from "@core/hooks/user";
-import { Loader2, Copy, AlertCircle, Plus } from "lucide-react";
+import { Loader2, Copy, AlertCircle } from "lucide-react";
 import { ColumnHeader } from "@core/components/data-table/column-header";
 import {
   Select,
@@ -345,17 +345,17 @@ export default function Page() {
     <PageTemplate
       breadcrumbs={[{ label: t`Developer` }, { label: t`API keys` }]}
       description={t`Authenticate API requests with a key ID and secret, or with a JWT token.`}
-      buttons={[
-        <Button
-          key="create"
-          onClick={() => setIsCreateOpen(true)}
-          disabled={!activeTeam?.id || creationPermission.status !== "permitted"}
-        >
-          <Plus />
-          {t`Create key`}
-        </Button>,
-      ]}
-      controls={activeTeam?.id && <TeamIdControl teamId={activeTeam.id} />}
+      controls={
+        <>
+          {activeTeam?.id && <TeamIdControl teamId={activeTeam.id} />}
+          <Button
+            onClick={() => setIsCreateOpen(true)}
+            disabled={!activeTeam?.id || creationPermission.status !== "permitted"}
+          >
+            {t`Create key`}
+          </Button>
+        </>
+      }
       aside={hasAsideRoom ? panel : null}
     >
       {creationPermission.status === "restricted" && creationPermission.reason === "client_assertion_enabled" ? (
@@ -427,7 +427,7 @@ export default function Page() {
               },
             })}
           />
-          <DataTablePagination table={table} />
+          <DataTablePagination table={table} variant="compact" />
         </>
       )}
       <InfoStrip

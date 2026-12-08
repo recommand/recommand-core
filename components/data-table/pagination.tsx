@@ -33,7 +33,9 @@ export function DataTablePagination<TData>({
 
   if (variant === 'compact') {
     const { pageIndex, pageSize } = table.getState().pagination;
-    const total = table.getFilteredRowModel().rows.length;
+    // The table's row count: the server's total with manual pagination,
+    // otherwise the rows left after filtering.
+    const total = table.getRowCount();
     const first = total === 0 ? 0 : pageIndex * pageSize + 1;
     const last = Math.min(total, (pageIndex + 1) * pageSize);
     const format = (value: number) => value.toLocaleString(language);
