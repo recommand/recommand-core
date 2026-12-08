@@ -51,6 +51,9 @@ import { DataTablePagination } from "@core/components/data-table/pagination";
 import { useTranslation } from "@core/hooks/use-translation";
 import { useDataTableState } from "@core/hooks/use-data-table-state";
 import { cn } from "@core/lib/utils";
+import { useUIConfig } from "@core/lib/ui-config-store";
+import { API_KEYS_UI_CONFIG, type ApiKeysUIConfig } from "@core/lib/api-keys-ui-config";
+import type { Team } from "@core/data/teams";
 
 const client = rc<ApiKeys>("core");
 
@@ -63,6 +66,8 @@ type CreationPermissionState =
 type NewKey =
   | { id: string; type: "basic"; secret: string }
   | { id: string; type: "jwt"; jwt: string; expiresAt: Date };
+
+const EMPTY_UI_CONFIG: ApiKeysUIConfig = {};
 
 const VIEWS = ["active", "expired"] as const;
 type View = (typeof VIEWS)[number];
@@ -116,6 +121,7 @@ export default function Page() {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTeam = useActiveTeam();
   const user = useUser();
+  const uiConfig = useUIConfig<ApiKeysUIConfig>(API_KEYS_UI_CONFIG, EMPTY_UI_CONFIG);
   const hasAsideRoom = useHasAsideRoom();
   const { t, language } = useTranslation();
 
@@ -276,19 +282,33 @@ export default function Page() {
       ),
     },
     {
-      accessorKey: "type",
-      header: ({ column }) => <ColumnHeader column={column} title={t`Type`} />,
-      cell: ({ row }) => (
-        <span className="text-xs font-medium text-foreground/80">
-          {row.original.type === "jwt" ? t`JWT token` : t`Basic authentication`}
-        </span>
-      ),
+      // Not shown; the list is sorted newest first on it.
+      accessorKey: "createdAt",
+      sortingFn: "datetime",
+      enableHiding: false,
     },
     {
-      accessorKey: "createdAt",
-      header: ({ column }) => <ColumnHeader column={column} title={t`Created`} />,
-      cell: ({ row }) => <span className="text-xs">{formatDate(row.original.createdAt)}</span>,
-      sortingFn: "datetime",
+      id: "team",
+      header: t`Team`,
+      enableSorting: false,
+      cell: () => (activeTeam ? <TeamLabel team={activeTeam} config={uiConfig} /> : null),
+    },
+    {
+      id: "scopes",
+      header: t`Scopes`,
+      enableSorting: false,
+      // Keys have no scopes of their own: each reaches everything of its team.
+      cell: () => <ScopeTag>{t`all scopes`}</ScopeTag>,
+    },
+    {
+      id: "lastUsed",
+      header: () => <div className="text-right">{t`Last used`}</div>,
+      enableSorting: false,
+      cell: () => (
+        <div className="text-right text-xs text-muted-foreground" title={t`Key use is not recorded yet`}>
+          —
+        </div>
+      ),
     },
     {
       accessorKey: "expiresAt",
@@ -302,7 +322,7 @@ export default function Page() {
         if (!expiresAt) return <div className="text-right text-xs text-muted-foreground">{t`never`}</div>;
         return (
           <div className={cn("text-right text-xs", isExpired(row.original) && "text-warning-foreground")}>
-            {expiresAt.toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })}
+            {formatDate(expiresAt)}
           </div>
         );
       },
@@ -322,6 +342,7 @@ export default function Page() {
     onSortingChange: onSortingChange,
     onPaginationChange: onPaginationChange,
     autoResetPageIndex: false,
+    initialState: { columnVisibility: { createdAt: false } },
     state: {
       sorting: sortingState,
       pagination: paginationState,
@@ -333,7 +354,8 @@ export default function Page() {
     <ApiKeyPanel
       apiKey={openKey}
       newKey={newKey?.id === openKey.id ? newKey : null}
-      teamName={activeTeam?.name}
+      team={activeTeam ?? undefined}
+      config={uiConfig}
       createdBy={user?.email}
       onClose={closePanel}
       onStored={() => setNewKey(null)}
@@ -344,7 +366,7 @@ export default function Page() {
   return (
     <PageTemplate
       breadcrumbs={[{ label: t`Developer` }, { label: t`API keys` }]}
-      description={t`Authenticate API requests with a key ID and secret, or with a JWT token.`}
+      description={t`Basic auth with key ID and secret · each key reaches everything of its team`}
       controls={
         <>
           {activeTeam?.id && <TeamIdControl teamId={activeTeam.id} />}
@@ -433,7 +455,7 @@ export default function Page() {
       <InfoStrip
         className="mt-4"
         title={t`Good practice`}
-        items={[
+        items={uiConfig.goodPractice ?? [
           {
             title: t`One key per system`,
             description: t`Revoke one integration without touching the others.`,
@@ -444,7 +466,7 @@ export default function Page() {
           },
           {
             title: t`Rotate keys`,
-            description: t`Create a new key, move the integration over, then revoke the old key.`,
+            description: t`Create a new key, move the integration over, then revoke the old one.`,
           },
         ]}
       />
@@ -498,6 +520,15 @@ function TeamIdControl({ teamId }: { teamId: string }) {
   );
 }
 
+/** The team of a key, as the app describes it (such as its environment), or its name. */
+function TeamLabel({ team, config }: { team: Team; config: ApiKeysUIConfig }) {
+  return config.team ? <>{config.team(team)}</> : <span className="text-xs text-foreground/80">{team.name}</span>;
+}
+
+function ScopeTag({ children }: { children: ReactNode }) {
+  return <span className="inline-flex rounded-sm bg-accent px-2 py-1 text-xs whitespace-nowrap">{children}</span>;
+}
+
 function CredentialField({
   label,
   value,
@@ -509,10 +540,19 @@ function CredentialField({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{label}</span>
-        <CopyButton value={value} message={message} label={t`Copy`} />
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2 text-xs font-semibold tracking-wide uppercase">
+        <span className="text-muted-foreground">{label}</span>
+        <button
+          type="button"
+          className="rounded-sm uppercase hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          onClick={() => {
+            navigator.clipboard.writeText(value);
+            toast.success(message);
+          }}
+        >
+          {t`Copy`}
+        </button>
       </div>
       <span className="font-mono text-sm break-all">{value}</span>
     </div>
@@ -522,7 +562,8 @@ function CredentialField({
 function ApiKeyPanel({
   apiKey,
   newKey,
-  teamName,
+  team,
+  config,
   createdBy,
   onClose,
   onStored,
@@ -530,7 +571,8 @@ function ApiKeyPanel({
 }: {
   apiKey: ApiKey;
   newKey: NewKey | null;
-  teamName?: string;
+  team?: Team;
+  config: ApiKeysUIConfig;
   createdBy?: string;
   onClose: () => void;
   onStored: () => void;
@@ -540,20 +582,15 @@ function ApiKeyPanel({
   const [isRevoking, setIsRevoking] = useState(false);
   const expired = isExpired(apiKey);
   const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const verifyUrl = `${origin}/api/core/auth/verify`;
+  const tryItUrl = `${origin}${config.tryItPath ?? "/api/core/auth/verify"}`;
   const tryIt =
     apiKey.type === "jwt"
-      ? `curl -H "Authorization: Bearer $TOKEN" \\\n  ${verifyUrl}`
-      : `curl -u "${apiKey.id}:$SECRET" \\\n  ${verifyUrl}`;
-  const authorizationHeader = newKey
-    ? newKey.type === "basic"
-      ? `Authorization: Basic ${btoa(`${newKey.id}:${newKey.secret}`)}`
-      : `Authorization: Bearer ${newKey.jwt}`
-    : null;
-  const created = apiKey.createdAt.toLocaleDateString(language, { day: "numeric", month: "short", year: "numeric" });
-  const subtitle = [teamName, createdBy ? t`created ${created} by ${createdBy}` : t`created ${created}`]
-    .filter(Boolean)
-    .join(" · ");
+      ? `curl -H "Authorization: Bearer $TOKEN" \\\n  ${tryItUrl}`
+      : `curl -u "$KEY_ID:$SECRET" \\\n  ${tryItUrl}`;
+  const formatDate = (date: Date) =>
+    date.toLocaleDateString(language, { day: "numeric", month: "short", year: "numeric" });
+  const created = newKey ? t`just now` : formatDate(apiKey.createdAt);
+  const when = createdBy ? t`${created} by ${createdBy}` : created;
 
   const revokeButton = (
     <ConfirmDialog
@@ -581,15 +618,25 @@ function ApiKeyPanel({
     <SidePanel
       eyebrow={
         newKey ? (
-          <StatusLabel tone="positive">{t`Key created`}</StatusLabel>
+          <StatusLabel>{t`Key created`}</StatusLabel>
         ) : expired ? (
           <StatusLabel shape="outline" tone="attention">{t`Expired`}</StatusLabel>
         ) : (
-          <StatusLabel tone="positive">{t`Active`}</StatusLabel>
+          <StatusLabel>{t`Active`}</StatusLabel>
         )
       }
       title={apiKey.name}
-      subtitle={subtitle}
+      subtitle={
+        <span className="inline-flex flex-wrap items-center gap-x-1">
+          {team && (
+            <>
+              {config.team ? config.team(team) : team.name}
+              <span>·</span>
+            </>
+          )}
+          <span>{when}</span>
+        </span>
+      }
       onClose={onClose}
       footer={
         <>
@@ -612,18 +659,16 @@ function ApiKeyPanel({
       )}
       {newKey ? (
         <div className="flex flex-col gap-3 rounded-lg bg-muted p-5">
-          <CredentialField label={t`Key ID`} value={newKey.id} message={t`API Key copied to clipboard`} />
+          <CredentialField label={t`Key ID`} value={newKey.id} message={t`Key ID copied to clipboard`} />
           <div className="h-px bg-border" />
           {newKey.type === "basic" ? (
             <CredentialField label={t`Secret`} value={newKey.secret} message={t`Secret copied to clipboard`} />
           ) : (
             <>
-              <CredentialField label={t`JWT Token`} value={newKey.jwt} message={t`JWT token copied to clipboard`} />
-              <DetailList>
-                <DetailItem label={t`Expires At`}>
-                  {newKey.expiresAt.toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })}
-                </DetailItem>
-              </DetailList>
+              <CredentialField label={t`JWT token`} value={newKey.jwt} message={t`JWT token copied to clipboard`} />
+              <span className="text-xs text-muted-foreground">
+                {t`Expires ${newKey.expiresAt.toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })}`}
+              </span>
             </>
           )}
         </div>
@@ -633,13 +678,13 @@ function ApiKeyPanel({
             <DetailItem label={t`Key ID`} mono>
               <span className="inline-flex items-center gap-1">
                 {apiKey.id}
-                <CopyButton value={apiKey.id} message={t`API Key copied to clipboard`} />
+                <CopyButton value={apiKey.id} message={t`Key ID copied to clipboard`} />
               </span>
             </DetailItem>
             <DetailItem label={t`Type`}>
-              {apiKey.type === "jwt" ? t`JWT token` : t`Basic authentication`}
+              {apiKey.type === "jwt" ? t`JWT token` : t`Basic auth`}
             </DetailItem>
-            <DetailItem label={t`Created`}>{created}</DetailItem>
+            <DetailItem label={t`Created`}>{formatDate(apiKey.createdAt)}</DetailItem>
             <DetailItem label={t`Expires`}>
               {apiKey.expiresAt
                 ? apiKey.expiresAt.toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })
@@ -651,11 +696,12 @@ function ApiKeyPanel({
       <DetailSection title={t`Try it`}>
         <CodeBlock code={tryIt} copyable />
       </DetailSection>
-      {authorizationHeader && (
-        <DetailSection title={t`Authorization Header`}>
-          <CodeBlock code={authorizationHeader} copyable className="[&_pre]:whitespace-pre-wrap [&_pre]:break-all" />
-        </DetailSection>
-      )}
+      <DetailSection title={t`Scopes`}>
+        <div className="flex items-center justify-between gap-3 border-b py-2 text-xs">
+          <ScopeTag>{t`all scopes`}</ScopeTag>
+          <span className="text-muted-foreground">{t`every endpoint of this team`}</span>
+        </div>
+      </DetailSection>
     </SidePanel>
   );
 }
