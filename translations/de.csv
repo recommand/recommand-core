@@ -429,3 +429,104 @@ Your email address is confirmed and you are signed in. Next, set up your account
 Confirmation failed,Bestätigung fehlgeschlagen
 Create a new account,Neues Konto erstellen
 Invalid link,Ungültiger Link
+1 invite is waiting to be accepted,1 Einladung wartet auf Annahme
+1 person · permissions apply to every company in this team,1 Person · Berechtigungen gelten für alle Unternehmen in diesem Team
+A log of changes made in this team\, such as to members\, API keys and rules\, will be shown here.,Hier wird ein Protokoll der Änderungen in diesem Team angezeigt\, etwa an Mitgliedern\, API-Schlüsseln und Regeln.
+API access,API-Zugriff
+API key revoked,API-Schlüssel widerrufen
+API keys belong to a team and reach everything in it. Keys you created stop working when you leave the team\, so give integrations keys of their own.,API-Schlüssel gehören zu einem Team und haben Zugriff auf alles darin. Von Ihnen erstellte Schlüssel funktionieren nicht mehr\, wenn Sie das Team verlassen. Geben Sie Integrationen daher eigene Schlüssel.
+API keys,API-Schlüssel
+Active,Aktiv
+Audit log,Audit-Log
+Basic auth with key ID and secret · each key reaches everything of its team,Basic Auth mit Schlüssel-ID und Secret · jeder Schlüssel hat Zugriff auf alles in seinem Team
+Basic auth,Basic Auth
+Billing,Abrechnung
+Copied to clipboard,In die Zwischenablage kopiert
+Copy team ID,Team-ID kopieren
+Copy the secret now,Secret jetzt kopieren
+Copy,Kopieren
+Create API key,API-Schlüssel erstellen
+Create a new key\, move the integration over\, then revoke the old one.,Erstellen Sie einen neuen Schlüssel\, stellen Sie die Integration darauf um und widerrufen Sie dann den alten.
+Create key,Schlüssel erstellen
+Created,Erstellt
+Current,Aktuell
+Delete team,Team löschen
+Details,Details
+Developer,Entwickler
+Edit team,Team bearbeiten
+Edit,Bearbeiten
+Email not verified,E-Mail-Adresse nicht verifiziert
+Email verified,E-Mail-Adresse verifiziert
+Expired,Abgelaufen
+Expires {0},Läuft ab am {0}
+Expires,Läuft ab
+Failed to revoke API key,API-Schlüssel konnte nicht widerrufen werden
+Failed to update team: {0},Team konnte nicht aktualisiert werden: {0}
+Give each key a name that says which system uses it. The secret is shown once\, right after you create the key.,Geben Sie jedem Schlüssel einen Namen\, aus dem hervorgeht\, welches System ihn verwendet. Das Secret wird nur einmal angezeigt\, direkt nachdem Sie den Schlüssel erstellt haben.
+Good practice,Bewährte Vorgehensweise
+How your integrations authenticate,Wie sich Ihre Integrationen authentifizieren
+I have stored it,Ich habe es gespeichert
+Invite member,Mitglied einladen
+Invite,Einladen
+Invited,Eingeladen
+It is shown once. Store it in your secret manager. Lost it? Create a new key and revoke this one.,Es wird nur einmal angezeigt. Speichern Sie es in Ihrem Secret-Manager. Verloren? Erstellen Sie einen neuen Schlüssel und widerrufen Sie diesen.
+JWT token,JWT-Token
+Joined,Beigetreten
+Keep secrets out of code,Secrets nicht im Code ablegen
+Key ID copied to clipboard,Schlüssel-ID in die Zwischenablage kopiert
+Key ID,Schlüssel-ID
+Key created,Schlüssel erstellt
+Key name or ID,Schlüsselname oder ID
+Key use is not recorded yet,Die Schlüsselnutzung wird noch nicht erfasst
+Key,Schlüssel
+Last used,Zuletzt verwendet
+Manage API keys,API-Schlüssel verwalten
+Manage,Verwalten
+Member,Mitglied
+Members,Mitglieder
+Notifications,Benachrichtigungen
+One key per system,Ein Schlüssel pro System
+Permissions,Berechtigungen
+Removes the team and everything in it,Entfernt das Team und alles darin
+Requests with "{0}" stop working immediately. This cannot be undone.,Anfragen mit „{0}“ funktionieren ab sofort nicht mehr. Dies kann nicht rückgängig gemacht werden.
+Revoke API key,API-Schlüssel widerrufen
+Revoke one integration without touching the others.,Widerrufen Sie eine Integration\, ohne die anderen zu beeinträchtigen.
+Revoke,Widerrufen
+Rotate keys,Schlüssel rotieren
+Scopes,Scopes
+Search members,Mitglieder suchen
+Settings,Einstellungen
+Shown on PDFs rendered for this team,Wird auf PDFs angezeigt\, die für dieses Team erstellt werden
+Sign out,Abmelden
+Sign-in and security,Anmeldung und Sicherheit
+Someone without an account gets an email to set a password. Members start without permissions; grant them under Manage.,Personen ohne Konto erhalten eine E-Mail\, um ein Passwort festzulegen. Mitglieder starten ohne Berechtigungen; vergeben Sie diese unter „Verwalten“.
+Store the secret in a secret manager or an environment variable\, never in source control.,Speichern Sie das Secret in einem Secret-Manager oder einer Umgebungsvariable\, niemals in der Versionsverwaltung.
+Switch,Wechseln
+Team logo,Teamlogo
+Team updated,Team aktualisiert
+The notifications the team receives\, such as about delivery problems\, will be set here.,Hier legen Sie künftig fest\, welche Benachrichtigungen das Team erhält\, etwa zu Zustellungsproblemen.
+The plan\, invoices and billing profile of the team will be shown here.,Hier werden künftig der Tarif\, die Rechnungen und das Abrechnungsprofil des Teams angezeigt.
+These settings apply to everyone in this team.,Diese Einstellungen gelten für alle in diesem Team.
+This view is not available yet. It is being built.,Diese Ansicht ist noch nicht verfügbar. Sie befindet sich im Aufbau.
+Try it,Ausprobieren
+Under construction,Im Aufbau
+Use at least 8 characters.,Verwenden Sie mindestens 8 Zeichen.
+Used to sign in with your email address,Wird für die Anmeldung mit Ihrer E-Mail-Adresse verwendet
+User ID {0},Benutzer-ID {0}
+What you may do is set per team by the people who manage it,Was Sie tun dürfen\, legen die Personen\, die das jeweilige Team verwalten\, pro Team fest
+You created {0} in {1},Sie haben {0} in {1} erstellt
+You have no active API keys in {0},Sie haben keine aktiven API-Schlüssel in {0}
+You,Sie
+Your email address is confirmed and you are signed in. Next\, set up your account.,Ihre E-Mail-Adresse ist bestätigt und Sie sind angemeldet. Richten Sie als Nächstes Ihr Konto ein.
+Your teams,Ihre Teams
+all scopes,alle Scopes
+every endpoint of this team,alle Endpunkte dieses Teams
+just now,gerade eben
+never,nie
+{0} by {1},{0} von {1}
+{0} invites are waiting to be accepted,{0} Einladungen warten auf Annahme
+{0} loses access to this team and their API keys for it stop working.,{0} verliert den Zugriff auf dieses Team\, und die zugehörigen API-Schlüssel funktionieren nicht mehr.
+{0} people · permissions apply to every company in this team,{0} Personen · Berechtigungen gelten für alle Unternehmen in diesem Team
+{0} · applies to everyone in this team,{0} · gilt für alle in diesem Team
+{0} · your personal settings\, across all teams,{0} · Ihre persönlichen Einstellungen\, teamübergreifend
+{0}–{1} of {2},{0}–{1} von {2}
