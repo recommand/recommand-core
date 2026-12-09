@@ -530,3 +530,22 @@ never,jamais
 {0} · applies to everyone in this team,{0} · s'applique à tous les membres de cette équipe
 {0} · your personal settings\, across all teams,{0} · vos paramètres personnels\, pour toutes les équipes
 {0}–{1} of {2},{0}–{1} sur {2}
+After 7 days\, ask your administrator to resend,Après 7 jours\, demandez à votre administrateur de renvoyer l'invitation
+Confirm your email address to start using {0},Confirmez votre adresse e-mail pour commencer à utiliser {0}
+Hello {0}\, thank you for signing up for {1}. Please confirm your email address to get started.,Bonjour {0}\, merci de vous être inscrit sur {1}. Veuillez confirmer votre adresse e-mail pour commencer.
+Hello {0}\, we received a request to reset your password for your {1} account.,Bonjour {0}\, nous avons reçu une demande de réinitialisation du mot de passe de votre compte {1}.
+Hello {0}\, you've been invited to join {1} on {2}. We've created an account for you; set a password to get started.,Bonjour {0}\, vous avez été invité à rejoindre {1} sur {2}. Nous avons créé un compte pour vous ; définissez un mot de passe pour commencer.
+Hello\, thank you for signing up for {0}. Please confirm your email address to get started.,Bonjour\, merci de vous être inscrit sur {0}. Veuillez confirmer votre adresse e-mail pour commencer.
+Hello\, we received a request to reset your password for your {0} account.,Bonjour\, nous avons reçu une demande de réinitialisation du mot de passe de votre compte {0}.
+Hello\, you've been invited to join {0} on {1}. We've created an account for you; set a password to get started.,Bonjour\, vous avez été invité à rejoindre {0} sur {1}. Nous avons créé un compte pour vous ; définissez un mot de passe pour commencer.
+If the button does not work\, copy this link:,Si le bouton ne fonctionne pas\, copiez ce lien :
+In 7 days,Dans 7 jours
+Invitation,Invitation
+Invited by,Invité par
+Password reset,Réinitialisation du mot de passe
+The link expires after 1 hour for security reasons,Pour des raisons de sécurité\, le lien expire après 1 heure
+You receive this email because a password reset was requested for your {0} account.,Vous recevez cet e-mail car une réinitialisation du mot de passe a été demandée pour votre compte {0}.
+You receive this email because someone invited you to a team on {0}.,Vous recevez cet e-mail car quelqu'un vous a invité dans une équipe sur {0}.
+You receive this email because someone invited {0} to a team on {1}.,Vous recevez cet e-mail car quelqu'un a invité {0} dans une équipe sur {1}.
+You receive this email because this address was used to sign up for {0}.,Vous recevez cet e-mail car cette adresse a été utilisée pour s'inscrire sur {0}.
+You're invited to {0},Vous êtes invité à rejoindre {0}
