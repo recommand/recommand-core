@@ -35,6 +35,10 @@ registerTool({
       throw new McpToolError("Nothing found", "not_found");
     }
 
+    if (input.text === "large") {
+      return { text: "x".repeat(60_000) };
+    }
+
     return { input, team: team.id };
   },
   input: z.object({
@@ -49,7 +53,7 @@ registerTool({
 });
 registerTool({
   annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false, readOnlyHint: false },
-  description: "Return a result too large to hand back.",
+  description: "Change something, and return a result too large to hand back.",
   handler: async () => ({ text: "x".repeat(60_000) }),
   input: z.object({}),
   name: "large_result",
@@ -348,7 +352,7 @@ describe("the MCP endpoint", () => {
     expect((await callTool(authorization, "echo", { loud: "yes", text: "hi" })).structuredContent.code).toBe("invalid_input");
   });
 
-  test("hands back invalid input, a tool's own failure and a result too large as errors the model can act on", async () => {
+  test("hands back invalid input, a tool's own failure and a result too large to read as errors the model can act on", async () => {
     const authorization = await basic(["test.read", "test.write"]);
     const invalid = await callTool(authorization, "echo", {});
     expect(invalid).toMatchObject({ isError: true, structuredContent: { code: "invalid_input" } });
@@ -356,9 +360,18 @@ describe("the MCP endpoint", () => {
       isError: true,
       structuredContent: { code: "not_found", message: "Nothing found" },
     });
-    expect(await callTool(authorization, "large_result")).toMatchObject({
+    expect(await callTool(authorization, "echo", { text: "large" })).toMatchObject({
       isError: true,
       structuredContent: { code: "result_too_large" },
+    });
+  });
+
+  test("tells the model a tool that changes something did it when its result is too large to show", async () => {
+    const result = await callTool(await basic(["test.read", "test.write"]), "large_result");
+    expect(result.isError).toBeUndefined();
+    expect(result.structuredContent).toEqual({
+      done: true,
+      message: "Done. The result is 60011 characters, more than the 50000 a tool hands back, so it isn't shown.",
     });
   });
 });

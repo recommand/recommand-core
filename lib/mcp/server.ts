@@ -28,22 +28,39 @@ const failure = (message: string, details: Record<string, unknown> = {}): CallTo
   return { content: [{ text: JSON.stringify(error), type: "text" }], isError: true, structuredContent: error };
 };
 
-/** What a handler returned, as compact JSON, unless it's too large to hand back. */
-const success = (value: unknown): CallToolResult => {
-  const text = JSON.stringify(value ?? { done: true });
-  if (text.length > MAX_RESULT_LENGTH) {
-    return failure(
-      `The result is ${text.length} characters, more than the ${MAX_RESULT_LENGTH} a tool hands back. Narrow it down, such as with a smaller \`limit\` or more filters.`,
-      { code: "result_too_large" }
-    );
-  }
-
+/** A result, as compact JSON. */
+const success = (value: unknown, text = JSON.stringify(value ?? { done: true })): CallToolResult => {
   const structured = !!value && typeof value === "object" && !Array.isArray(value);
 
   return {
     content: [{ text, type: "text" }],
     ...(structured ? { structuredContent: value as Record<string, unknown> } : {}),
   };
+};
+
+/**
+ * What a tool returned, unless it's too large to hand back. A tool that only reads
+ * asks the model to narrow it down. A tool that changes something has already done
+ * so by then, so the model is told it's done rather than that it failed, which it
+ * could take as a reason to do it again.
+ */
+const toolResult = (tool: McpTool, value: unknown): CallToolResult => {
+  const text = JSON.stringify(value ?? { done: true });
+  if (text.length <= MAX_RESULT_LENGTH) {
+    return success(value, text);
+  }
+
+  console.warn(`MCP tool ${tool.name} returned ${text.length} characters, more than the ${MAX_RESULT_LENGTH} a tool hands back`);
+
+  return tool.annotations.readOnlyHint
+    ? failure(
+        `The result is ${text.length} characters, more than the ${MAX_RESULT_LENGTH} a tool hands back. Narrow it down, such as with a smaller \`limit\` or more filters.`,
+        { code: "result_too_large" }
+      )
+    : success({
+        done: true,
+        message: `Done. The result is ${text.length} characters, more than the ${MAX_RESULT_LENGTH} a tool hands back, so it isn't shown.`,
+      });
 };
 
 /**
@@ -193,7 +210,7 @@ const callTool = async (c: RequestContext, tool: McpTool, teamIds: string[], arg
   }
 
   try {
-    return success(await tool.handler({ team }, input));
+    return toolResult(tool, await tool.handler({ team }, input));
   } catch (error) {
     if (error instanceof McpToolError) {
       return failure(error.message, error.code ? { code: error.code } : {});
