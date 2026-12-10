@@ -45,9 +45,6 @@ export const ConsentPermissionList: FunctionComponent<Props> = ({ onChange, perm
         const groupIds = group.permissions.map((permission) => permission.id);
         const selectedCount = groupIds.filter((id) => selectedIds.includes(id)).length;
         const allSelected = selectedCount === groupIds.length;
-        const offCount = group.permissions.filter(
-          (permission) => permission.delegation === "opt_in" && !selectedIds.includes(permission.id)
-        ).length;
         const isOpen = openResources.includes(group.resource);
         const isLast = index === visible.length - 1 && folded.length === 0;
         const rowId = `consent-group-${group.resource || "other"}`;
@@ -77,13 +74,6 @@ export const ConsentPermissionList: FunctionComponent<Props> = ({ onChange, perm
 
                 <span className="min-w-0 grow basis-0 text-[13px] text-foreground/80">
                   {allSelected ? t`All ${groupIds.length}` : t`${selectedCount} of ${groupIds.length}`}
-
-                  {offCount > 0 ? (
-                    <>
-                      {" · "}
-                      <span className="text-warning-foreground">{t`${offCount} off by default`}</span>
-                    </>
-                  ) : null}
                 </span>
 
                 <ChevronRight className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-90")} />

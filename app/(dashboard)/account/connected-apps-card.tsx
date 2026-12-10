@@ -35,7 +35,13 @@ const TeamAccess: FunctionComponent<{ permissions: ConnectedPermission[]; teamNa
   const resourceName = (resource: string) => (resource ? t(resource) : t`Other`);
   const groups = groupPermissions(permissions, resourceName, language);
   const { folded, visible } = showAll ? { folded: [], visible: groups } : splitFolded(groups, FOLD_AFTER);
-  const optInCount = permissions.filter((permission) => permission.delegation === "opt_in").length;
+  // The permissions the user ticked deliberately, named so it's clear what the app can do beyond the usual
+  const optInNames = new Intl.ListFormat(language, { type: "conjunction" }).format(
+    groups.flatMap((group) => group.permissions.filter((permission) => permission.delegation === "opt_in").map((permission) => t(permission.name)))
+  );
+  const total = permissions.length === 1 ? t`1 permission` : t`${permissions.length} permissions`;
+  const summary = optInNames ? t`${total}, including ${optInNames}` : total;
+  const [beforeNames, afterNames] = optInNames ? summary.split(optInNames) : [summary, ""];
 
   return (
     <div className="flex flex-col overflow-hidden rounded-md border border-border">
@@ -50,15 +56,12 @@ const TeamAccess: FunctionComponent<{ permissions: ConnectedPermission[]; teamNa
       >
         <span className="min-w-0 grow text-[13px] font-semibold break-words text-foreground">{teamName}</span>
 
-        <span className="shrink-0 text-[13px] text-foreground/80">
-          {permissions.length === 1 ? t`1 permission` : t`${permissions.length} permissions`}
+        <span className="min-w-0 text-right text-[13px] text-foreground/80">
+          {beforeNames}
 
-          {optInCount > 0 ? (
-            <>
-              {" · "}
-              <span className="text-warning-foreground">{t`${optInCount} off by default`}</span>
-            </>
-          ) : null}
+          {optInNames ? <span className="font-medium text-warning-foreground">{optInNames}</span> : null}
+
+          {afterNames}
         </span>
 
         <ChevronRight className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-90")} />
