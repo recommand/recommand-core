@@ -378,6 +378,14 @@ export const ruleActionDeliveries = pgTable("rule_action_deliveries", {
     table.actionIndex
   ),
   index("rule_action_deliveries_ready_idx").on(table.status, table.retryAt),
+  // An action's deliveries in order, to tell whether its endpoint is failing (see
+  // data/rules/webhook-health) without reading the team's whole history. Read
+  // backwards, it gives the newest delivery first.
+  index("rule_action_deliveries_action_created_idx").on(
+    table.ruleId,
+    table.actionIndex,
+    table.createdAt
+  ),
 ]);
 
 export const idempotencyKeyStatusEnum = pgEnum("idempotency_key_status", ["in_progress", "completed", "outcome_unknown"]);
