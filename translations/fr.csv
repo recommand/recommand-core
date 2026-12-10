@@ -630,3 +630,6 @@ Members,Membres
 Rules,Règles
 Other,Autres
 Permissions updated,Autorisations mises à jour
+Permissions could not be loaded,Impossible de charger les permissions
+A key can only be created once it's clear which permissions it gets.,Une clé ne peut être créée qu'une fois connues les permissions qu'elle reçoit.
+Loading permissions...,Chargement des permissions...

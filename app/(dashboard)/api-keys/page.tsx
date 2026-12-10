@@ -70,6 +70,8 @@ type NewKey =
 
 const EMPTY_UI_CONFIG: ApiKeysUIConfig = {};
 
+type AvailablePermissionsStatus = "failed" | "loaded" | "loading";
+
 const VIEWS = ["active", "expired"] as const;
 type View = (typeof VIEWS)[number];
 
@@ -95,6 +97,8 @@ const matchesNameOrId: FilterFn<ApiKeyWithPermissions> = (row, _columnId, value)
 export default function Page() {
   const [apiKeys, setApiKeys] = useState<ApiKeyWithPermissions[]>([]);
   const [availablePermissions, setAvailablePermissions] = useState<KeyPermission[]>([]);
+  // Until the list has loaded, the page can't tell what a key may get
+  const [availablePermissionsStatus, setAvailablePermissionsStatus] = useState<AvailablePermissionsStatus>("loading");
   // The permissions a new key gets; every available one until the user changes it
   const [newKeyPermissionIds, setNewKeyPermissionIds] = useState<string[] | null>(null);
   const [pendingPermissionIds, setPendingPermissionIds] = useState<string[]>([]);
@@ -210,22 +214,28 @@ export default function Page() {
 
   const fetchAvailablePermissions = useCallback(async () => {
     setNewKeyPermissionIds(null);
+    setAvailablePermissions([]);
     if (!activeTeam?.id) {
-      setAvailablePermissions([]);
+      setAvailablePermissionsStatus("failed");
 
       return;
     }
 
+    setAvailablePermissionsStatus("loading");
     try {
       const response = await client[":teamId"]["api-keys"]["available-permissions"].$get({
         param: { teamId: activeTeam.id },
       });
       const json = await response.json();
-      if (json.success) {
-        setAvailablePermissions(json.permissions);
+      if (!json.success) {
+        throw new Error(stringifyActionFailure(json.errors));
       }
+
+      setAvailablePermissions(json.permissions);
+      setAvailablePermissionsStatus("loaded");
     } catch (error) {
       console.error("Error fetching available permissions:", error);
+      setAvailablePermissionsStatus("failed");
     }
   }, [activeTeam?.id]);
 
@@ -522,6 +532,8 @@ export default function Page() {
         teamId={activeTeam?.id}
         onCreated={handleCreated}
         availablePermissions={availablePermissions}
+        availablePermissionsStatus={availablePermissionsStatus}
+        onRetryAvailablePermissions={fetchAvailablePermissions}
         permissionIds={newKeyPermissionIds}
         onPermissionIdsChange={setNewKeyPermissionIds}
       />
@@ -750,6 +762,8 @@ function CreateKeyDialog({
   teamId,
   onCreated,
   availablePermissions,
+  availablePermissionsStatus,
+  onRetryAvailablePermissions,
   permissionIds,
   onPermissionIdsChange,
 }: {
@@ -758,6 +772,8 @@ function CreateKeyDialog({
   teamId?: string;
   onCreated: (apiKey: ApiKeyWithPermissions, created: NewKey | null) => void;
   availablePermissions: KeyPermission[];
+  availablePermissionsStatus: AvailablePermissionsStatus;
+  onRetryAvailablePermissions: () => void;
   /** The permissions the new key gets; `null` until the user changes them, meaning all available ones. */
   permissionIds: string[] | null;
   onPermissionIdsChange: (permissionIds: string[] | null) => void;
@@ -784,7 +800,9 @@ function CreateKeyDialog({
     const num = parseInt(trimmed, 10);
     return !isNaN(num) && num > 0 && num.toString() === trimmed && !isExpirationTooLong;
   };
-  const canSubmit = Boolean(teamId) && Boolean(name.trim()) && isValidExpirationDuration();
+  // Without the list, the form can't show what the key gets, so it doesn't create one
+  const canSubmit =
+    Boolean(teamId) && Boolean(name.trim()) && isValidExpirationDuration() && availablePermissionsStatus === "loaded";
 
   const reset = () => {
     setName("");
@@ -795,7 +813,7 @@ function CreateKeyDialog({
   };
 
   const handleCreate = async () => {
-    if (!teamId) return false;
+    if (!teamId || availablePermissionsStatus !== "loaded") return false;
     let expiresInSeconds: number | undefined;
     if (hasExpiration) {
       const hoursPerUnit = { hours: 1, days: 24 };
@@ -808,7 +826,7 @@ function CreateKeyDialog({
         name: name.trim(),
         type: keyType,
         expiresInSeconds,
-        // Without a choice, the key gets all of its owner's permissions, also before the list has loaded
+        // Without a choice, the key gets every permission in the list, which the server works out the same way
         permissionIds: permissionIds ?? undefined,
       },
     });
@@ -913,30 +931,51 @@ function CreateKeyDialog({
           </div>
         </FormField>
       )}
-      <Collapsible>
-        <CollapsibleTrigger render={<Button className="gap-2 px-0" type="button" variant="ghost" />}>
-          {t`Permissions`} ({selectedPermissionIds.length}/{availablePermissions.length})
-          <ChevronDown className="size-4" />
-        </CollapsibleTrigger>
-        <CollapsibleContent className="flex flex-col gap-4 pt-2">
-          <div className="flex gap-2">
-            <Button onClick={() => onPermissionIdsChange(null)} size="sm" type="button" variant="outline">
-              {t`Select all`}
+      {availablePermissionsStatus === "loaded" ? (
+        <Collapsible>
+          <CollapsibleTrigger render={<Button className="gap-2 px-0" type="button" variant="ghost" />}>
+            {t`Permissions`} ({selectedPermissionIds.length}/{availablePermissions.length})
+            <ChevronDown className="size-4" />
+          </CollapsibleTrigger>
+          <CollapsibleContent className="flex flex-col gap-4 pt-2">
+            <div className="flex gap-2">
+              <Button onClick={() => onPermissionIdsChange(null)} size="sm" type="button" variant="outline">
+                {t`Select all`}
+              </Button>
+              <Button onClick={() => onPermissionIdsChange([])} size="sm" type="button" variant="outline">
+                {t`Select none`}
+              </Button>
+            </div>
+            <div className="max-h-[40vh] overflow-y-auto">
+              <PermissionChecklist
+                idPrefix="new-key"
+                onChange={onPermissionIdsChange}
+                permissions={availablePermissions}
+                selectedIds={selectedPermissionIds}
+              />
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
+      ) : availablePermissionsStatus === "failed" ? (
+        <Alert variant="warning">
+          <AlertCircle />
+
+          <AlertTitle>{t`Permissions could not be loaded`}</AlertTitle>
+
+          <AlertDescription className="flex flex-col items-start gap-3">
+            <span>{t`A key can only be created once it's clear which permissions it gets.`}</span>
+
+            <Button onClick={onRetryAvailablePermissions} size="sm" type="button" variant="outline">
+              {t`Retry`}
             </Button>
-            <Button onClick={() => onPermissionIdsChange([])} size="sm" type="button" variant="outline">
-              {t`Select none`}
-            </Button>
-          </div>
-          <div className="max-h-[40vh] overflow-y-auto">
-            <PermissionChecklist
-              idPrefix="new-key"
-              onChange={onPermissionIdsChange}
-              permissions={availablePermissions}
-              selectedIds={selectedPermissionIds}
-            />
-          </div>
-        </CollapsibleContent>
-      </Collapsible>
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" />
+          {t`Loading permissions...`}
+        </p>
+      )}
     </FormDialog>
   );
 }

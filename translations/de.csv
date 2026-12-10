@@ -630,3 +630,6 @@ Members,Mitglieder
 Rules,Regeln
 Other,Sonstige
 Permissions updated,Berechtigungen aktualisiert
+Permissions could not be loaded,Berechtigungen konnten nicht geladen werden
+A key can only be created once it's clear which permissions it gets.,Ein Schlüssel kann erst erstellt werden\, wenn feststeht\, welche Berechtigungen er erhält.
+Loading permissions...,Berechtigungen werden geladen...
