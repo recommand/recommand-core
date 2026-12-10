@@ -8,6 +8,7 @@ import "zod-openapi/extend";
 import { getWebhookHealth } from "../../data/rules/webhook-health";
 import { describeErrorResponse, describeSuccessResponse } from "../../lib/api-docs";
 import { teamIdParamSchema } from "./shared";
+import { requirePermission } from "@core/lib/permissions/permission-middleware";
 
 const server = new Server();
 
@@ -39,6 +40,7 @@ const webhookHealthResponse = z
 const _getWebhookHealth = server.get(
   "/:teamId/rules/webhook-health",
   requireTeamAccess(),
+  requirePermission("core.rules.read"),
   describeRoute({
     hide: true,
     operationId: "getWebhookHealth",
