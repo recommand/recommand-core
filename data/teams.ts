@@ -1,6 +1,7 @@
-import { teamMembers, teams, userPermissions, users } from "@core/db/schema";
+import { completedOnboardingSteps, teamMembers, teams, userPermissions, users } from "@core/db/schema";
 import { emitBackendEvent, CORE_BACKEND_EVENTS, type TeamDeletionEvent } from "@core/lib/backend-events";
 import { getTeamCreationPermissions } from "@core/lib/permissions";
+import { CORE_ONBOARDING_STEPS } from "@core/lib/onboarding-steps";
 import { presignUrl, isTeamLogoEnabled } from "@core/lib/s3";
 import { resolveSupportedLanguage, toSupportedLanguage } from "@core/lib/translations-server";
 import { db } from "@recommand/db";
@@ -42,7 +43,16 @@ export async function getTeam(teamId: string) {
 
 export async function createTeam(
   userId: string,
-  team: typeof teams.$inferInsert
+  team: typeof teams.$inferInsert,
+  {
+    askForName = false,
+  }: {
+    /**
+     * The team gets a placeholder name and the creator names it during
+     * onboarding. Otherwise the name given is the one they chose.
+     */
+    askForName?: boolean;
+  } = {}
 ) {
   // A new team has no members yet and so no language of its own; the creator's
   // is the only signal available. They can change it in the team settings.
@@ -75,6 +85,14 @@ export async function createTeam(
           grantedByUserId: null, // System-granted on team creation
         }))
       );
+    }
+
+    if (!askForName) {
+      await tx.insert(completedOnboardingSteps).values({
+        userId,
+        teamId: newTeam.id,
+        stepId: CORE_ONBOARDING_STEPS.TEAM_NAME,
+      });
     }
 
     await emitBackendEvent(CORE_BACKEND_EVENTS.TEAM_CREATED, {...newTeam, tx});

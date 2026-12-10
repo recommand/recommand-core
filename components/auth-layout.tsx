@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { Check } from 'lucide-react';
 import { AppLogo } from '@core/components/app-logo';
 import { setPreferredLanguage, useTranslation } from '@core/hooks/use-translation';
 import { AUTH_ASIDE_UI_CONFIG, type AuthAsideUIConfig } from '@core/lib/auth-ui-config';
@@ -36,11 +37,26 @@ export function AuthLayout({
   const logoSrc = useUIConfig<string | undefined>('auth.logo-src', undefined);
 
   return (
-    <div className={cn('min-h-svh w-full', aside && 'lg:grid lg:grid-cols-[minmax(0,620px)_minmax(0,1fr)]')}>
+    <div
+      className={cn(
+        'min-h-svh w-full',
+        aside &&
+          (wide
+            ? // On smaller laptops the panel gives up width so wide content, such as three plans, fits beside it.
+              'lg:grid min-[1024px]:grid-cols-[minmax(0,500px)_minmax(0,1fr)] min-[1400px]:grid-cols-[minmax(0,620px)_minmax(0,1fr)]'
+            : 'lg:grid lg:grid-cols-[minmax(0,620px)_minmax(0,1fr)]')
+      )}
+    >
       {aside && <AuthAside config={aside} activeStep={activeStep} />}
-      <main className="relative flex min-h-svh flex-col items-center justify-center px-6 py-20">
+      {/* Wide pages, such as the plans, keep less room around them so they fit the screen when they can. */}
+      <main
+        className={cn(
+          'relative flex min-h-svh flex-col items-center justify-center px-6',
+          wide ? 'py-20 lg:py-8' : 'py-20'
+        )}
+      >
         <LanguageSwitch className="absolute top-6 right-6 lg:top-10 lg:right-10" />
-        <div className={cn('flex w-full flex-col gap-6', wide ? 'max-w-[720px]' : 'max-w-[380px]')}>
+        <div className={cn('flex w-full flex-col gap-6', wide ? 'max-w-[780px]' : 'max-w-[380px]')}>
           <div className={cn('flex', aside ? 'lg:hidden' : 'justify-center')}>
             <AppLogo src={logoSrc} className={aside ? 'h-8 w-auto' : 'h-10 w-auto'} />
           </div>
@@ -102,6 +118,7 @@ function GettingStartedSteps({ activeStep }: { activeStep: number }) {
       <ol className="flex flex-col gap-6">
         {steps.map((step, index) => {
           const isActive = index === activeStep;
+          const isDone = index < activeStep;
           return (
             <li key={step.id} className="flex items-start gap-3" aria-current={isActive ? 'step' : undefined}>
               <span
@@ -109,10 +126,16 @@ function GettingStartedSteps({ activeStep }: { activeStep: number }) {
                   'flex size-6 shrink-0 items-center justify-center text-micro tabular-nums',
                   isActive
                     ? 'bg-sidebar-primary text-sidebar-primary-foreground'
-                    : 'border border-sidebar-border-strong text-sidebar-foreground'
+                    : isDone
+                      ? 'border border-sidebar-border-strong bg-sidebar-accent text-sidebar-primary'
+                      : 'border border-sidebar-border-strong text-sidebar-foreground'
                 )}
               >
-                {String(index + 1).padStart(2, '0')}
+                {isDone ? (
+                  <Check className="size-3" aria-label={t`Done`} />
+                ) : (
+                  String(index + 1).padStart(2, '0')
+                )}
               </span>
               <div className="flex flex-col gap-1 pt-0.5">
                 <span
@@ -133,9 +156,21 @@ function GettingStartedSteps({ activeStep }: { activeStep: number }) {
 }
 
 /** The title and introduction of a sign-in or onboarding page. */
-export function AuthHeading({ title, description }: { title: ReactNode; description?: ReactNode }) {
+export function AuthHeading({
+  title,
+  description,
+  eyebrow,
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  /** A short label above the title, such as where a step stands in the flow. */
+  eyebrow?: ReactNode;
+}) {
   return (
     <div className="flex flex-col gap-2">
+      {eyebrow && (
+        <div className="text-micro font-semibold tracking-wide text-muted-foreground uppercase">{eyebrow}</div>
+      )}
       <h1 className="text-page-title">{title}</h1>
       {description && <p className="text-sm text-balance text-foreground/80">{description}</p>}
     </div>

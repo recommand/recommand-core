@@ -9,6 +9,9 @@ import { useTranslation } from '@core/hooks/use-translation';
 import { KeyRound, LogOut, Moon, Settings, Sun, User } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useUserStore } from '@core/lib/user-store';
+import { useOnboardingActions } from '@core/lib/onboarding-store';
+import { CORE_ONBOARDING_STEPS } from '@core/lib/onboarding-steps';
+import TeamNameOnboarding from '@core/components/onboarding/team-name';
 import { RouteError } from '@core/components/route-error';
 import { SETTINGS_MENU_PREFIX } from '@core/components/settings-tabs';
 import { isPublicPath } from '@core/lib/public-paths';
@@ -60,10 +63,25 @@ import.meta.hot?.dispose(() => {
 
 export default function Main({ children }: { children: React.ReactNode }) {
     const { registerMenuItem, registerMenuGroup } = useMenuItemActions();
+    const { registerOnboardingStep } = useOnboardingActions();
     const logout = useUserStore(state => state.logout);
     const user = useUserStore(state => state.user);
     const { theme, setTheme } = useTheme();
     const { t } = useTranslation();
+
+    useEffect(() => {
+        // Signing up creates a team with a placeholder name; naming it comes
+        // before every other step.
+        registerOnboardingStep({
+            id: CORE_ONBOARDING_STEPS.TEAM_NAME,
+            scope: 'team',
+            order: -3,
+            title: t`Name your team`,
+            description: t`Your team holds your companies, API keys and members.`,
+            summary: t`Teams hold companies, keys and members`,
+            render: ({ onComplete }) => <TeamNameOnboarding onComplete={onComplete} />,
+        });
+    }, [registerOnboardingStep, t]);
 
     useEffect(() => {
 

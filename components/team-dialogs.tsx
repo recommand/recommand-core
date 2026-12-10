@@ -38,7 +38,7 @@ export function CreateTeamDialog({
   onOpenChange?: (open: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const fetchTeams = useUserStore((state) => state.fetchTeams);
+  const fetchUser = useUserStore((state) => state.fetchUser);
   const setActiveTeam = useUserStore((state) => state.setActiveTeam);
   const [name, setName] = useState('');
 
@@ -51,7 +51,8 @@ export function CreateTeamDialog({
       createdAt: new Date(json.data.createdAt),
       updatedAt: new Date(json.data.updatedAt || json.data.createdAt),
     };
-    await fetchTeams();
+    // The whole user, not only the teams: the new team's permissions come with it.
+    await fetchUser();
     setActiveTeam(team);
     toast.success(t`Team created successfully`);
   };
