@@ -283,6 +283,19 @@ describe("API-key grants", () => {
     expect(await revoke("test.write")).toBe(403);
     expect(await revoke("test.read")).toBe(200);
   });
+  test("a key refused a member permission it lacks answers with insufficient_permission", async () => {
+    const { body } = await create("basic", ["core.team.manage"]);
+    const headers = { ...credentials(body.apiKey), "Content-Type": "application/json" };
+    await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('other', 'one', 'test.write')");
+    const refusals = await Promise.all([
+      app.request("/auth/teams/one/members/other/permissions", { body: JSON.stringify({ permissionId: "test.read" }), headers, method: "POST" }),
+      app.request("/auth/teams/one/members/other/permissions/test.write", { headers, method: "DELETE" }),
+    ]);
+    expect(await Promise.all(refusals.map(async (response) => [response.status, ((await response.json()) as any).code]))).toEqual([
+      [403, "insufficient_permission"],
+      [403, "insufficient_permission"],
+    ]);
+  });
   test("the audit log records a key's permissions when it's created and changed", async () => {
     const { body } = await create("basic", ["test.read"]);
     await update(body.apiKey.id, ["test.write"]);

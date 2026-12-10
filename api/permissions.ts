@@ -191,7 +191,7 @@ const _grantPermission = server.post(
           reasonCode: "not_authorized",
           metadata: { userId },
         });
-        return c.json(actionFailure(error.message), 403);
+        return c.json({ ...actionFailure(error.message), code: "insufficient_permission" as const }, 403);
       }
       console.error(error);
       return c.json(actionFailure(t`Internal server error`), 500);
@@ -260,7 +260,7 @@ const _revokePermission = server.delete(
           reasonCode: "not_authorized",
           metadata: { userId },
         });
-        return c.json(actionFailure(error.message), 403);
+        return c.json({ ...actionFailure(error.message), code: "insufficient_permission" as const }, 403);
       }
       console.error(error);
       return c.json(actionFailure(t`Internal server error`), 500);
