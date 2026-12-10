@@ -4,35 +4,31 @@ import { rc } from "@recommand/lib/client";
 import type { TeamMembers } from "api/team-members";
 import type { Auth } from "api/auth";
 import type { TeamLogo } from "api/team-logo";
-import { useEffect, useMemo, useState, useCallback, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback, type ReactNode } from "react";
 import { DataTable } from "@core/components/data-table";
 import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { Button } from "@core/components/ui/button";
 import { Input } from "@core/components/ui/input";
-import { Label } from "@core/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@core/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@core/components/ui/dialog";
-import { Tabs, TabsList, TabsTrigger } from "@core/components/ui/tabs";
+import { Spinner } from "@core/components/ui/spinner";
 import { toast } from "@core/components/ui/sonner";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import type { MinimalTeamMember } from "@core/data/team-members";
 import { useActiveTeam, useHasPermission, useFeatures, useUser } from "@core/hooks/user";
-import { AsyncButton } from "@core/components/async-button";
-import { Copy, Loader2, Upload, X } from "lucide-react";
+import { Copy, Upload } from "lucide-react";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
-import { useNavigate, Link, useSearchParams } from "react-router";
+import { DateTime } from "@core/components/date-time";
+import { DetailItem, DetailList } from "@core/components/detail-list";
+import { FormDialog } from "@core/components/form-dialog";
+import { FormField } from "@core/components/form-section";
+import { Section } from "@core/components/section";
+import { SettingsTabs } from "@core/components/settings-tabs";
+import { EditTeamDialog } from "@core/components/team-dialogs";
+import { useNavigate, Link } from "react-router";
 import { useUserStore } from "@core/lib/user-store";
 import { useTranslation } from "@core/hooks/use-translation";
 import { useUIConfig } from "@core/lib/ui-config-store";
 import { SETTINGS_UI_CONFIG, type SettingsUIConfig } from "@core/lib/settings-ui-config";
-import { languageOptionLabel, sortByLanguageOptionLabel } from "@core/lib/languages";
+import { languageOptionLabel } from "@core/lib/languages";
 import { cn } from "@core/lib/utils";
 import type { Languages } from "@core/api/languages";
 
@@ -42,11 +38,6 @@ const teamLogoClient = rc<TeamLogo>("core");
 const languagesClient = rc<Languages>("core");
 
 type Language = { code: string; name: string };
-
-// The tabs of the page. With a single one the tab bar is left out. An unknown
-// `?tab=`, such as a link to a tab that does not exist, shows the first one.
-const TABS = ["team"] as const;
-type Tab = (typeof TABS)[number];
 
 const EMPTY_UI_CONFIG: SettingsUIConfig = {};
 
@@ -63,37 +54,19 @@ function Card({ children, className }: { children: ReactNode; className?: string
 }
 
 export default function Page() {
-  const { t, language } = useTranslation();
+  const { t } = useTranslation();
   const activeTeam = useActiveTeam();
   const user = useUser();
   const canManageTeam = useHasPermission("core.team.manage");
-  const [searchParams, setSearchParams] = useSearchParams();
-  const tab: Tab = TABS.includes(searchParams.get("tab") as Tab) ? (searchParams.get("tab") as Tab) : "team";
   const [isInviteOpen, setIsInviteOpen] = useState(false);
-
-  const tabLabels: Record<Tab, string> = {
-    team: t`Team`,
-  };
-
-  const setTab = (next: Tab) => {
-    setSearchParams(
-      (current) => {
-        const params = new URLSearchParams(current);
-        if (next === "team") params.delete("tab");
-        else params.set("tab", next);
-        return params;
-      },
-      { replace: true }
-    );
-  };
 
   return (
     <PageTemplate
-      breadcrumbs={[{ label: t`Settings` }, { label: tabLabels[tab] }]}
+      breadcrumbs={[{ label: t`Settings` }, { label: t`Team` }]}
       title={t`Settings`}
       description={activeTeam ? t`${activeTeam.name} · applies to everyone in this team` : undefined}
       controls={
-        tab === "team" && canManageTeam ? (
+        canManageTeam ? (
           <Button onClick={() => setIsInviteOpen(true)} disabled={!activeTeam?.id}>
             {t`Invite member`}
           </Button>
@@ -101,26 +74,13 @@ export default function Page() {
       }
     >
       <div className="flex flex-col gap-6">
-        {TABS.length > 1 && (
-          <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
-            <TabsList variant="line" className="-mx-gutter w-auto justify-start overflow-x-auto px-gutter">
-              {TABS.map((value) => (
-                <TabsTrigger key={value} value={value} className="font-normal">
-                  {tabLabels[value]}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-        )}
-        {tab === "team" && (
-          <TeamTab
-            isInviteOpen={isInviteOpen}
-            onInviteOpenChange={setIsInviteOpen}
-            currentUserId={user?.id}
-            canManageTeam={canManageTeam}
-            language={language}
-          />
-        )}
+        <SettingsTabs />
+        <TeamTab
+          isInviteOpen={isInviteOpen}
+          onInviteOpenChange={setIsInviteOpen}
+          currentUserId={user?.id}
+          canManageTeam={canManageTeam}
+        />
       </div>
     </PageTemplate>
   );
@@ -131,15 +91,13 @@ function TeamTab({
   onInviteOpenChange,
   currentUserId,
   canManageTeam,
-  language,
 }: {
   isInviteOpen: boolean;
   onInviteOpenChange: (open: boolean) => void;
   currentUserId?: string;
   canManageTeam: boolean;
-  language: string;
 }) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const activeTeam = useActiveTeam();
   const navigate = useNavigate();
   const fetchTeams = useUserStore((x) => x.fetchTeams);
@@ -148,8 +106,8 @@ function TeamTab({
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [isEditOpen, setIsEditOpen] = useState(false);
-  const [isDeletingTeam, setIsDeletingTeam] = useState(false);
   const [languages, setLanguages] = useState<Language[]>([]);
+  const [deleteBlocker, setDeleteBlocker] = useState<string | null>(null);
 
   const fetchTeamMembers = useCallback(async () => {
     if (!activeTeam?.id) {
@@ -208,46 +166,58 @@ function TeamTab({
     };
   }, []);
 
+  const getDeleteTeamBlocker = uiConfig.getDeleteTeamBlocker;
+  useEffect(() => {
+    setDeleteBlocker(null);
+    if (!activeTeam?.id || !canManageTeam || !getDeleteTeamBlocker) return;
+    let cancelled = false;
+    getDeleteTeamBlocker(activeTeam.id)
+      .then((reason) => {
+        if (!cancelled) setDeleteBlocker(reason);
+      })
+      .catch(() => {
+        // Without an answer the button stays available and the server decides.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTeam?.id, canManageTeam, getDeleteTeamBlocker]);
+
   const removeMember = async (userId: string) => {
     if (!activeTeam?.id) return;
-    try {
-      const res = await client["auth"]["teams"][":teamId"]["members"][":userId"].$delete({
-        param: { teamId: activeTeam.id, userId },
-      });
-      const json = await res.json();
-      if (!json.success) {
-        // The server says why, such as that the last admin cannot be removed.
-        toast.error(t`Failed to remove team member`, {
-          description: stringifyActionFailure(json.errors).trim() || undefined,
-        });
-        return;
-      }
-      toast.success(t`Team member removed successfully`);
-      fetchTeamMembers();
-    } catch (error) {
-      console.error("Error removing team member:", error);
-      toast.error(t`Failed to remove team member`);
+    const res = await client["auth"]["teams"][":teamId"]["members"][":userId"].$delete({
+      param: { teamId: activeTeam.id, userId },
+    });
+    const json = await res.json();
+    if (!json.success) {
+      throw new Error(stringifyActionFailure(json.errors).trim() || t`Failed to remove team member`);
     }
+    if (userId === currentUserId) {
+      // Leaving the team: it is no longer yours to show.
+      useUserStore.getState().removeTeam(activeTeam.id);
+      try {
+        await fetchTeams();
+      } catch {
+        // The team is already left and taken out of the list; the next load refreshes the rest.
+      }
+      toast.success(t`You left the team`);
+      navigate("/");
+      return;
+    }
+    toast.success(t`Team member removed successfully`);
+    fetchTeamMembers();
   };
 
   const handleDeleteTeam = async () => {
     if (!activeTeam?.id) return;
-    setIsDeletingTeam(true);
-    try {
-      const response = await authClient["auth"]["teams"][":teamId"].$delete({
-        param: { teamId: activeTeam.id },
-      });
-      const json = await response.json();
-      if (!json.success) throw new Error(stringifyActionFailure(json.errors));
-      toast.success(t`Team deleted successfully`);
-      useUserStore.getState().removeTeam(activeTeam.id);
-      navigate("/");
-    } catch (error) {
-      console.error("Error deleting team:", error);
-      toast.error(error instanceof Error ? t`Failed to delete team. ${t(error.message)}` : t`Failed to delete team`);
-    } finally {
-      setIsDeletingTeam(false);
-    }
+    const response = await authClient["auth"]["teams"][":teamId"].$delete({
+      param: { teamId: activeTeam.id },
+    });
+    const json = await response.json();
+    if (!json.success) throw new Error(t(stringifyActionFailure(json.errors)));
+    toast.success(t`Team deleted successfully`);
+    useUserStore.getState().removeTeam(activeTeam.id);
+    navigate("/");
   };
 
   const visibleMembers = useMemo(() => {
@@ -258,9 +228,7 @@ function TeamTab({
     return [...members].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   }, [teamMembers, search]);
   const pendingCount = teamMembers.filter((member) => !member.user.emailVerified).length;
-
-  const formatDate = (date: Date) =>
-    date.toLocaleDateString(language, { day: "numeric", month: "short", year: "numeric" });
+  const isOnlyMember = teamMembers.length <= 1;
 
   const columns: ColumnDef<MinimalTeamMember>[] = [
     {
@@ -293,7 +261,7 @@ function TeamTab({
       cell: ({ row }) =>
         canManageTeam ? (
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             nativeButton={false}
             render={<Link to={`/team/member/${row.original.user.id}`} />}
@@ -316,7 +284,11 @@ function TeamTab({
       id: "joined",
       header: () => <div className="text-right">{t`Joined`}</div>,
       cell: ({ row }) => (
-        <div className="text-right text-xs text-foreground/80">{formatDate(row.original.createdAt)}</div>
+        <DateTime
+          value={row.original.createdAt}
+          format="date"
+          className="block text-right text-xs text-foreground/80"
+        />
       ),
     },
     ...(canManageTeam
@@ -324,21 +296,31 @@ function TeamTab({
           {
             id: "actions",
             header: "",
-            cell: ({ row }) => (
-              <div className="flex justify-end">
-                <ConfirmDialog
-                  title={t`Remove team member`}
-                  description={t`${row.original.user.email} loses access to this team and their API keys for it stop working.`}
-                  confirmButtonText={t`Remove`}
-                  onConfirm={() => removeMember(row.original.user.id)}
-                  trigger={
-                    <Button variant="ghost" size="sm" className="text-destructive">
-                      {t`Remove`}
-                    </Button>
-                  }
-                />
-              </div>
-            ),
+            cell: ({ row }) => {
+              const isYou = row.original.user.id === currentUserId;
+              // The only member cannot leave: the team would have no one left
+              // to manage it. Deleting the team is the way out.
+              if (isYou && isOnlyMember) return null;
+              return (
+                <div className="flex justify-end">
+                  <ConfirmDialog
+                    title={isYou ? t`Leave team` : t`Remove team member`}
+                    description={
+                      isYou
+                        ? t`You lose access to ${activeTeam?.name ?? ""} and your API keys for it stop working. Make sure another member can manage the team.`
+                        : t`${row.original.user.email} loses access to this team and their API keys for it stop working.`
+                    }
+                    confirmButtonText={isYou ? t`Leave team` : t`Remove`}
+                    onConfirm={() => removeMember(row.original.user.id)}
+                    trigger={
+                      <Button variant="ghost-destructive" size="sm">
+                        {isYou ? t`Leave` : t`Remove`}
+                      </Button>
+                    }
+                  />
+                </div>
+              );
+            },
           } satisfies ColumnDef<MinimalTeamMember>,
         ]
       : []),
@@ -359,8 +341,8 @@ function TeamTab({
       <Card className="gap-0 p-0">
         <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-4">
           <div className="flex flex-col gap-1">
-            <h2 className="text-base font-semibold">{t`Members`}</h2>
-            <p className="text-xs text-muted-foreground">
+            <h2 className="text-base font-title">{t`Members`}</h2>
+            <p className="text-sm text-muted-foreground">
               {teamMembers.length === 1
                 ? t`1 person · permissions apply to every company in this team`
                 : t`${teamMembers.length} people · permissions apply to every company in this team`}
@@ -376,7 +358,7 @@ function TeamTab({
         </div>
         {isLoading ? (
           <div className="flex items-center justify-center py-8">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            <Spinner className="size-6 text-muted-foreground" />
           </div>
         ) : (
           <div className="[&_tr>*:first-child]:pl-5 [&_tr>*:last-child]:pr-5">
@@ -393,31 +375,30 @@ function TeamTab({
       </Card>
 
       <div className="flex flex-col gap-4">
-        <Card>
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-base font-semibold">{t`Team`}</h2>
-            {canManageTeam && (
+        <Section
+          title={t`Team`}
+          action={
+            canManageTeam ? (
               <Button variant="outline" size="sm" onClick={() => setIsEditOpen(true)}>
                 {t`Edit`}
               </Button>
-            )}
-          </div>
-          <TeamLogoRow />
-          <dl className="flex flex-col gap-2 text-sm">
-            <div className="flex justify-between gap-3">
-              <dt className="text-muted-foreground">{t`Team name`}</dt>
-              <dd className="truncate text-right">{activeTeam?.name}</dd>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <dt className="shrink-0 text-muted-foreground">{t`Team ID`}</dt>
-              <dd className="flex min-w-0 items-center gap-1">
-                <span className="truncate font-mono text-xs">{activeTeam?.id}</span>
+            ) : undefined
+          }
+        >
+          <TeamLogoRow canManageTeam={canManageTeam} onChanged={() => fetchTeams()} />
+          <DetailList>
+            <DetailItem label={t`Team name`}>{activeTeam?.name ?? ""}</DetailItem>
+            <DetailItem label={t`Notification language`}>{teamLanguageLabel}</DetailItem>
+            <div className="flex flex-col gap-1">
+              <dt className="text-sm text-muted-foreground">{t`Team ID`}</dt>
+              <dd className="flex items-center justify-between gap-1">
+                <span className="min-w-0 font-mono text-xs break-all">{activeTeam?.id}</span>
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  className="text-muted-foreground"
+                  className="shrink-0 text-muted-foreground"
                   aria-label={t`Copy team ID`}
-                  title={t`Copy`}
+                  title={t`Copy team ID`}
                   onClick={() => {
                     if (!activeTeam?.id) return;
                     navigator.clipboard.writeText(activeTeam.id);
@@ -428,29 +409,25 @@ function TeamTab({
                 </Button>
               </dd>
             </div>
-            <div className="flex justify-between gap-3">
-              <dt className="text-muted-foreground">{t`Notification language`}</dt>
-              <dd className="text-right">{teamLanguageLabel}</dd>
-            </div>
-          </dl>
-        </Card>
+          </DetailList>
+        </Section>
 
         {canManageTeam && (
           <div className="flex items-center justify-between gap-3 rounded-lg border border-destructive-soft px-4 py-3">
             <div className="flex flex-col gap-0.5">
               <span className="text-sm font-semibold text-destructive">{t`Delete team`}</span>
               <span className="text-xs text-muted-foreground">
-                {uiConfig.deleteTeamHint ?? t`Removes the team and everything in it`}
+                {deleteBlocker ?? uiConfig.deleteTeamHint ?? t`Removes the team and everything in it`}
               </span>
             </div>
             <ConfirmDialog
-              title={t`Delete Team`}
+              title={t`Delete team`}
               description={t`Are you sure you want to delete the team "${activeTeam?.name}"? This action cannot be undone. All team members, API keys, and associated data will be permanently removed.`}
-              confirmButtonText={t`Delete Team`}
+              confirmButtonText={t`Delete team`}
+              confirmText={activeTeam?.name}
               onConfirm={handleDeleteTeam}
-              isLoading={isDeletingTeam}
               trigger={
-                <Button variant="destructive" size="sm" disabled={isDeletingTeam}>
+                <Button variant="destructive" size="sm" disabled={Boolean(deleteBlocker)}>
                   {t`Delete`}
                 </Button>
               }
@@ -460,36 +437,103 @@ function TeamTab({
       </div>
 
       <InviteMemberDialog open={isInviteOpen} onOpenChange={onInviteOpenChange} onInvited={fetchTeamMembers} />
-      {canManageTeam && (
-        <EditTeamDialog
-          open={isEditOpen}
-          onOpenChange={setIsEditOpen}
-          languages={languages}
-          onSaved={() => fetchTeams()}
-        />
-      )}
+      {canManageTeam && <EditTeamDialog team={activeTeam} open={isEditOpen} onOpenChange={setIsEditOpen} />}
     </div>
   );
 }
 
-function TeamLogoRow() {
+/**
+ * The team's logo, uploaded or removed right away: each is a change of its
+ * own, unlike the name and language, which are edited together and saved.
+ */
+function TeamLogoRow({ canManageTeam, onChanged }: { canManageTeam: boolean; onChanged: () => Promise<void> | void }) {
   const { t } = useTranslation();
   const activeTeam = useActiveTeam();
   const { teamLogoEnabled } = useFeatures();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isUploading, setIsUploading] = useState(false);
+
   if (!teamLogoEnabled || !activeTeam) return null;
+
+  const handleUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("logo", file);
+      const response = await fetch(`/api/core/auth/teams/${activeTeam.id}/logo`, { method: "POST", body: formData });
+      const json = await response.json();
+      if (!json.success) throw new Error(stringifyActionFailure(json.errors));
+      await onChanged();
+      toast.success(t`Logo uploaded successfully`);
+    } catch (error) {
+      console.error("Error uploading logo:", error);
+      toast.error(t`Failed to upload logo`);
+    } finally {
+      setIsUploading(false);
+      event.target.value = "";
+    }
+  };
+
+  const handleRemove = async () => {
+    const response = await teamLogoClient["auth"]["teams"][":teamId"]["logo"].$delete({
+      param: { teamId: activeTeam.id },
+    });
+    const json = await response.json();
+    if (!json.success) throw new Error(t`Failed to remove logo`);
+    await onChanged();
+    toast.success(t`Logo removed successfully`);
+  };
+
   return (
     <div className="flex items-center gap-3">
       <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-dashed border-input text-micro text-muted-foreground">
         {activeTeam.logoUrl ? (
+          // biome-ignore lint/performance/noImgElement: a plain Vite app; there is no image component to use.
           <img src={activeTeam.logoUrl} alt={activeTeam.name} className="size-full object-contain p-1" />
         ) : (
           initials(activeTeam.name)
         )}
       </div>
-      <div className="flex flex-col gap-0.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-sm">{t`Team logo`}</span>
         <span className="text-xs text-muted-foreground">{t`Shown on PDFs rendered for this team`}</span>
       </div>
+      {canManageTeam && (
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            disabled={isUploading}
+            aria-label={activeTeam.logoUrl ? t`Change logo` : t`Upload logo`}
+            title={activeTeam.logoUrl ? t`Change logo` : t`Upload logo`}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            {isUploading ? <Spinner aria-hidden /> : <Upload className="size-4" />}
+          </Button>
+          {activeTeam.logoUrl && (
+            <ConfirmDialog
+              title={t`Remove logo`}
+              description={t`PDFs rendered for this team from now on show no logo.`}
+              confirmButtonText={t`Remove`}
+              onConfirm={handleRemove}
+              trigger={
+                <Button variant="ghost" size="sm">
+                  {t`Remove`}
+                </Button>
+              }
+            />
+          )}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/svg+xml"
+            className="hidden"
+            onChange={handleUpload}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -506,230 +550,45 @@ function InviteMemberDialog({
   const { t } = useTranslation();
   const activeTeam = useActiveTeam();
   const [email, setEmail] = useState("");
-  const [isInviting, setIsInviting] = useState(false);
 
-  const handleInvite = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!activeTeam?.id || !email.trim()) return;
-    setIsInviting(true);
-    try {
-      const response = await client["auth"]["teams"][":teamId"]["members"].$post({
-        param: { teamId: activeTeam.id },
-        json: { email: email.trim() },
-      });
-      const json = await response.json();
-      if (!json.success) throw new Error(stringifyActionFailure(json.errors));
-      toast.success(json.message ? t(json.message) : t`Team member added successfully`);
-      setEmail("");
-      onOpenChange(false);
-      onInvited();
-    } catch (error) {
-      console.error("Error adding team member:", error);
-      toast.error(error instanceof Error && error.message ? t(error.message) : t`Failed to add team member`);
-    } finally {
-      setIsInviting(false);
+  const handleInvite = async () => {
+    if (!activeTeam?.id || !email.trim()) return false;
+    const response = await client["auth"]["teams"][":teamId"]["members"].$post({
+      param: { teamId: activeTeam.id },
+      json: { email: email.trim() },
+    });
+    const json = await response.json();
+    if (!json.success) {
+      throw new Error(t(stringifyActionFailure(json.errors)) || t`Failed to add team member`);
     }
+    toast.success(json.message ? t(json.message) : t`Team member added successfully`);
+    onInvited();
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <form onSubmit={handleInvite} className="flex flex-col gap-4">
-          <DialogHeader>
-            <DialogTitle>{t`Invite member`}</DialogTitle>
-            <DialogDescription>
-              {t`Someone without an account gets an email to set a password. Members start without permissions; grant them under Manage.`}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="invite-email">{t`Email`}</Label>
-            <Input
-              id="invite-email"
-              type="email"
-              autoFocus
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="name@example.com"
-            />
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              {t`Cancel`}
-            </Button>
-            <Button type="submit" disabled={isInviting || !email.trim()}>
-              {isInviting && <Loader2 className="size-4 animate-spin" />}
-              {t`Invite`}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function EditTeamDialog({
-  open,
-  onOpenChange,
-  languages,
-  onSaved,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  languages: Language[];
-  onSaved: () => Promise<void> | void;
-}) {
-  const { t, language } = useTranslation();
-  const activeTeam = useActiveTeam();
-  const { teamLogoEnabled } = useFeatures();
-  const [name, setName] = useState(activeTeam?.name ?? "");
-  const [teamLanguage, setTeamLanguage] = useState(activeTeam?.language ?? "en");
-  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
-  const [isRemovingLogo, setIsRemovingLogo] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    setName(activeTeam?.name ?? "");
-    setTeamLanguage(activeTeam?.language ?? "en");
-  }, [open, activeTeam?.name, activeTeam?.language]);
-
-  const changes: { name?: string; language?: string } = {};
-  if (name.trim() && name.trim() !== activeTeam?.name) changes.name = name.trim();
-  if (teamLanguage !== activeTeam?.language) changes.language = teamLanguage;
-
-  const handleSave = async () => {
-    if (!activeTeam?.id || Object.keys(changes).length === 0) return;
-    try {
-      const response = await authClient["auth"]["teams"][":teamId"].$put({
-        param: { teamId: activeTeam.id },
-        json: changes,
-      });
-      const json = await response.json();
-      if (!json.success) throw new Error(stringifyActionFailure(json.errors));
-      await onSaved();
-      toast.success(t`Team updated`);
-      onOpenChange(false);
-    } catch (error) {
-      console.error("Error updating team:", error);
-      toast.error(t`Failed to update team: ${error instanceof Error ? t(error.message) : t`Unknown error`}`);
-    }
-  };
-
-  const handleUploadLogo = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file || !activeTeam?.id) return;
-    setIsUploadingLogo(true);
-    try {
-      const formData = new FormData();
-      formData.append("logo", file);
-      const response = await fetch(`/api/core/auth/teams/${activeTeam.id}/logo`, { method: "POST", body: formData });
-      const json = await response.json();
-      if (!json.success) throw new Error(stringifyActionFailure(json.errors));
-      await onSaved();
-      toast.success(t`Logo uploaded successfully`);
-    } catch (error) {
-      console.error("Error uploading logo:", error);
-      toast.error(t`Failed to upload logo`);
-    } finally {
-      setIsUploadingLogo(false);
-      event.target.value = "";
-    }
-  };
-
-  const handleRemoveLogo = async () => {
-    if (!activeTeam?.id) return;
-    setIsRemovingLogo(true);
-    try {
-      const response = await teamLogoClient["auth"]["teams"][":teamId"]["logo"].$delete({
-        param: { teamId: activeTeam.id },
-      });
-      const json = await response.json();
-      if (!json.success) throw new Error(stringifyActionFailure(json.errors));
-      await onSaved();
-      toast.success(t`Logo removed successfully`);
-    } catch (error) {
-      console.error("Error removing logo:", error);
-      toast.error(t`Failed to remove logo`);
-    } finally {
-      setIsRemovingLogo(false);
-    }
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t`Edit team`}</DialogTitle>
-          <DialogDescription>{t`These settings apply to everyone in this team.`}</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          {teamLogoEnabled && (
-            <div className="flex flex-col gap-2">
-              <Label>{t`Team logo`}</Label>
-              <div className="flex items-center gap-3">
-                <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-dashed border-input text-micro text-muted-foreground">
-                  {activeTeam?.logoUrl ? (
-                    <img src={activeTeam.logoUrl} alt={activeTeam.name} className="size-full object-contain p-1" />
-                  ) : (
-                    initials(activeTeam?.name ?? "")
-                  )}
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={isUploadingLogo}
-                  onClick={() => document.getElementById("team-logo-upload")?.click()}
-                >
-                  {isUploadingLogo ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
-                  {activeTeam?.logoUrl ? t`Change Logo` : t`Upload Logo`}
-                </Button>
-                {activeTeam?.logoUrl && (
-                  <Button variant="outline" size="sm" disabled={isRemovingLogo} onClick={handleRemoveLogo}>
-                    {isRemovingLogo ? <Loader2 className="size-4 animate-spin" /> : <X className="size-4" />}
-                    {t`Remove`}
-                  </Button>
-                )}
-                <input
-                  id="team-logo-upload"
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                  className="hidden"
-                  onChange={handleUploadLogo}
-                />
-              </div>
-            </div>
-          )}
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="team-name">{t`Team name`}</Label>
-            <Input id="team-name" value={name} onChange={(event) => setName(event.target.value)} />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="team-language">{t`Notification language`}</Label>
-            <Select value={teamLanguage} onValueChange={(value) => value && setTeamLanguage(value)}>
-              <SelectTrigger id="team-language" className="w-full">
-                <SelectValue placeholder={t`Select a language`} />
-              </SelectTrigger>
-              <SelectContent>
-                {sortByLanguageOptionLabel(languages, language).map((lang) => (
-                  <SelectItem key={lang.code} value={lang.code}>
-                    {languageOptionLabel(lang.code, language, lang.name)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">
-              {t`Used for emails to addresses configured on this team, such as billing and document notifications. Emails addressed to a team member use their own language instead.`}
-            </p>
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t`Cancel`}
-          </Button>
-          <AsyncButton onClick={handleSave} disabled={Object.keys(changes).length === 0 || !name.trim()}>
-            {t`Save`}
-          </AsyncButton>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      onClosed={() => setEmail("")}
+      size="sm"
+      title={t`Invite member`}
+      description={t`Someone without an account gets an email to set a password. Members start without permissions; grant them under Manage.`}
+      submitLabel={t`Invite`}
+      canSubmit={email.trim() !== ""}
+      onSubmit={handleInvite}
+    >
+      <FormField label={t`Email`} htmlFor="invite-email">
+        <Input
+          id="invite-email"
+          type="email"
+          required
+          autoFocus
+          autoComplete="off"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          placeholder="name@company.com"
+        />
+      </FormField>
+    </FormDialog>
   );
 }

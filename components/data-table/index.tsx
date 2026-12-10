@@ -26,6 +26,10 @@ interface DataTableProps<TData, TValue> {
    */
   autoFocusGlobalFilter?: boolean;
   rowClassName?: (row: any) => string | undefined;
+  /**
+   * Props for each row. A row with an `onClick` can also be reached with Tab
+   * and opened with Enter or Space.
+   */
   rowProps?: (row: any) => React.HTMLAttributes<HTMLTableRowElement>;
   /**
    * How the list sits on the page:
@@ -127,13 +131,28 @@ export function DataTable<TData, TValue>({
                 {topSummaryRow}
                 {table.getRowModel().rows.map((row) => {
                   const resolvedRowProps = rowProps?.(row);
+                  const isClickable = Boolean(resolvedRowProps?.onClick);
 
                   return (
                     <React.Fragment key={row.id}>
                       <TableRow
                         {...resolvedRowProps}
+                        tabIndex={resolvedRowProps?.tabIndex ?? (isClickable ? 0 : undefined)}
+                        onKeyDown={(event) => {
+                          resolvedRowProps?.onKeyDown?.(event);
+                          if (!isClickable || event.defaultPrevented) return;
+                          if (event.target !== event.currentTarget) return;
+                          if (event.key !== 'Enter' && event.key !== ' ') return;
+                          event.preventDefault();
+                          event.currentTarget.click();
+                        }}
                         data-state={row.getIsSelected() && 'selected'}
-                        className={cn(rowClassName?.(row), resolvedRowProps?.className)}
+                        className={cn(
+                          isClickable &&
+                            'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                          rowClassName?.(row),
+                          resolvedRowProps?.className,
+                        )}
                       >
                         {row.getVisibleCells().map((cell) => (
                           <TableCell

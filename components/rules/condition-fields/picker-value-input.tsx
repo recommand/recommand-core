@@ -61,6 +61,7 @@ export function PickerValueInput({
 
   return (
     <Combobox
+      aria-label={field.label}
       value={typeof value === "string" ? value : undefined}
       onValueChange={onChange}
       options={options}

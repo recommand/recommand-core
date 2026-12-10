@@ -7,6 +7,7 @@ import {
   SelectValue,
 } from '@core/components/ui/select';
 import { useTranslation } from '@core/hooks/use-translation';
+import { formatNumber } from '@core/lib/number-format';
 import type { Table } from '@tanstack/react-table';
 import {
   ChevronLeftIcon,
@@ -41,7 +42,7 @@ export function DataTablePagination<TData>({
     const total = table.getRowCount();
     const first = total === 0 ? 0 : pageIndex * pageSize + 1;
     const last = Math.min(total, (pageIndex + 1) * pageSize);
-    const format = (value: number) => value.toLocaleString(language);
+    const format = (value: number) => formatNumber(value, language);
     return (
       <div className="flex items-center justify-between gap-4 pt-1">
         <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">

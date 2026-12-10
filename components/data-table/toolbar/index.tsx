@@ -17,6 +17,8 @@ export interface FilterConfig<TData> {
     value: string;
     icon?: React.ComponentType<{ className?: string }>;
   }[];
+  /** The options exclude each other: choosing one replaces the one chosen before. */
+  single?: boolean;
   component?: React.ReactNode; // To render custom filter components
 }
 
@@ -94,6 +96,7 @@ export function DataTableToolbar<TData>({
                 column={table.getColumn(filterConfig.id as string)}
                 title={filterConfig.title}
                 options={filterConfig.options}
+                single={filterConfig.single}
               />
             );
           }

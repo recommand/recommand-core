@@ -5,7 +5,7 @@ import { AsyncButton } from "@core/components/async-button";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
 import { Badge } from "@core/components/ui/badge";
 import { Button } from "@core/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@core/components/ui/card";
+import { Section } from "@core/components/section";
 import { toast } from "@core/components/ui/sonner";
 import { useDateFormat } from "@core/hooks/use-date-format";
 import { useTranslation } from "@core/hooks/use-translation";
@@ -63,17 +63,10 @@ export const SessionsCard: FunctionComponent = () => {
   };
 
   const handleRevokeOthers = async () => {
-    try {
-      const res = await accountClient.account.sessions.$delete();
-      const data = await res.json();
-      if (data.success) {
-        toast.success(t`Other sessions signed out`);
-      } else {
-        toast.error(stringifyActionFailure(data.errors));
-      }
-    } catch {
-      toast.error(t`Failed to sign out the other sessions`);
-    }
+    const res = await accountClient.account.sessions.$delete();
+    const data = await res.json();
+    if (!data.success) throw new Error(stringifyActionFailure(data.errors));
+    toast.success(t`Other sessions signed out`);
     await fetchSessions();
   };
 
@@ -89,22 +82,18 @@ export const SessionsCard: FunctionComponent = () => {
   const formatDate = (date: string | null) => (date ? formatDateTime(date) : t`N/A`);
 
   return (
-    <Card className="md:col-span-2">
-      <CardHeader>
-        <CardTitle>{t`Sessions`}</CardTitle>
-
-        <CardDescription>{t`Where you're signed in. Sign out of any session you don't recognize.`}</CardDescription>
-      </CardHeader>
-
-      <CardContent className="space-y-4">
+    <Section
+      title={t`Sessions`}
+      description={t`Where you're signed in. Sign out of any session you don't recognize.`}
+    >
         {sessions === null ? null : sessions.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t`No active sessions`}</p>
         ) : (
-          <ul className="divide-y">
+          <ul className="-my-3 divide-y">
             {sessions.map((session) => (
               <li className="flex flex-wrap items-center justify-between gap-4 py-3" key={session.id}>
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2 font-medium">
+                  <div className="flex items-center gap-2 text-sm font-medium">
                     {describeDevice(session.userAgent)}
                     {session.isCurrent ? <Badge variant="secondary">{t`This session`}</Badge> : null}
                   </div>
@@ -130,10 +119,13 @@ export const SessionsCard: FunctionComponent = () => {
             description={t`Every other browser signed in to your account will be signed out.`}
             onConfirm={handleRevokeOthers}
             title={t`Sign out all other sessions`}
-            trigger={<Button variant="outline">{t`Sign out all other sessions`}</Button>}
+            trigger={
+              <Button variant="outline" size="sm" className="self-start">
+                {t`Sign out all other sessions`}
+              </Button>
+            }
           />
         ) : null}
-      </CardContent>
-    </Card>
+    </Section>
   );
 };

@@ -563,3 +563,44 @@ Failed to load sessions,Sessies laden mislukt
 Failed to sign out the session,Sessie uitloggen mislukt
 Failed to sign out the other sessions,Andere sessies uitloggen mislukt
 Session not found,Sessie niet gevonden
+Something went wrong. Try again.,Er ging iets mis. Probeer het opnieuw.
+Type {0} to confirm.,Typ {0} om te bevestigen.
+Discard unsaved changes?,Niet-opgeslagen wijzigingen verwerpen?
+Your changes have not been saved. They are lost if you continue.,Je wijzigingen zijn niet opgeslagen. Ze gaan verloren als je verdergaat.
+Discard changes,Wijzigingen verwerpen
+Keep editing,Verder bewerken
+(optional),(optioneel)
+Page not found,Pagina niet gevonden
+This page does not exist,Deze pagina bestaat niet
+The link may be wrong\, or the page has moved. Check the address or use the menu.,De link klopt misschien niet\, of de pagina is verplaatst. Controleer het adres of gebruik het menu.
+Go to the home page,Naar de startpagina
+Close without the secret?,Sluiten zonder de secret?
+The secret of this key is shown only once. Without it\, the key cannot be used.,De secret van deze sleutel wordt maar één keer getoond. Zonder de secret kan je de sleutel niet gebruiken.
+Back to the secret,Terug naar de secret
+Expires after,Verloopt na
+Unit,Eenheid
+Signed out,Uitgelogd
+Change logo,Logo wijzigen
+Upload logo,Logo uploaden
+Remove logo,Logo verwijderen
+PDFs rendered for this team from now on show no logo.,PDF's die vanaf nu voor dit team worden gemaakt\, tonen geen logo.
+Failed to sign out,Uitloggen mislukt
+Leave team,Team verlaten
+Leave,Verlaten
+Member permissions,Lidmachtigingen
+My teams,Mijn teams
+Other teams,Andere teams
+Reload page,Pagina herladen
+Saving,Bezig met opslaan
+Something went wrong,Er ging iets mis
+This page could not be shown. Reload it to try again. If that does not help\, go to the home page.,Deze pagina kon niet worden getoond. Herlaad ze om het opnieuw te proberen. Helpt dat niet\, ga dan naar de startpagina.
+What this member may do. Each change is saved right away.,Wat dit lid mag doen. Elke wijziging wordt meteen opgeslagen.
+You left the team,Je hebt het team verlaten
+You lose access to {0} and your API keys for it stop working. Make sure another member can manage the team.,Je verliest de toegang tot {0} en je API-sleutels ervoor werken niet meer. Zorg dat een ander lid het team kan beheren.
+API key creation not available,API-sleutel aanmaken niet beschikbaar
+Could not verify API key creation,Kan API-sleutel aanmaken niet verifiëren
+Command palette,Opdrachtpalet
+Confirm password,Wachtwoord bevestigen
+Profile updated successfully,Profiel is bijgewerkt
+Team updated successfully,Team is bijgewerkt
+Toggle sidebar,Zijbalk in-/uitschakelen

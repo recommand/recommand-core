@@ -2,17 +2,11 @@ import { useState, useEffect, useCallback, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { PageTemplate } from "@core/components/page-template";
 import { Button } from "@core/components/ui/button";
-import { Label } from "@core/components/ui/label";
 import { Input } from "@core/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@core/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@core/components/ui/dialog";
+import { FormDialog } from "@core/components/form-dialog";
+import { FormField, FormGrid, fieldLabelClassName } from "@core/components/form-section";
+import { Section } from "@core/components/section";
 import { StatusLabel } from "@core/components/ui/status-pixel";
 import { PasswordInput } from "@core/components/form/password-input";
 import { AsyncButton } from "@core/components/async-button";
@@ -22,6 +16,7 @@ import { useTranslation } from "@core/hooks/use-translation";
 import { useActiveTeam, useTeams, useUser } from "@core/hooks/user";
 import { languageOptionLabel, sortByLanguageOptionLabel } from "@core/lib/languages";
 import { useUserStore } from "@core/lib/user-store";
+import { useTranslationStore } from "@core/lib/translation-store";
 import { useUIConfig } from "@core/lib/ui-config-store";
 import { cn } from "@core/lib/utils";
 import { rc } from "@recommand/lib/client";
@@ -45,30 +40,6 @@ function initials(value: string) {
     .filter(Boolean)
     .slice(0, 2);
   return words.map((word) => word[0]).join("").toUpperCase() || "?";
-}
-
-function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cn("flex flex-col gap-3 rounded-lg border bg-background p-5", className)}>{children}</section>;
-}
-
-function CardHead({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-base font-semibold">{title}</h2>
-        {description && <p className="text-xs text-muted-foreground">{description}</p>}
-      </div>
-      {action}
-    </div>
-  );
-}
-
-function FieldLabel({ htmlFor, children }: { htmlFor?: string; children: ReactNode }) {
-  return (
-    <Label htmlFor={htmlFor} className="text-micro font-semibold tracking-wide text-muted-foreground uppercase">
-      {children}
-    </Label>
-  );
 }
 
 export default function AccountPage() {
@@ -106,7 +77,10 @@ export default function AccountPage() {
       const data = await res.json();
       if (data.success) {
         await fetchUser();
-        toast.success(t`Profile updated`);
+        // Confirm in the language just chosen, once its texts are loaded. The
+        // user goes first: until then the app keeps asking for the old language.
+        await useTranslationStore.getState().loadTranslations(selectedLanguage);
+        toast.success(useTranslationStore.getState().t`Profile updated successfully`);
       } else {
         toast.error(stringifyActionFailure(data.errors));
       }
@@ -118,10 +92,10 @@ export default function AccountPage() {
   const handleSignOut = async () => {
     try {
       await logout();
-      toast.success(t`Logged out successfully`);
+      toast.success(t`Signed out`);
       navigate("/");
     } catch {
-      toast.error(t`Failed to log out`);
+      toast.error(t`Failed to sign out`);
     }
   };
 
@@ -137,16 +111,15 @@ export default function AccountPage() {
     >
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,4fr)_minmax(0,3fr)]">
         <div className="flex flex-col gap-4">
-          <Card>
-            <CardHead
-              title={t`Profile`}
-              description={t`Your personal information`}
-              action={
-                <AsyncButton size="sm" onClick={handleSaveProfile} disabled={selectedLanguage === user?.language}>
-                  {t`Save`}
-                </AsyncButton>
-              }
-            />
+          <Section
+            title={t`Profile`}
+            description={t`Your personal information`}
+            action={
+              <AsyncButton size="sm" onClick={handleSaveProfile} disabled={selectedLanguage === user?.language}>
+                {t`Save`}
+              </AsyncButton>
+            }
+          >
             <div className="flex items-center gap-3">
               <span
                 className="flex size-control-lg shrink-0 items-center justify-center rounded-full bg-primary text-micro font-semibold text-primary-foreground"
@@ -156,16 +129,16 @@ export default function AccountPage() {
               </span>
               <div className="flex min-w-0 flex-col gap-0.5">
                 <span className="truncate text-base font-semibold">{user?.email}</span>
-                <span className="text-xs text-muted-foreground">{t`User ID ${user?.id ?? ""}`}</span>
+                <span className="text-xs text-muted-foreground">
+                  {t`User ID`} <span className="font-mono break-all">{user?.id}</span>
+                </span>
               </div>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <FieldLabel htmlFor="account-email">{t`Email`}</FieldLabel>
+            <FormGrid>
+              <FormField label={t`Email`} htmlFor="account-email">
                 <Input id="account-email" type="email" value={user?.email ?? ""} readOnly />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <FieldLabel htmlFor="account-language">{t`Language`}</FieldLabel>
+              </FormField>
+              <FormField label={t`Language`} htmlFor="account-language">
                 <Select value={selectedLanguage} onValueChange={(value) => value && setSelectedLanguage(value)}>
                   <SelectTrigger id="account-language" className="w-full">
                     <SelectValue placeholder={t`Select a language`} />
@@ -178,8 +151,8 @@ export default function AccountPage() {
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
-            </div>
+              </FormField>
+            </FormGrid>
             <div>
               {user?.emailVerified ? (
                 <StatusLabel>{t`Email verified`}</StatusLabel>
@@ -187,11 +160,10 @@ export default function AccountPage() {
                 <StatusLabel tone="attention" shape="outline">{t`Email not verified`}</StatusLabel>
               )}
             </div>
-          </Card>
+          </Section>
 
-          <Card className="gap-1">
-            <CardHead title={t`Sign-in and security`} />
-            <div className="flex items-center justify-between gap-3 py-3">
+          <Section title={t`Sign-in and security`}>
+            <div className="flex items-center justify-between gap-3">
               <div className="flex flex-col gap-0.5">
                 <span className="text-sm">{t`Password`}</span>
                 <span className="text-xs text-muted-foreground">{t`Used to sign in with your email address`}</span>
@@ -200,7 +172,7 @@ export default function AccountPage() {
                 {t`Change password`}
               </Button>
             </div>
-          </Card>
+          </Section>
 
           <SessionsCard />
 
@@ -253,8 +225,7 @@ function ApiAccessCard() {
         : t`You created ${keyNames.join(", ")} in ${teamName}`;
 
   return (
-    <Card className="gap-2">
-      <CardHead title={t`API access`} description={t`How your integrations authenticate`} />
+    <Section title={t`API access`} description={t`How your integrations authenticate`}>
       <p className="text-sm text-foreground/80">
         {t`API keys belong to a team and reach everything in it. Keys you created stop working when you leave the team, so give integrations keys of their own.`}
       </p>
@@ -264,7 +235,7 @@ function ApiAccessCard() {
           {t`Manage API keys`}
         </Button>
       </div>
-    </Card>
+    </Section>
   );
 }
 
@@ -276,8 +247,7 @@ function TeamsCard() {
   const teamMeta = useUIConfig<TeamMeta | null>("team-switcher.meta", null);
 
   return (
-    <Card className="gap-1">
-      <CardHead title={t`Your teams`} description={t`What you may do is set per team by the people who manage it`} />
+    <Section title={t`Your teams`} description={t`What you may do is set per team by the people who manage it`}>
       <ul className="flex flex-col">
         {teams.map((team, index) => {
           const isCurrent = team.id === activeTeam?.id;
@@ -290,7 +260,7 @@ function TeamsCard() {
                 <div className="flex items-baseline gap-2">
                   <span className="truncate text-sm">{team.name}</span>
                   {isCurrent && (
-                    <span className="text-micro font-semibold tracking-wide text-muted-foreground uppercase">
+                    <span className={fieldLabelClassName}>
                       {t`Current`}
                     </span>
                   )}
@@ -306,10 +276,10 @@ function TeamsCard() {
           );
         })}
       </ul>
-      <div className="pt-2">
+      <div>
         <CreateTeamButton variant="link" size="sm" />
       </div>
-    </Card>
+    </Section>
   );
 }
 
@@ -319,77 +289,60 @@ function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; onOpenCha
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
-  useEffect(() => {
-    if (open) return;
+  const reset = () => {
     setCurrentPassword("");
     setNewPassword("");
     setConfirmPassword("");
-  }, [open]);
+  };
 
   const handleChangePassword = async () => {
-    if (newPassword !== confirmPassword) {
-      toast.error(t`Passwords do not match`);
-      return;
-    }
-    if (newPassword.length < 8) {
-      toast.error(t`Password must be at least 8 characters`);
-      return;
-    }
-    try {
-      const res = await accountClient.account.password.$put({ json: { currentPassword, newPassword } });
-      const data = await res.json();
-      if (data.success) {
-        toast.success(t`Password changed successfully`);
-        onOpenChange(false);
-      } else {
-        toast.error(stringifyActionFailure(data.errors));
-      }
-    } catch {
-      toast.error(t`Failed to change password`);
-    }
+    if (newPassword !== confirmPassword) throw new Error(t`Passwords do not match`);
+    if (newPassword.length < 8) throw new Error(t`Password must be at least 8 characters`);
+    const res = await accountClient.account.password.$put({ json: { currentPassword, newPassword } });
+    const data = await res.json();
+    if (!data.success) throw new Error(stringifyActionFailure(data.errors));
+    toast.success(t`Password changed successfully`);
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t`Change password`}</DialogTitle>
-          <DialogDescription>{t`Use at least 8 characters.`}</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="currentPassword">{t`Current password`}</Label>
-            <PasswordInput
-              name="currentPassword"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-            />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="newPassword">{t`New password`}</Label>
-            <PasswordInput name="newPassword" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="confirmPassword">{t`Confirm new password`}</Label>
-            <PasswordInput
-              name="confirmPassword"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-            />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t`Cancel`}
-          </Button>
-          <AsyncButton
-            onClick={handleChangePassword}
-            disabled={!currentPassword || !newPassword || !confirmPassword}
-          >
-            {t`Change password`}
-          </AsyncButton>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      onClosed={reset}
+      size="sm"
+      title={t`Change password`}
+      description={t`Use at least 8 characters.`}
+      submitLabel={t`Change password`}
+      canSubmit={Boolean(currentPassword && newPassword && confirmPassword)}
+      onSubmit={handleChangePassword}
+    >
+      <FormField label={t`Current password`} htmlFor="currentPassword">
+        <PasswordInput
+          name="currentPassword"
+          required
+          autoComplete="current-password"
+          value={currentPassword}
+          onChange={(e) => setCurrentPassword(e.target.value)}
+        />
+      </FormField>
+      <FormField label={t`New password`} htmlFor="newPassword">
+        <PasswordInput
+          name="newPassword"
+          required
+          autoComplete="new-password"
+          value={newPassword}
+          onChange={(e) => setNewPassword(e.target.value)}
+        />
+      </FormField>
+      <FormField label={t`Confirm new password`} htmlFor="confirmPassword">
+        <PasswordInput
+          name="confirmPassword"
+          required
+          autoComplete="new-password"
+          value={confirmPassword}
+          onChange={(e) => setConfirmPassword(e.target.value)}
+        />
+      </FormField>
+    </FormDialog>
   );
 }
