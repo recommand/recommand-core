@@ -30,6 +30,7 @@ import type { Account } from "@core/api/account";
 import type { ApiKeys } from "@core/api/api-keys";
 import type { Team } from "@core/data/teams";
 import { stringifyActionFailure } from "@recommand/lib/utils";
+import { SessionsCard } from "./sessions-card";
 
 const languagesClient = rc<Languages>("core");
 const accountClient = rc<Account>("core");
@@ -200,6 +201,8 @@ export default function AccountPage() {
               </Button>
             </div>
           </Card>
+
+          <SessionsCard />
 
           <ApiAccessCard />
         </div>

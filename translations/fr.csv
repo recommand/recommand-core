@@ -545,3 +545,21 @@ You receive this email because someone invited you to a team on {0}.,Vous receve
 You receive this email because someone invited {0} to a team on {1}.,Vous recevez cet e-mail car quelqu'un a invité {0} dans une équipe sur {1}.
 You receive this email because this address was used to sign up for {0}.,Vous recevez cet e-mail car cette adresse a été utilisée pour s'inscrire sur {0}.
 You're invited to {0},Vous êtes invité à rejoindre {0}
+Let this key expire,Faire expirer cette clé
+An API key can last at most 100 years.,Une clé API peut être valable 100 ans au maximum.
+Sessions,Sessions
+Where you're signed in. Sign out of any session you don't recognize.,Les endroits où vous êtes connecté. Déconnectez toute session que vous ne reconnaissez pas.
+No active sessions,Aucune session active
+This session,Cette session
+Signed in {0},Connecté le {0}
+Last active {0},Dernière activité le {0}
+{0} on {1},{0} sur {1}
+Unknown device,Appareil inconnu
+Sign out all other sessions,Déconnecter toutes les autres sessions
+Every other browser signed in to your account will be signed out.,Tous les autres navigateurs connectés à votre compte seront déconnectés.
+Session signed out,Session déconnectée
+Other sessions signed out,Autres sessions déconnectées
+Failed to load sessions,Échec du chargement des sessions
+Failed to sign out the session,Échec de la déconnexion de la session
+Failed to sign out the other sessions,Échec de la déconnexion des autres sessions
+Session not found,Session introuvable

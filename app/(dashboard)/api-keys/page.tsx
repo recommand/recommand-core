@@ -14,6 +14,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { Button } from "@core/components/ui/button";
+import { Checkbox } from "@core/components/ui/checkbox";
 import { Input } from "@core/components/ui/input";
 import { Label } from "@core/components/ui/label";
 import { toast } from "@core/components/ui/sonner";
@@ -51,6 +52,7 @@ import { DataTablePagination } from "@core/components/data-table/pagination";
 import { useTranslation } from "@core/hooks/use-translation";
 import { useDataTableState } from "@core/hooks/use-data-table-state";
 import { cn } from "@core/lib/utils";
+import { MAX_API_KEY_EXPIRES_IN_SECONDS } from "@core/lib/api-key-expiry";
 import { useUIConfig } from "@core/lib/ui-config-store";
 import { API_KEYS_UI_CONFIG, type ApiKeysUIConfig } from "@core/lib/api-keys-ui-config";
 import type { Team } from "@core/data/teams";
@@ -64,7 +66,7 @@ type CreationPermissionState =
   | { status: "check_failed" };
 
 type NewKey =
-  | { id: string; type: "basic"; secret: string }
+  | { id: string; type: "basic"; secret: string; expiresAt: Date | null }
   | { id: string; type: "jwt"; jwt: string; expiresAt: Date };
 
 const EMPTY_UI_CONFIG: ApiKeysUIConfig = {};
@@ -72,8 +74,9 @@ const EMPTY_UI_CONFIG: ApiKeysUIConfig = {};
 const VIEWS = ["active", "expired"] as const;
 type View = (typeof VIEWS)[number];
 
+// A key is refused from the instant it expires
 function isExpired(key: ApiKey, now = new Date()) {
-  return key.expiresAt !== null && key.expiresAt < now;
+  return key.expiresAt !== null && key.expiresAt <= now;
 }
 
 function isInteractiveTarget(target: EventTarget | null) {
@@ -653,7 +656,14 @@ function ApiKeyPanel({
             <CredentialField label={t`Key ID`} value={newKey.id} message={t`Key ID copied to clipboard`} />
             <div className="h-px bg-border" />
             {newKey.type === "basic" ? (
-              <CredentialField label={t`Secret`} value={newKey.secret} message={t`Secret copied to clipboard`} />
+              <>
+                <CredentialField label={t`Secret`} value={newKey.secret} message={t`Secret copied to clipboard`} />
+                {newKey.expiresAt ? (
+                  <span className="text-xs text-muted-foreground">
+                    {t`Expires ${newKey.expiresAt.toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })}`}
+                  </span>
+                ) : null}
+              </>
             ) : (
               <>
                 <CredentialField label={t`JWT token`} value={newKey.jwt} message={t`JWT token copied to clipboard`} />
@@ -714,14 +724,22 @@ function CreateKeyDialog({
   const [keyType, setKeyType] = useState<"basic" | "jwt">("basic");
   const [expirationDuration, setExpirationDuration] = useState("24");
   const [expirationUnit, setExpirationUnit] = useState<"hours" | "days">("hours");
+  // A JWT key always expires; a Basic key only when its creator asks for it
+  const [basicKeyExpires, setBasicKeyExpires] = useState(false);
+  const hasExpiration = keyType === "jwt" || basicKeyExpires;
   const [isCreating, setIsCreating] = useState(false);
 
+  // The server refuses a key that would last longer, so the form says so first
+  const isExpirationTooLong =
+    hasExpiration &&
+    parseInt(expirationDuration.trim(), 10) * (expirationUnit === "days" ? 86_400 : 3_600) > MAX_API_KEY_EXPIRES_IN_SECONDS;
+
   const isValidExpirationDuration = () => {
-    if (keyType === "basic") return true;
+    if (!hasExpiration) return true;
     const trimmed = expirationDuration.trim();
     if (trimmed === "") return false;
     const num = parseInt(trimmed, 10);
-    return !isNaN(num) && num > 0 && num.toString() === trimmed;
+    return !isNaN(num) && num > 0 && num.toString() === trimmed && !isExpirationTooLong;
   };
   const canSubmit = Boolean(teamId) && Boolean(name.trim()) && isValidExpirationDuration() && !isCreating;
 
@@ -731,7 +749,7 @@ function CreateKeyDialog({
       toast.error(t`Please enter a valid name for the API key`);
       return;
     }
-    if (keyType === "jwt" && !isValidExpirationDuration()) {
+    if (hasExpiration && !isValidExpirationDuration()) {
       toast.error(t`Please enter a valid expiration duration`);
       return;
     }
@@ -739,7 +757,7 @@ function CreateKeyDialog({
     setIsCreating(true);
     try {
       let expiresInSeconds: number | undefined;
-      if (keyType === "jwt") {
+      if (hasExpiration) {
         const hoursPerUnit = { hours: 1, days: 24 };
         expiresInSeconds = parseInt(expirationDuration.trim(), 10) * hoursPerUnit[expirationUnit] * 60 * 60;
       }
@@ -766,11 +784,12 @@ function CreateKeyDialog({
       };
       let created: NewKey | null = null;
       if (keyType === "basic" && "secret" in json.apiKey) {
-        created = { id: apiKey.id, type: "basic", secret: json.apiKey.secret };
+        created = { id: apiKey.id, type: "basic", secret: json.apiKey.secret, expiresAt: apiKey.expiresAt };
       } else if (keyType === "jwt" && "jwt" in json.apiKey && json.apiKey.expiresAt) {
         created = { id: apiKey.id, type: "jwt", jwt: json.apiKey.jwt, expiresAt: new Date(json.apiKey.expiresAt) };
       }
       setName("");
+      setBasicKeyExpires(false);
       onCreated(apiKey, created);
     } catch (error: any) {
       toast.error(t(error.message));
@@ -811,7 +830,17 @@ function CreateKeyDialog({
               </SelectContent>
             </Select>
           </div>
-          {keyType === "jwt" && (
+          {keyType === "basic" ? (
+            <div className="flex items-center gap-2">
+              <Checkbox
+                checked={basicKeyExpires}
+                id="basic-key-expires"
+                onCheckedChange={(checked) => setBasicKeyExpires(checked === true)}
+              />
+              <Label htmlFor="basic-key-expires">{t`Let this key expire`}</Label>
+            </div>
+          ) : null}
+          {hasExpiration && (
             <div className="flex flex-col gap-2">
               <Label htmlFor="expiration-duration">{t`API Key Expiration in`}</Label>
               <div className="flex items-center gap-2">
@@ -836,6 +865,9 @@ function CreateKeyDialog({
                   </SelectContent>
                 </Select>
               </div>
+              {isExpirationTooLong ? (
+                <p className="text-sm text-destructive">{t`An API key can last at most 100 years.`}</p>
+              ) : null}
             </div>
           )}
           <DialogFooter>
