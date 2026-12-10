@@ -23,16 +23,23 @@ jobs:
 
       # A change that spans `core` and `framework` uses one branch name in both,
       # so a pull request is tested against `framework`'s branch of the same name
-      # when it has one. Otherwise, and for pull requests from forks, the ref
-      # stays empty and `framework`'s default branch is checked out.
+      # when it has one. Otherwise it is tested against `framework`'s branch
+      # named like the pull request's base, as a long-lived branch such as
+      # `staging` exists in both and depends on its counterpart. Failing both,
+      # and for pull requests from forks, the ref stays empty and `framework`'s
+      # default branch is checked out.
       - id: framework-ref
         if: github.event.pull_request.head.repo.full_name == github.repository
         env:
           HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          if git ls-remote --exit-code --heads https://github.com/recommand/recommand-framework.git "refs/heads/$HEAD_REF" > /dev/null; then
-            echo "ref=$HEAD_REF" >> "$GITHUB_OUTPUT"
-          fi
+          for ref in "$HEAD_REF" "$BASE_REF"; do
+            if git ls-remote --exit-code --heads https://github.com/recommand/recommand-framework.git "refs/heads/$ref" > /dev/null; then
+              echo "ref=$ref" >> "$GITHUB_OUTPUT"
+              break
+            fi
+          done
 
       - uses: actions/checkout@v4
         with:
