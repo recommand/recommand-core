@@ -356,7 +356,8 @@ function SidebarContent({ className, ...props }: React.ComponentProps<'div'>) {
       data-slot="sidebar-content"
       data-sidebar="content"
       className={cn(
-        'no-scrollbar flex min-h-0 flex-1 flex-col gap-4 overflow-auto pb-3 group-data-[collapsible=icon]:overflow-hidden',
+        // The margin and padding of 1 leave room for the focus ring of the items, which the scrolling would clip.
+        'no-scrollbar -mx-1 -mt-1 flex min-h-0 flex-1 flex-col gap-4 overflow-auto px-1 pt-1 pb-3 group-data-[collapsible=icon]:overflow-hidden',
         className,
       )}
       {...props}

@@ -66,6 +66,13 @@
   --status-positive: oklch(0.527 0.154 150.069);
   --status-attention: oklch(0.769 0.188 70.08);
   --code: oklch(0.145 0 0);
+  /* Derived from the colours above, so a theme gets a matching band without setting them. */
+  --environment: var(--active);
+  --environment-stripe: var(--info-line);
+  --environment-border: var(--info-line);
+  --environment-foreground: color-mix(in oklab, var(--primary) 75%, var(--ring));
+  --environment-mark: color-mix(in oklab, var(--primary) 40%, var(--ring));
+  --environment-muted: color-mix(in oklab, var(--ring) 50%, var(--info-line));
 }
 
 .dark,
@@ -119,6 +126,12 @@
   --status-positive: oklch(0.792 0.209 151.711);
   --status-attention: oklch(0.828 0.189 84.429);
   --code: oklch(0.145 0 0);
+  --environment: var(--background);
+  --environment-stripe: color-mix(in oklab, var(--foreground) 4%, var(--background));
+  --environment-border: var(--border);
+  --environment-foreground: var(--primary);
+  --environment-mark: var(--ring);
+  --environment-muted: color-mix(in oklab, var(--ring) 45%, var(--background));
 }
 
 @theme inline {
@@ -174,6 +187,12 @@
   --color-status-positive: var(--status-positive);
   --color-status-attention: var(--status-attention);
   --color-code: var(--code);
+  --color-environment: var(--environment);
+  --color-environment-stripe: var(--environment-stripe);
+  --color-environment-border: var(--environment-border);
+  --color-environment-foreground: var(--environment-foreground);
+  --color-environment-mark: var(--environment-mark);
+  --color-environment-muted: var(--environment-muted);
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);

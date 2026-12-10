@@ -7,7 +7,14 @@ import {
   BreadcrumbItem as UIBreadcrumbItem,
 } from '@core/components/ui/breadcrumb';
 import { SidebarTrigger } from '@core/components/ui/sidebar';
+import { StatusPixel } from '@core/components/ui/status-pixel';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@core/components/ui/tooltip';
 import { useIsMobile } from '@core/hooks/use-mobile';
+import {
+  TOPBAR_ACTIONS_UI_CONFIG,
+  TOPBAR_ENVIRONMENT_UI_CONFIG,
+  type TopbarEnvironmentUIConfig,
+} from '@core/lib/topbar-ui-config';
 import { useUIConfig } from '@core/lib/ui-config-store';
 import { cn } from '@core/lib/utils';
 import { Fragment, type ReactNode } from 'react';
@@ -34,7 +41,8 @@ interface PageProps {
 
 /**
  * A page in the work area: a top bar with the breadcrumbs, the app's global
- * actions (`topbar.actions` UI config) and the page's `buttons`; the page
+ * actions (`topbar.actions` UI config) and the page's `buttons`, marked as
+ * another environment while `topbar.environment` is set; the page
  * title with its description and `controls`; and the content.
  *
  * `buttons` are the page's actions, such as creating, importing or
@@ -62,7 +70,8 @@ export function PageTemplate({
   aside,
   asideClassName,
 }: PageProps) {
-  const topbarActions = useUIConfig<ReactNode>('topbar.actions', null);
+  const topbarActions = useUIConfig<ReactNode>(TOPBAR_ACTIONS_UI_CONFIG, null);
+  const environment = useUIConfig<TopbarEnvironmentUIConfig>(TOPBAR_ENVIRONMENT_UI_CONFIG, null);
   const isMobile = useIsMobile();
   const current = breadcrumbs.at(-1);
   const pageButtons =
@@ -77,17 +86,63 @@ export function PageTemplate({
 
   return (
     <div className={cn('flex min-h-full flex-col', className)} style={style}>
-      <header className="sticky top-0 z-10 flex h-topbar shrink-0 items-center justify-between gap-4 border-b bg-background px-gutter">
+      <header
+        className={cn(
+          'sticky top-0 z-10 flex h-topbar shrink-0 items-center justify-between gap-4 border-b bg-background px-gutter',
+          environment &&
+            'border-environment-border bg-[repeating-linear-gradient(135deg,var(--environment)_0_8px,var(--environment-stripe)_8px_10px)]',
+        )}
+      >
         <div className="flex min-w-0 items-center gap-2">
           <SidebarTrigger className="-ml-2 md:hidden" />
-          <Breadcrumb>
-            <BreadcrumbList className="text-foreground">
+          <Breadcrumb className="min-w-0">
+            <BreadcrumbList className="flex-nowrap text-foreground">
+              {environment && (
+                <>
+                  <UIBreadcrumbItem className="shrink-0 gap-2">
+                    <StatusPixel shape="outline" className="border-2 text-environment-mark" />
+                    {environment.description ? (
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <button
+                              type="button"
+                              className="cursor-help rounded-sm font-semibold text-environment-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            />
+                          }
+                        >
+                          {environment.label}
+                        </TooltipTrigger>
+                        <TooltipContent side="bottom" align="start" className="max-w-sm">
+                          <p className="text-pretty">{environment.description}</p>
+                        </TooltipContent>
+                      </Tooltip>
+                    ) : (
+                      <span className="font-semibold text-environment-foreground">
+                        {environment.label}
+                      </span>
+                    )}
+                  </UIBreadcrumbItem>
+                  {breadcrumbs.length > 0 && (
+                    // On a phone the page's title is in its head; the top bar keeps the environment.
+                    <BreadcrumbSeparator className="hidden px-0.5 text-environment-muted sm:inline-flex">
+                      /
+                    </BreadcrumbSeparator>
+                  )}
+                </>
+              )}
               {breadcrumbs.map((item, index) => {
                 const isLast = index === breadcrumbs.length - 1;
                 return (
                   // biome-ignore lint/suspicious/noArrayIndexKey: breadcrumbs are a fixed path; labels may repeat.
                   <Fragment key={index}>
-                    <UIBreadcrumbItem className={cn(!isLast && 'hidden md:inline-flex')}>
+                    <UIBreadcrumbItem
+                      className={cn(
+                        !isLast && 'hidden shrink-0 md:inline-flex',
+                        isLast && 'min-w-0',
+                        isLast && environment && 'hidden sm:inline-flex',
+                      )}
+                    >
                       {item.href && !isLast ? (
                         <BreadcrumbLink
                           render={<Link to={item.href} />}
@@ -96,7 +151,9 @@ export function PageTemplate({
                           {item.label}
                         </BreadcrumbLink>
                       ) : (
-                        <BreadcrumbPage>{item.label}</BreadcrumbPage>
+                        <BreadcrumbPage className="truncate" title={item.label}>
+                          {item.label}
+                        </BreadcrumbPage>
                       )}
                     </UIBreadcrumbItem>
                     {!isLast && (
@@ -111,7 +168,7 @@ export function PageTemplate({
           </Breadcrumb>
         </div>
         {(topbarActions || topbarButtons) && (
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="flex shrink-0 items-center gap-3 empty:hidden">
             {topbarActions}
             {topbarButtons}
           </div>
@@ -133,7 +190,7 @@ export function PageTemplate({
                 )}
               </div>
               {(controls || headButtons) && (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
                   {controls}
                   {headButtons}
                 </div>
