@@ -11,10 +11,12 @@ function collectPublicPaths(routeTree: RouteNode[]): string[] {
   return publicPaths;
 }
 
-/** The paths of the pages under an app's `app/(public)/`, which need no signed-in user. */
-export const publicPaths = collectPublicPaths(routes);
+// Computed on first use: page modules import this file while the route
+// module that imports them is still being evaluated.
+let publicPaths: string[] | null = null;
 
 /** Whether a path belongs to a page that needs no signed-in user, such as the login page. */
 export function isPublicPath(pathname: string) {
+  publicPaths ??= collectPublicPaths(routes);
   return publicPaths.some((route) => pathname.startsWith(route));
 }
