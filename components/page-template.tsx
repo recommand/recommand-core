@@ -44,8 +44,10 @@ interface PageProps {
  *
  * `aside` is a panel to the right of the head and the content, below the top
  * bar, for the detail of what is selected in the page. It stays in place while
- * the content scrolls, and is left out on screens narrower than `lg`.
- * `asideClassName` sets its width and look, 400px wide by default.
+ * the content scrolls, and is left out on screens narrower than `lg` and while
+ * it renders nothing. For the detail of a row in a list, pass an
+ * `EntityPanel`, which moves to a drawer on smaller screens. `asideClassName`
+ * sets its width and look; by default it is as wide as a drawer.
  */
 export function PageTemplate({
   children,
@@ -145,7 +147,7 @@ export function PageTemplate({
         {aside && (
           <aside
             className={cn(
-              'sticky top-topbar hidden h-[calc(100svh-var(--spacing-topbar)-1rem)] w-100 shrink-0 self-start overflow-y-auto border-l bg-background lg:block',
+              'sticky top-topbar hidden h-[calc(100svh-var(--spacing-topbar)-1rem)] w-drawer shrink-0 self-start overflow-y-auto border-l bg-background lg:not-empty:block',
               asideClassName,
             )}
           >

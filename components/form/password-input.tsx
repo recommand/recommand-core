@@ -12,6 +12,7 @@ interface PasswordInputProps
 }
 
 export function PasswordInput({
+  id,
   name,
   placeholder,
   required,
@@ -26,14 +27,13 @@ export function PasswordInput({
     <div className="relative">
       <Input
         {...props}
-        id={name}
+        id={id ?? name}
         name={name}
         type={showPassword ? "text" : "password"}
         placeholder={placeholder}
         required={required}
         onChange={onChange}
         className={cn("pr-10", className)}
-        aria-label={placeholder ?? t`Password input`}
       />
       <Button
         type="button"

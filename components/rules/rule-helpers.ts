@@ -1,92 +1,5 @@
-import type {
-  EventFieldOperator,
-  VersionedAction,
-  VersionedCondition,
-} from "../../lib/rules/types";
-import { wildcardEventType } from "./rule-constants";
-import type {
-  RuleConditionRow,
-  RuleDeliveryDto,
-  RuleDto,
-  EventTypeDto,
-} from "./types";
-import type { TranslationFunction } from "@core/lib/translations";
-
-export function formatTimestamp(
-  value: string | null,
-  t: TranslationFunction,
-  language: string
-) {
-  if (!value) {
-    return t`Never`;
-  }
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-
-  return date.toLocaleString(language);
-}
-
-export function toActionSummary(actions: VersionedAction[], t: TranslationFunction) {
-  if (actions.length === 0) {
-    return t`No actions`;
-  }
-
-  const labels = Array.from(
-    new Set(
-      actions.map((action) =>
-        action.type === "webhook" ? t`Webhook` : t`Email`
-      )
-    )
-  );
-
-  return labels.length <= 2 ? labels.join(" + ") : t`${labels.length} actions`;
-}
-
-export function toTriggerLabel(
-  rule: RuleDto,
-  eventTypes: EventTypeDto[],
-  t: TranslationFunction
-) {
-  if (rule.eventType === wildcardEventType) {
-    return t`All supported webhook events`;
-  }
-
-  const eventType = eventTypes.find((entry) => entry.type === rule.eventType);
-  return eventType?.ui?.label ?? rule.eventType;
-}
-
-export function badgeVariantForDeliveryStatus(status: RuleDeliveryDto["status"]) {
-  if (status === "succeeded") {
-    return "success";
-  }
-  if (status === "failed" || status === "giving_up") {
-    return "destructive";
-  }
-  return "secondary";
-}
-
-export function summarizeHealth(delivery: RuleDeliveryDto | undefined, t: TranslationFunction) {
-  if (!delivery) {
-    return { label: t`No deliveries yet`, variant: "outline" as const };
-  }
-
-  if (delivery.status === "succeeded") {
-    return { label: t`Last delivery succeeded`, variant: "success" as const };
-  }
-
-  if (delivery.status === "failed") {
-    return { label: t`Retry scheduled`, variant: "secondary" as const };
-  }
-
-  if (delivery.status === "giving_up") {
-    return { label: t`Delivery failed`, variant: "destructive" as const };
-  }
-
-  return { label: t`Delivery in progress`, variant: "secondary" as const };
-}
+import type { EventFieldOperator, VersionedCondition } from "../../lib/rules/types";
+import type { RuleConditionRow } from "./types";
 
 export function flattenCondition(condition: VersionedCondition | null) {
   if (!condition) {
@@ -182,13 +95,4 @@ export function parseRecipients(raw: string) {
     .split(/[\n,]/)
     .map((entry) => entry.trim())
     .filter(Boolean);
-}
-
-export function buildRecipientInputs(actions: VersionedAction[]) {
-  return Object.fromEntries(
-    actions.map((action, index) => [
-      index,
-      action.type === "email" ? action.config.to.join(", ") : "",
-    ])
-  ) as Record<number, string>;
 }

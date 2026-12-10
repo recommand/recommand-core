@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useRef } from 'react'
+import React, { createContext, useContext, useEffect, useRef } from 'react'
 import { toast, Toaster } from '../components/ui/sonner';
-import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
+import { createBrowserRouter, createRoutesFromElements, Outlet, Route, useLocation, useNavigate } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
 import { routes } from 'virtual:recommand-file-based-router'
 import './index.css'
 import { useMenuItemActions } from '@core/lib/menu-store';
@@ -8,6 +9,9 @@ import { useTranslation } from '@core/hooks/use-translation';
 import { KeyRound, LogOut, Moon, Settings, Sun, User } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useUserStore } from '@core/lib/user-store';
+import { RouteError } from '@core/components/route-error';
+import { SETTINGS_MENU_PREFIX } from '@core/components/settings-tabs';
+import { isPublicPath } from '@core/lib/public-paths';
 
 const renderRoute = (r: typeof routes[number]) => {
     return (
@@ -16,11 +20,43 @@ const renderRoute = (r: typeof routes[number]) => {
             path={r.route}
             element={r.LayoutComponent ? <r.LayoutComponent /> : null}
         >
-            {r.PageComponent ? <Route index element={<r.PageComponent />} /> : null}
+            {r.PageComponent ? <Route index element={<r.PageComponent />} errorElement={<RouteError />} /> : null}
             {r.children.map((child) => renderRoute(child))}
+            {r.NotFoundComponent ? <Route path="*" element={<r.NotFoundComponent />} errorElement={<RouteError />} /> : null}
         </Route>
     )
 }
+
+// The other apps' entrypoints, rendered inside the router so they can use it.
+const EntrypointsContext = createContext<React.ReactNode>(null);
+
+function Root() {
+    return <>
+        {useContext(EntrypointsContext)}
+        <RouterInner />
+        <Toaster />
+    </>;
+}
+
+// A data router, rather than <BrowserRouter>, so pages can hold off
+// navigation while they have unsaved changes (useBlocker).
+let router: ReturnType<typeof createBrowserRouter> | null = null;
+function getRouter() {
+    router ??= createBrowserRouter(
+        createRoutesFromElements(
+            <Route element={<Root />} errorElement={<RouteError />}>
+                {routes.map((route) => renderRoute(route))}
+            </Route>
+        )
+    );
+    return router;
+}
+
+// Hot reloading this module creates a new router; the old one stops listening to history.
+import.meta.hot?.dispose(() => {
+    router?.dispose();
+    router = null;
+});
 
 export default function Main({ children }: { children: React.ReactNode }) {
     const { registerMenuItem, registerMenuGroup } = useMenuItemActions();
@@ -55,6 +91,14 @@ export default function Main({ children }: { children: React.ReactNode }) {
             href: '/team',
         });
 
+        // The first page of the settings area; apps add their own after it.
+        registerMenuItem({
+            id: `${SETTINGS_MENU_PREFIX}team`,
+            title: t`Team`,
+            href: '/team',
+            order: 0,
+        });
+
         registerMenuItem({
             id: 'user.session.account',
             title: t`Account`,
@@ -73,39 +117,23 @@ export default function Main({ children }: { children: React.ReactNode }) {
 
         registerMenuItem({
             id: 'user.session.logout',
-            title: t`Logout`,
+            title: t`Sign out`,
             icon: LogOut,
             onClick: async () => {
                 try {
                     await logout();
-                    toast.success(t`Logged out successfully`);
+                    toast.success(t`Signed out`);
                 } catch (error) {
-                    toast.error(t`Failed to log out`);
+                    toast.error(t`Failed to sign out`);
                 }
             }
         });
 
     }, [logout, user, theme, setTheme, t, registerMenuGroup]);
 
-    return <BrowserRouter>
-        {children}
-        <RouterInner />
-        <Toaster />
-    </BrowserRouter>;
-}
-
-function getPublicPaths(routeTree: typeof routes[number][]) {
-    const publicPaths: string[] = [];
-    for (const route of routeTree) {
-        if (route.relativePath.startsWith("app/(public)/")) {
-            publicPaths.push(route.route);
-        }
-        if (route.children.length > 0) {
-            const childrenPaths = getPublicPaths(route.children);
-            publicPaths.push(...childrenPaths);
-        }
-    }
-    return publicPaths;
+    return <EntrypointsContext.Provider value={children}>
+        <RouterProvider router={getRouter()} />
+    </EntrypointsContext.Provider>;
 }
 
 function TranslationLoader() {
@@ -117,8 +145,6 @@ const RouterInner = () => {
     const { user, isLoading, fetchUser } = useUserStore();
     const location = useLocation();
     const navigate = useNavigate();
-
-    const publicPaths = useMemo(() => getPublicPaths(routes), [routes]);
 
     useEffect(() => {
         // On mount, get the current user
@@ -133,7 +159,7 @@ const RouterInner = () => {
     useEffect(() => {
         if (!isLoading && !user) {
             // If not on a public route, redirect to login
-            if (!publicPaths.some(route => location.pathname.startsWith(route))) {
+            if (!isPublicPath(location.pathname)) {
                 console.log("Redirecting to login");
                 const returnTo = `${location.pathname}${location.search}${location.hash}`;
                 // After signing out, the next person to sign in starts at the dashboard
@@ -144,8 +170,6 @@ const RouterInner = () => {
 
     return <>
         <TranslationLoader />
-        <Routes>
-            {routes.map((route) => renderRoute(route))}
-        </Routes>
+        <Outlet />
     </>
 }

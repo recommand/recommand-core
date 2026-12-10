@@ -10,7 +10,7 @@ import type { Auth } from "@core/api/auth";
 import { Button } from "@core/components/ui/button";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
 import { ArrowRight, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
 import { useTranslation } from "@core/hooks/use-translation";
 
 const client = rc<Onboarding>("core");
@@ -93,7 +93,6 @@ function DeleteOnboardingTeamButton() {
   const teams = useUserStore(x => x.teams);
   const removeTeam = useUserStore(x => x.removeTeam);
   const setActiveTeam = useUserStore(x => x.setActiveTeam);
-  const [isDeleting, setIsDeleting] = useState(false);
   const { t } = useTranslation();
 
   if (!activeTeam || !canManageTeam) {
@@ -101,37 +100,27 @@ function DeleteOnboardingTeamButton() {
   }
 
   const handleDelete = async () => {
-    setIsDeleting(true);
-    try {
-      const response = await authClient.auth.teams[":teamId"].$delete({
-        param: { teamId: activeTeam.id },
-      });
-      const json = await response.json();
-      if (!json.success) {
-        throw new Error(stringifyActionFailure(json.errors));
-      }
-
-      const remainingTeams = teams.filter(team => team.id !== activeTeam.id);
-      removeTeam(activeTeam.id);
-      setActiveTeam(remainingTeams[0] ?? null);
-      toast.success(t`Team deleted successfully`);
-    } catch (error) {
-      toast.error(error instanceof Error
-        ? t`Failed to delete team. ${t(error.message)}`
-        : t`Failed to delete team`);
-    } finally {
-      setIsDeleting(false);
+    const response = await authClient.auth.teams[":teamId"].$delete({
+      param: { teamId: activeTeam.id },
+    });
+    const json = await response.json();
+    if (!json.success) {
+      throw new Error(t(stringifyActionFailure(json.errors)));
     }
+
+    const remainingTeams = teams.filter(team => team.id !== activeTeam.id);
+    removeTeam(activeTeam.id);
+    setActiveTeam(remainingTeams[0] ?? null);
+    toast.success(t`Team deleted successfully`);
   };
 
   return <ConfirmDialog
-    title={t`Delete Team`}
+    title={t`Delete team`}
     description={t`Are you sure you want to delete the team "${activeTeam.name}"? Its setup has not been finished yet. This action cannot be undone.`}
-    confirmButtonText={t`Delete Team`}
+    confirmButtonText={t`Delete team`}
     onConfirm={handleDelete}
-    isLoading={isDeleting}
     trigger={
-      <Button variant="ghost" size="sm" className="text-muted-foreground" disabled={isDeleting}>
+      <Button variant="ghost" size="sm" className="text-muted-foreground">
         <Trash2 className="w-4 h-4" />
         {t`Delete this team`}
       </Button>

@@ -71,7 +71,7 @@ Tailwind spacing tokens, so `h-control`, `w-sidebar` and so on.
 | `table-row-compact` | 2.5rem | Rows of short lists, such as on a dashboard |
 | `topbar` | 3.5rem | The top bar of the app |
 | `sidebar` | 16rem | The sidebar width |
-| `drawer` | 24rem | The width of a sheet used as a drawer |
+| `drawer` | 25rem | The width of a sheet used as a drawer, and of `PageTemplate`'s `aside` |
 | `drawer-head` | 3.5rem | The height of a drawer's head |
 | `card` | 1rem | Padding inside cards |
 | `card-gap` | 1rem | The space between cards |

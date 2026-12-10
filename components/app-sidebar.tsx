@@ -1,5 +1,6 @@
 import { NavMain } from '@core/components/nav-main';
 import { NavUser } from '@core/components/nav-user';
+import { isSettingsPath, useSettingsPages } from '@core/components/settings-tabs';
 import { TeamSwitcher } from '@core/components/team-switcher';
 import { ButtonLink } from '@core/components/ui/button';
 import {
@@ -110,8 +111,16 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     'main',
   );
 
-  // Items with a `footer.` ID, such as settings, sit above the user.
-  const footerItems = buildMenuItems(menuItems, location.pathname, 'footer');
+  // Items with a `footer.` ID, such as settings, sit above the user. The
+  // settings item stays current on every page of the settings area.
+  const isOnSettingsPage = isSettingsPath(useSettingsPages(), location.pathname);
+  const footerItems = buildMenuItems(
+    menuItems.map((item) =>
+      item.id === 'footer.settings' && isOnSettingsPage ? { ...item, isActive: true } : item,
+    ),
+    location.pathname,
+    'footer',
+  );
 
   // Group user menu items by their group (second part of the ID)
   const userMenuItems = menuItems

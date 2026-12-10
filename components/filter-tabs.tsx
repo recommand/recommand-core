@@ -1,5 +1,6 @@
 import { Tabs, TabsList, TabsTrigger } from '@core/components/ui/tabs';
 import { useTranslation } from '@core/hooks/use-translation';
+import { formatNumber } from '@core/lib/number-format';
 import { cn } from '@core/lib/utils';
 
 export type FilterTabOption<T extends string> = {
@@ -39,7 +40,7 @@ export function FilterTabs<T extends string>({
                   option.attention && option.count > 0 && 'text-warning-foreground',
                 )}
               >
-                {option.count.toLocaleString(language)}
+                {formatNumber(option.count, language)}
               </span>
             )}
           </TabsTrigger>

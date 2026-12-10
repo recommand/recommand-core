@@ -563,3 +563,44 @@ Failed to load sessions,Sitzungen konnten nicht geladen werden
 Failed to sign out the session,Sitzung konnte nicht abgemeldet werden
 Failed to sign out the other sessions,Andere Sitzungen konnten nicht abgemeldet werden
 Session not found,Sitzung nicht gefunden
+Something went wrong. Try again.,Etwas ist schiefgelaufen. Versuchen Sie es erneut.
+Type {0} to confirm.,Geben Sie zur Bestätigung {0} ein.
+Discard unsaved changes?,Nicht gespeicherte Änderungen verwerfen?
+Your changes have not been saved. They are lost if you continue.,Ihre Änderungen wurden nicht gespeichert. Sie gehen verloren\, wenn Sie fortfahren.
+Discard changes,Änderungen verwerfen
+Keep editing,Weiter bearbeiten
+(optional),(optional)
+Page not found,Seite nicht gefunden
+This page does not exist,Diese Seite existiert nicht
+The link may be wrong\, or the page has moved. Check the address or use the menu.,Der Link ist möglicherweise falsch oder die Seite wurde verschoben. Prüfen Sie die Adresse oder nutzen Sie das Menü.
+Go to the home page,Zur Startseite
+Close without the secret?,Ohne das Secret schließen?
+The secret of this key is shown only once. Without it\, the key cannot be used.,Das Secret dieses Schlüssels wird nur einmal angezeigt. Ohne das Secret kann der Schlüssel nicht verwendet werden.
+Back to the secret,Zurück zum Secret
+Expires after,Läuft ab nach
+Unit,Einheit
+Signed out,Abgemeldet
+Change logo,Logo ändern
+Upload logo,Logo hochladen
+Remove logo,Logo entfernen
+PDFs rendered for this team from now on show no logo.,PDFs\, die ab jetzt für dieses Team erstellt werden\, zeigen kein Logo.
+Failed to sign out,Abmeldung fehlgeschlagen
+Leave team,Team verlassen
+Leave,Verlassen
+Member permissions,Mitgliedsberechtigungen
+My teams,Meine Teams
+Other teams,Andere Teams
+Reload page,Seite neu laden
+Saving,Wird gespeichert
+Something went wrong,Etwas ist schiefgelaufen
+This page could not be shown. Reload it to try again. If that does not help\, go to the home page.,Diese Seite konnte nicht angezeigt werden. Laden Sie sie neu\, um es erneut zu versuchen. Wenn das nicht hilft\, gehen Sie zur Startseite.
+What this member may do. Each change is saved right away.,Was dieses Mitglied tun darf. Jede Änderung wird sofort gespeichert.
+You left the team,Sie haben das Team verlassen
+You lose access to {0} and your API keys for it stop working. Make sure another member can manage the team.,Sie verlieren den Zugriff auf {0} und Ihre API-Schlüssel dafür funktionieren nicht mehr. Stellen Sie sicher\, dass ein anderes Mitglied das Team verwalten kann.
+API key creation not available,API-Schlüssel können nicht erstellt werden
+Could not verify API key creation,Verfügbarkeit der API-Schlüsselerstellung konnte nicht geprüft werden
+Command palette,Befehlspalette
+Confirm password,Passwort bestätigen
+Profile updated successfully,Profil erfolgreich aktualisiert
+Team updated successfully,Team erfolgreich aktualisiert
+Toggle sidebar,Seitenleiste ein-/ausblenden

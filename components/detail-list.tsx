@@ -1,9 +1,11 @@
+import { fieldLabelClassName } from '@core/components/form-section';
 import { cn } from '@core/lib/utils';
 import type { ReactNode } from 'react';
 
 /**
  * A titled block in a detail view, such as "Details" or "Identifiers": a small
- * uppercase heading, an optional action to its right, and the content below.
+ * heading in the style of a field label, an optional action to its right, and
+ * the content below.
  */
 export function DetailSection({
   title,
@@ -19,9 +21,7 @@ export function DetailSection({
   return (
     <section className={cn('flex flex-col gap-2', className)}>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-          {title}
-        </h2>
+        <h2 className={fieldLabelClassName}>{title}</h2>
         {action}
       </div>
       {children}

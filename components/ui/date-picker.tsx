@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Calendar as CalendarIcon } from "lucide-react";
 
 import { cn } from "@core/lib/utils";
@@ -27,12 +27,20 @@ export function DatePicker({
   placeholder,
 }: DatePickerProps) {
   const { t, language } = useTranslation();
+  // The app's `date` format (Dec 10, 2026). Components in this folder are
+  // also published on their own, so they cannot import the app's helpers.
+  const dateFormatter = useMemo(
+    () =>
+      new Intl.DateTimeFormat(language, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      }),
+    [language]
+  );
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState<Date | undefined>(date);
   const resolvedPlaceholder = placeholder ?? t`Pick a date`;
-  const dateFormatter = new Intl.DateTimeFormat(language, {
-    dateStyle: "long",
-  });
 
   return (
     <Popover
