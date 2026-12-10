@@ -98,8 +98,9 @@ type NavItem = {
 };
 
 /**
- * The label, icon and badge of an item. The expanded sidebar is text only; the
- * icon stands in for the label when the sidebar is collapsed to icons.
+ * The icon, label and badge of an item. The icon sits in the sidebar's muted
+ * colour and takes the label's colour on hover and when the item is current;
+ * when the sidebar is collapsed to icons it stands in for the label.
  */
 function ItemContent({
   item,
@@ -108,7 +109,13 @@ function ItemContent({
 }) {
   return (
     <>
-      {item.icon && <item.icon className="hidden group-data-[collapsible=icon]:block" />}
+      {item.icon && (
+        <item.icon
+          aria-hidden
+          strokeWidth={1.75}
+          className="size-4! text-sidebar-muted-foreground transition-colors group-hover/menu-button:text-sidebar-accent-foreground group-data-active/menu-button:text-sidebar-accent-foreground"
+        />
+      )}
       <span>{item.title}</span>
       {item.external && (
         <ArrowUpRight className="-ml-1 size-3.5! shrink-0 group-data-[collapsible=icon]:hidden" />
@@ -152,7 +159,10 @@ export function NavMain({
                   {hasNoAction ? (
                     <CollapsibleTrigger
                       render={
-                        <SidebarMenuButton tooltip={item.title} className="flex-1 cursor-pointer" />
+                        <SidebarMenuButton
+                          tooltip={item.title}
+                          className="flex-1 cursor-pointer gap-2.5"
+                        />
                       }
                     >
                       <ItemContent item={item} />
@@ -171,7 +181,7 @@ export function NavMain({
                         tooltip={item.title}
                         isActive={item.isActive}
                         onClick={item.onClick}
-                        className="flex-1"
+                        className="flex-1 gap-2.5"
                         render={
                           item.onClick ? undefined : (
                             <Link to={item.url} onClick={closeMobileSidebar} />
@@ -238,7 +248,7 @@ export function NavMain({
                 tooltip={item.title}
                 isActive={item.isActive}
                 onClick={item.onClick}
-                className={cn(hasAction && 'flex-1 rounded-r-none')}
+                className={cn('gap-2.5', hasAction && 'flex-1 rounded-r-none')}
                 render={
                   item.onClick ? undefined : item.external ? (
                     <a href={item.url} target="_blank" rel="noreferrer" />
