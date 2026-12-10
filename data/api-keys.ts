@@ -72,24 +72,15 @@ const attachApiKeyPermissions = async (input: {
     permissionIds?: string[];
     teamId: string;
     userId: string;
-}, executor: PermissionWriter) => {
-    const ownerIds = await listOwnerTeamPermissionIds(input.userId, input.teamId);
-    const actorKeyIds = input.actorApiKeyId
-        ? new Set(await listPrincipalPermissionIds("api_key", input.actorApiKeyId))
-        : null;
-    const permissionIds = input.permissionIds ?? ownerIds.filter((id) => !actorKeyIds || actorKeyIds.has(id));
-    await setPrincipalPermissions({
-        actorApiKeyId: input.actorApiKeyId,
-        actorUserId: input.userId,
-        ownerUserId: input.userId,
-        permissionIds,
-        principalId: input.apiKeyId,
-        principalType: "api_key",
-        teamId: input.teamId,
-    }, executor);
-
-    return [...new Set(permissionIds)];
-};
+}, executor: PermissionWriter) => setPrincipalPermissions({
+    actorApiKeyId: input.actorApiKeyId,
+    actorUserId: input.userId,
+    ownerUserId: input.userId,
+    permissionIds: input.permissionIds,
+    principalId: input.apiKeyId,
+    principalType: "api_key",
+    teamId: input.teamId,
+}, executor);
 
 export const setApiKeyPermissions = async (input: {
     actorApiKeyId?: string;
@@ -105,7 +96,7 @@ export const setApiKeyPermissions = async (input: {
         return null;
     }
 
-    const previousPermissionIds = await listPrincipalPermissionIds("api_key", apiKey.id);
+    const previousPermissionIds = await listPrincipalPermissionIds("api_key", apiKey.id, tx);
     const permissionIds = await setPrincipalPermissions({
         actorApiKeyId: input.actorApiKeyId,
         actorUserId: input.actorUserId,

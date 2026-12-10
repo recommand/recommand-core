@@ -44,8 +44,11 @@ export class NotAuthorizedError extends Error {
   }
 }
 
-async function isUserAdmin(userId: string): Promise<boolean> {
-  const [user] = await db
+/** Reads with `db`, or with the transaction a caller is in, so it doesn't wait for a second connection. */
+export type PermissionReader = Pick<typeof db, "select">;
+
+async function isUserAdmin(userId: string, reader: PermissionReader = db): Promise<boolean> {
+  const [user] = await reader
     .select({ isAdmin: users.isAdmin })
     .from(users)
     .where(eq(users.id, userId))
@@ -54,8 +57,8 @@ async function isUserAdmin(userId: string): Promise<boolean> {
   return user?.isAdmin ?? false;
 }
 
-const isTeamMember = async (userId: string, teamId: string): Promise<boolean> => {
-  const membership = await db
+const isTeamMember = async (userId: string, teamId: string, reader: PermissionReader = db): Promise<boolean> => {
+  const membership = await reader
     .select()
     .from(teamMembers)
     .where(and(eq(teamMembers.userId, userId), eq(teamMembers.teamId, teamId)))
@@ -67,12 +70,13 @@ const isTeamMember = async (userId: string, teamId: string): Promise<boolean> =>
 async function canAccessTeamPermissions(
   userId: string,
   teamId: string,
+  reader: PermissionReader = db,
 ): Promise<boolean> {
-  if (await isUserAdmin(userId)) {
+  if (await isUserAdmin(userId, reader)) {
     return true;
   }
 
-  return isTeamMember(userId, teamId);
+  return isTeamMember(userId, teamId, reader);
 }
 
 function assertPermissionScope(
@@ -434,13 +438,14 @@ export async function hasPermission(
 
 export const listOwnerTeamPermissionIds = async (
   userId: string,
-  teamId: string
+  teamId: string,
+  reader: PermissionReader = db
 ): Promise<string[]> => {
-  if (await isUserAdmin(userId)) {
+  if (await isUserAdmin(userId, reader)) {
     return getRegisteredPermissionsByScope("team").map((permission) => permission.id);
   }
 
-  const permissions = await getUserPermissionsForTeam(userId, teamId);
+  const permissions = await getUserPermissionsForTeam(userId, teamId, reader);
 
   return permissions.map((permission) => permission.permissionId);
 };
@@ -448,13 +453,14 @@ export const listOwnerTeamPermissionIds = async (
 export async function getUserPermissionsForTeam(
   userId: string,
   teamId: string,
+  reader: PermissionReader = db,
 ): Promise<UserPermission[]> {
-  const canAccess = await canAccessTeamPermissions(userId, teamId);
+  const canAccess = await canAccessTeamPermissions(userId, teamId, reader);
   if (!canAccess) {
     return [];
   }
 
-  const permissions = await db
+  const permissions = await reader
     .select()
     .from(userPermissions)
     .where(

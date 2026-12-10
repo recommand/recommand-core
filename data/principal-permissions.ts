@@ -2,6 +2,7 @@ import { principalPermissions } from "@core/db/schema";
 import { getRegisteredPermission } from "@core/lib/permissions";
 import { db } from "@recommand/db";
 import { and, eq, inArray } from "drizzle-orm";
+import type { PermissionReader } from "./permissions";
 import {
   hasPermission,
   InvalidPermissionScopeError,
@@ -51,9 +52,10 @@ export type PrincipalPermission = typeof principalPermissions.$inferSelect;
 // act: its own team, or, for an admin's key, any team
 export const listPrincipalPermissionIds = async (
   principalType: PrincipalType,
-  principalId: string
+  principalId: string,
+  reader: PermissionReader = db
 ): Promise<string[]> => {
-  const rows = await db
+  const rows = await reader
     .select({ permissionId: principalPermissions.permissionId })
     .from(principalPermissions)
     .where(
@@ -117,49 +119,53 @@ export const hasStoredPrincipalPermission = async (
   return Boolean(row);
 };
 
-export type PermissionWriter = Pick<typeof db, "delete" | "insert">;
+export type PermissionWriter = Pick<typeof db, "delete" | "insert" | "select">;
 
+/**
+ * Replaces the permissions of a key in its team. Without `permissionIds`, the key gets every permission
+ * its owner holds, and no more than the key acting for them. Returns the permissions the key now holds.
+ */
 export const setPrincipalPermissions = async (input: {
   actorApiKeyId?: string;
   actorUserId: string;
   ownerUserId: string;
-  permissionIds: string[];
+  permissionIds?: string[];
   principalId: string;
   principalType: PrincipalType;
   teamId: string;
 }, executor?: PermissionWriter): Promise<string[]> => {
-  const uniqueIds = [...new Set(input.permissionIds)];
-  const ownerIds = new Set(await listOwnerTeamPermissionIds(input.ownerUserId, input.teamId));
-  const actorKeyIds = input.actorApiKeyId
-    ? new Set(await listPrincipalPermissionIds("api_key", input.actorApiKeyId))
-    : null;
-
-  uniqueIds.forEach((permissionId) => {
-    const permission = getRegisteredPermission(permissionId);
-    if (!permission) {
-      throw new PermissionNotRegisteredError(permissionId);
-    }
-
-    if (permission.scope !== "team") {
-      throw new InvalidPermissionScopeError(
-        permissionId,
-        "team",
-        permission.scope ?? "team"
-      );
-    }
-
-    if (actorKeyIds && !actorKeyIds.has(permissionId)) {
-      throw new NotAuthorizedError("API keys cannot grant permissions they do not have");
-    }
-
-    if (!ownerIds.has(permissionId)) {
-      throw new NotAuthorizedError(
-        "API keys can only have a subset of the creating user's permissions"
-      );
-    }
-  });
-
   const write = async (tx: PermissionWriter) => {
+    const ownerIds = await listOwnerTeamPermissionIds(input.ownerUserId, input.teamId, tx);
+    const actorKeyIds = input.actorApiKeyId
+      ? new Set(await listPrincipalPermissionIds("api_key", input.actorApiKeyId, tx))
+      : null;
+    const uniqueIds = [...new Set(input.permissionIds ?? ownerIds.filter((id) => !actorKeyIds || actorKeyIds.has(id)))];
+
+    uniqueIds.forEach((permissionId) => {
+      const permission = getRegisteredPermission(permissionId);
+      if (!permission) {
+        throw new PermissionNotRegisteredError(permissionId);
+      }
+
+      if (permission.scope !== "team") {
+        throw new InvalidPermissionScopeError(
+          permissionId,
+          "team",
+          permission.scope ?? "team"
+        );
+      }
+
+      if (actorKeyIds && !actorKeyIds.has(permissionId)) {
+        throw new NotAuthorizedError("API keys cannot grant permissions they do not have");
+      }
+
+      if (!ownerIds.includes(permissionId)) {
+        throw new NotAuthorizedError(
+          "API keys can only have a subset of the creating user's permissions"
+        );
+      }
+    });
+
     await tx
       .delete(principalPermissions)
       .where(

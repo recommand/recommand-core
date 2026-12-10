@@ -272,6 +272,11 @@ describe("API-key grants", () => {
     await Promise.all([update(body.apiKey.id, ["test.write"], headers), removeTeamMember("one", "owner")]);
     expect((await pool.query("SELECT * FROM principal_permissions WHERE principal_id = $1", [body.apiKey.id])).rows).toEqual([]);
   });
+  test("more simultaneous key creations than the database has connections all finish", async () => {
+    const headers = await cookie();
+    const created = await Promise.all(Array.from({ length: 20 }, () => create("jwt", undefined, headers)));
+    expect(created.map(({ response }) => response.status)).toEqual(Array.from({ length: 20 }, () => 200));
+  }, 15_000);
   test("a key gives and takes members only the permissions it holds itself", async () => {
     const { body } = await create("basic", ["core.team.manage", "test.read"]);
     const headers = { ...credentials(body.apiKey), "Content-Type": "application/json" };
