@@ -9,6 +9,7 @@ import { stringifyActionFailure } from "@recommand/lib/utils";
 import { useNavigate } from "react-router-dom";
 import { useUserStore } from "../../../../lib/user-store";
 import { useTranslation } from "@core/hooks/use-translation";
+import { preferredLanguageHeaders } from "@core/lib/preferred-language";
 
 const client = rc<Auth>("core");
 
@@ -46,9 +47,10 @@ export default function EmailConfirmationForm({
     setError(null);
 
     try {
-      const res = await client.auth["confirm-email"].$post({
-        json: { token },
-      });
+      const res = await client.auth["confirm-email"].$post(
+        { json: { token } },
+        { headers: preferredLanguageHeaders() }
+      );
       const data = await res.json();
 
       if (data.success) {

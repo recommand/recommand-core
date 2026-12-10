@@ -431,7 +431,6 @@ Create a new account,Maak een nieuw account aan
 Invalid link,Ongeldige link
 1 invite is waiting to be accepted,1 uitnodiging wacht op acceptatie
 1 person · permissions apply to every company in this team,1 persoon · machtigingen gelden voor elk bedrijf in dit team
-A log of changes made in this team\, such as to members\, API keys and rules\, will be shown here.,Hier verschijnt een logboek van wijzigingen in dit team\, zoals aan leden\, API-sleutels en regels.
 API access,API-toegang
 API key revoked,API-sleutel ingetrokken
 API keys belong to a team and reach everything in it. Keys you created stop working when you leave the team\, so give integrations keys of their own.,API-sleutels horen bij een team en hebben toegang tot alles daarin. Sleutels die jij hebt aangemaakt\, werken niet meer zodra je het team verlaat. Geef integraties daarom hun eigen sleutels.
@@ -477,7 +476,6 @@ Key ID copied to clipboard,Sleutel-ID gekopieerd naar klembord
 Key ID,Sleutel-ID
 Key created,Sleutel aangemaakt
 Key name or ID,Sleutelnaam of ID
-Key use is not recorded yet,Sleutelgebruik wordt nog niet geregistreerd
 Key,Sleutel
 Last used,Laatst gebruikt
 Manage API keys,API-sleutels beheren
@@ -504,8 +502,6 @@ Store the secret in a secret manager or an environment variable\, never in sourc
 Switch,Wisselen
 Team logo,Teamlogo
 Team updated,Team bijgewerkt
-The notifications the team receives\, such as about delivery problems\, will be set here.,Hier stel je straks de meldingen in die het team ontvangt\, bijvoorbeeld over afleverproblemen.
-The plan\, invoices and billing profile of the team will be shown here.,Hier verschijnen straks het abonnement\, de facturen en het facturatieprofiel van het team.
 These settings apply to everyone in this team.,Deze instellingen gelden voor iedereen in dit team.
 This view is not available yet. It is being built.,Deze weergave is nog niet beschikbaar. We werken eraan.
 Try it,Probeer het uit

@@ -431,7 +431,6 @@ Create a new account,Créer un nouveau compte
 Invalid link,Lien non valide
 1 invite is waiting to be accepted,1 invitation en attente d'acceptation
 1 person · permissions apply to every company in this team,1 personne · les permissions s'appliquent à toutes les entreprises de cette équipe
-A log of changes made in this team\, such as to members\, API keys and rules\, will be shown here.,Un journal des modifications apportées à cette équipe\, par exemple aux membres\, aux clés API et aux règles\, s'affichera ici.
 API access,Accès API
 API key revoked,Clé API révoquée
 API keys belong to a team and reach everything in it. Keys you created stop working when you leave the team\, so give integrations keys of their own.,Les clés API appartiennent à une équipe et donnent accès à tout son contenu. Les clés que vous avez créées cessent de fonctionner lorsque vous quittez l'équipe : attribuez donc aux intégrations leurs propres clés.
@@ -477,7 +476,6 @@ Key ID copied to clipboard,ID de clé copié dans le presse-papiers
 Key ID,ID de clé
 Key created,Clé créée
 Key name or ID,Nom ou ID de la clé
-Key use is not recorded yet,L'utilisation des clés n'est pas encore enregistrée
 Key,Clé
 Last used,Dernière utilisation
 Manage API keys,Gérer les clés API
@@ -504,8 +502,6 @@ Store the secret in a secret manager or an environment variable\, never in sourc
 Switch,Changer
 Team logo,Logo de l'équipe
 Team updated,Équipe mise à jour
-The notifications the team receives\, such as about delivery problems\, will be set here.,Les notifications que reçoit l'équipe\, par exemple en cas de problème de livraison\, se configureront ici.
-The plan\, invoices and billing profile of the team will be shown here.,Le forfait\, les factures et le profil de facturation de l'équipe s'afficheront ici.
 These settings apply to everyone in this team.,Ces paramètres s'appliquent à tous les membres de cette équipe.
 This view is not available yet. It is being built.,Cette vue n'est pas encore disponible. Elle est en cours de développement.
 Try it,Essayer

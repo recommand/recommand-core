@@ -431,7 +431,6 @@ Create a new account,Neues Konto erstellen
 Invalid link,Ungültiger Link
 1 invite is waiting to be accepted,1 Einladung wartet auf Annahme
 1 person · permissions apply to every company in this team,1 Person · Berechtigungen gelten für alle Unternehmen in diesem Team
-A log of changes made in this team\, such as to members\, API keys and rules\, will be shown here.,Hier wird ein Protokoll der Änderungen in diesem Team angezeigt\, etwa an Mitgliedern\, API-Schlüsseln und Regeln.
 API access,API-Zugriff
 API key revoked,API-Schlüssel widerrufen
 API keys belong to a team and reach everything in it. Keys you created stop working when you leave the team\, so give integrations keys of their own.,API-Schlüssel gehören zu einem Team und haben Zugriff auf alles darin. Von Ihnen erstellte Schlüssel funktionieren nicht mehr\, wenn Sie das Team verlassen. Geben Sie Integrationen daher eigene Schlüssel.
@@ -477,7 +476,6 @@ Key ID copied to clipboard,Schlüssel-ID in die Zwischenablage kopiert
 Key ID,Schlüssel-ID
 Key created,Schlüssel erstellt
 Key name or ID,Schlüsselname oder ID
-Key use is not recorded yet,Die Schlüsselnutzung wird noch nicht erfasst
 Key,Schlüssel
 Last used,Zuletzt verwendet
 Manage API keys,API-Schlüssel verwalten
@@ -504,8 +502,6 @@ Store the secret in a secret manager or an environment variable\, never in sourc
 Switch,Wechseln
 Team logo,Teamlogo
 Team updated,Team aktualisiert
-The notifications the team receives\, such as about delivery problems\, will be set here.,Hier legen Sie künftig fest\, welche Benachrichtigungen das Team erhält\, etwa zu Zustellungsproblemen.
-The plan\, invoices and billing profile of the team will be shown here.,Hier werden künftig der Tarif\, die Rechnungen und das Abrechnungsprofil des Teams angezeigt.
 These settings apply to everyone in this team.,Diese Einstellungen gelten für alle in diesem Team.
 This view is not available yet. It is being built.,Diese Ansicht ist noch nicht verfügbar. Sie befindet sich im Aufbau.
 Try it,Ausprobieren
