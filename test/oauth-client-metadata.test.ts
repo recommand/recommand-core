@@ -127,6 +127,7 @@ describe('fetchClientMetadataDocument', () => {
       { redirect_uris: [] },
       { grant_types: ['client_credentials'] },
       { grant_types: ['refresh_token'] },
+      { grant_types: ['refresh_token', 'urn:ietf:params:oauth:grant-type:jwt-bearer'] },
     ]) {
       await expect(
         fetchClientMetadataDocument(clientId, { fetch: serve({ ...document, ...change }), lookup: publicLookup }),
@@ -165,6 +166,23 @@ describe('clientMetadataSchema', () => {
       response_types: ['code'],
       token_endpoint_auth_method: 'none',
     });
+  });
+  test('leaves out grant types a client cannot register here', () => {
+    const metadata = clientMetadataSchema.parse({
+      grant_types: ['urn:ietf:params:oauth:grant-type:jwt-bearer', 'refresh_token', 'authorization_code', 'refresh_token'],
+      redirect_uris: ['https://client.example/cb'],
+    });
+    expect(metadata.grant_types).toEqual(['authorization_code', 'refresh_token']);
+    const withoutRefresh = clientMetadataSchema.parse({
+      grant_types: ['authorization_code', 'urn:ietf:params:oauth:grant-type:jwt-bearer'],
+      redirect_uris: ['https://client.example/cb'],
+    });
+    expect(withoutRefresh.grant_types).toEqual(['authorization_code']);
+  });
+  test('leaves out response types other than code', () => {
+    const metadata = clientMetadataSchema.parse({ redirect_uris: ['https://client.example/cb'], response_types: ['code', 'id_token'] });
+    expect(metadata.response_types).toEqual(['code']);
+    expect(clientMetadataSchema.safeParse({ redirect_uris: ['https://client.example/cb'], response_types: ['id_token'] }).success).toBe(false);
   });
   test('accepts a client that supports none among its authentication methods, or names none', () => {
     for (const methods of [

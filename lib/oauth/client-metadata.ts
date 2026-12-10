@@ -10,6 +10,9 @@ export class ClientMetadataError extends Error {}
 /** The document's host couldn't be reached or failed to answer, which may pass. */
 export class ClientMetadataUnavailableError extends ClientMetadataError {}
 
+// The grant types a client can register; the JWT bearer grant needs no client
+const CLIENT_GRANT_TYPES = ["authorization_code", "refresh_token"] as const;
+
 const isHttpsUrl = (value: string) => URL.canParse(value) && new URL(value).protocol === "https:";
 
 /**
@@ -26,17 +29,27 @@ export const clientMetadataSchema = z
   .object({
     client_name: z.string().trim().min(1).max(200).optional(),
     client_uri: z.string().refine(isHttpsUrl, "Must be an https URL").optional(),
+    // A metadata document is published once for every server a client talks to, so it can
+    // list grant and response types this server doesn't support, such as the JWT bearer
+    // grant for clients; those values are replaced rather than refused (RFC 7591, sections
+    // 2 and 3.2.1)
     grant_types: z
-      .array(z.enum(["authorization_code", "refresh_token"]))
+      .array(z.string())
       .min(1)
       .refine((grantTypes) => grantTypes.includes("authorization_code"), "Must include authorization_code")
+      .transform((grantTypes) => CLIENT_GRANT_TYPES.filter((grantType) => grantTypes.includes(grantType)))
       .default(["authorization_code"]),
     logo_uri: z.string().refine(isHttpsUrl, "Must be an https URL").optional(),
     redirect_uris: z
       .array(z.string().refine(isAllowedRedirectUri, "Must be an https URI, or http on a loopback address"))
       .min(1)
       .max(20),
-    response_types: z.array(z.literal("code")).min(1).default(["code"]),
+    response_types: z
+      .array(z.string())
+      .min(1)
+      .refine((responseTypes) => responseTypes.includes("code"), "Must include code")
+      .transform((): ["code"] => ["code"])
+      .default(["code"]),
     token_endpoint_auth_method: z.string().optional(),
     token_endpoint_auth_methods_supported: z.array(z.string()).min(1).optional(),
   })

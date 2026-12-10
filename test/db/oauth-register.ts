@@ -78,6 +78,18 @@ describe("registering a client", () => {
     expect(rows).toEqual([{ id: body.client_id, kind: "dynamic" }]);
   });
 
+  test("registers only the grant and response types it supports", async () => {
+    const response = await register({
+      grant_types: ["authorization_code", "urn:ietf:params:oauth:grant-type:jwt-bearer"],
+      redirect_uris: ["https://app.example.com/callback"],
+      response_types: ["code", "id_token"],
+    });
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ grant_types: ["authorization_code"], response_types: ["code"] });
+    const { rows } = await pool.query("SELECT grant_types FROM oauth_clients");
+    expect(rows).toEqual([{ grant_types: ["authorization_code"] }]);
+  });
+
   test("refuses redirect URIs and authentication it doesn't support", async () => {
     const insecure = await register({ redirect_uris: ["http://app.example.com/callback"] });
     expect(insecure.status).toBe(400);
