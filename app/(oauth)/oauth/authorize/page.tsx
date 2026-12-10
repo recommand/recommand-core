@@ -184,11 +184,7 @@ const AuthorizePage: FunctionComponent = () => {
   return (
     <AuthLayout
       asideContent={
-        <ConnectAppAside
-          appName={appName}
-          connectsTo={consent.connectsTo}
-          hasOptIn={consent.permissions.some((permission) => permission.delegation === "opt_in")}
-        />
+        <ConnectAppAside appName={appName} connectsTo={consent.connectsTo} />
       }
       width="medium"
     >

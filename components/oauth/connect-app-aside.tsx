@@ -1,13 +1,11 @@
 import { AuthAsideCard } from "@core/components/auth-layout";
 import { useTranslation } from "@core/hooks/use-translation";
-import { Power, SquareCheck, UserRound } from "lucide-react";
+import { Power, UserRound } from "lucide-react";
 import type { FunctionComponent, ReactNode } from "react";
 
 type Props = {
   appName: string;
   connectsTo: ("api" | "mcp")[];
-  /** Whether the app asked for permissions that start unticked. */
-  hasOptIn: boolean;
 };
 
 const Assurance: FunctionComponent<{ description: string; icon: ReactNode; title: string }> = ({ description, icon, title }) => (
@@ -25,7 +23,7 @@ const Assurance: FunctionComponent<{ description: string; icon: ReactNode; title
 );
 
 /** What connecting an app means, beside the consent screen. Everything here is also on the screen itself or in the account. */
-export const ConnectAppAside: FunctionComponent<Props> = ({ appName, connectsTo, hasOptIn }) => {
+export const ConnectAppAside: FunctionComponent<Props> = ({ appName, connectsTo }) => {
   const { t } = useTranslation();
 
   return (
@@ -60,21 +58,13 @@ export const ConnectAppAside: FunctionComponent<Props> = ({ appName, connectsTo,
 
       <ul className="flex flex-col gap-6">
         <Assurance
-          description={t`Only in the teams you pick, and never beyond what you can do there yourself`}
+          description={t`Only in the teams you pick`}
           icon={<UserRound strokeWidth={2.25} />}
           title={t`The app acts as you`}
         />
 
-        {hasOptIn ? (
-          <Assurance
-            description={t`The app only gets those if you tick them yourself`}
-            icon={<SquareCheck strokeWidth={2.25} />}
-            title={t`Some permissions start off`}
-          />
-        ) : null}
-
         <Assurance
-          description={t`Under Account → Connected apps. Access stops at once`}
+          description={t`Under Account → Connected apps`}
           icon={<Power strokeWidth={2.25} />}
           title={t`Disconnect any time`}
         />
