@@ -654,6 +654,7 @@ Sign in again to continue,Reconnectez-vous pour continuer
 This app returns to a program on your own computer. Any program can claim to be this app.,Cette application revient vers un programme sur votre propre ordinateur. N'importe quel programme peut se faire passer pour cette application.
 These start unticked\, so {0} only gets them if you choose to: {1}.,Celles-ci ne sont pas cochées au départ\, {0} ne les obtient donc que si vous les choisissez : {1}.
 This request can't be handled,Cette demande ne peut pas être traitée
+Too many requests\, try again later,Trop de requêtes\, réessayez plus tard
 Unverified app,Application non vérifiée
 Back to {0},Retour à {0}
 You'll be sent back to {0},Vous serez redirigé vers {0}

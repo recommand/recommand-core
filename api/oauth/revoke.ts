@@ -1,12 +1,16 @@
 import { findRequestClient } from "@core/data/oauth-clients";
 import { revokeToken } from "@core/data/oauth-tokens";
 import { audit } from "@core/lib/audit";
+import { getClientNetwork } from "@core/lib/client-ip";
+import { rateLimit, withRateLimitHeaders } from "@core/lib/rate-limit";
 import { Server } from "@recommand/lib/api";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import { describeOAuthRequestBody, describeOAuthResponse, oauthErrorSchema } from "./responses";
 
 const server = new Server();
+
+const revocationLimits = [{ key: getClientNetwork, limit: 600, name: "oauth.revoke.ip", windowMs: 60 * 1_000 }];
 
 const revokeRequestSchema = z
   .object({
@@ -30,14 +34,16 @@ const _revoke = server.post(
     hide: true,
     operationId: "revokeOAuthToken",
     requestBody: describeOAuthRequestBody("application/x-www-form-urlencoded", revokeRequestSchema),
-    responses: {
+    responses: withRateLimitHeaders(revocationLimits, {
       ...describeOAuthResponse(200, "The token is no longer valid"),
       ...describeOAuthResponse(400, "The client is unknown or the request has no token", oauthErrorSchema),
-    },
+      ...describeOAuthResponse(429, "Too many requests, try again later", oauthErrorSchema),
+    }),
     security: [],
     summary: "Revoke an OAuth Token",
     tags: ["OAuth"],
   }),
+  rateLimit(revocationLimits, { error: "too_many_requests", error_description: "Too many revocation requests, try again later" }),
   async (c) => {
     const form: Record<string, unknown> = await c.req.parseBody().catch(() => ({}));
     const token = typeof form.token === "string" ? form.token : null;
