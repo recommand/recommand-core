@@ -4,6 +4,7 @@ import createRuleServer, { type CreateRule } from "./create-rule";
 import deleteRuleServer, { type DeleteRule } from "./delete-rule";
 import getEventTypeServer, { type GetEventType } from "./get-event-type";
 import getRuleServer, { type GetRule } from "./get-rule";
+import getWebhookHealthServer, { type GetWebhookHealth } from "./get-webhook-health";
 import listRuleDeliveriesServer, { type ListRuleDeliveries } from "./list-rule-deliveries";
 import listEventTypesServer, { type ListEventTypes } from "./list-event-types";
 import listRulesServer, { type ListRules } from "./list-rules";
@@ -19,12 +20,15 @@ export type RulesApi =
   | ListRuleDeliveries
   | RetryRuleDelivery
   | ListEventTypes
-  | GetEventType;
+  | GetEventType
+  | GetWebhookHealth;
 
 const server = new Server();
 
 server.route("/", listRulesServer);
 server.route("/", createRuleServer);
+// Before getRule, whose /:teamId/rules/:id would take "webhook-health" for a rule id.
+server.route("/", getWebhookHealthServer);
 server.route("/", getRuleServer);
 server.route("/", updateRuleServer);
 server.route("/", deleteRuleServer);

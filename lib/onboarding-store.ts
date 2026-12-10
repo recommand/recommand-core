@@ -14,6 +14,9 @@ export interface OnboardingStep {
   // order keep registration order, which across packages follows effect timing,
   // so a step that has to come before another package's steps pins itself.
   order?: number;
+  // How the step appears, once done, in the checklist on the overview that
+  // follows sign-up. Without it the step shows there under its own title.
+  checklist?: OnboardingChecklistEntry;
   // The step shows the button that deletes the team being set up itself, from
   // `deleteTeamButton`, instead of below its content.
   placesDeleteTeamButton?: boolean;
@@ -28,6 +31,17 @@ export interface OnboardingStep {
      */
     deleteTeamButton: React.ReactNode;
   }) => React.ReactNode;
+}
+
+export interface OnboardingChecklistEntry {
+  // The step's name in the checklist, where it reads as something done.
+  title?: string;
+  // Left out of the checklist, for instance because another step names both.
+  hidden?: boolean;
+  // Left out of a playground team's checklist, where the step does not apply.
+  hiddenInPlayground?: boolean;
+  // What the step settled, such as the team's name, under its title.
+  Detail?: React.ComponentType<{ teamId: string }>;
 }
 
 interface OnboardingStore {

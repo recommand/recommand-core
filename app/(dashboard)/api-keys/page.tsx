@@ -288,6 +288,17 @@ export default function Page() {
     shownKeyId.current = openKeyId;
   }, [openKeyId, newKey?.id]);
 
+  // A link with ?create=1, such as the overview's checklist, opens the form for a new key
+  // once the team may create one.
+  useEffect(() => {
+    if (searchParams.get("create") !== "1" || creationPermission.status === "loading") return;
+    if (creationPermission.status === "permitted") setIsCreateOpen(true);
+    setSearchParams((params) => {
+      params.delete("create");
+      return params;
+    }, { replace: true });
+  }, [searchParams, setSearchParams, creationPermission.status]);
+
   const handleCreated = (apiKey: ApiKeyWithPermissions, created: NewKey | null) => {
     setApiKeys((prev) => [...prev, apiKey]);
     setNewKeyPermissionIds(null);
