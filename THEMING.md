@@ -56,6 +56,8 @@ Extensions:
 | `info-soft`, `info-line` | The fill and border of an informational notice |
 | `status-normal`, `status-positive`, `status-attention` | Status indicators: in progress or in order; the outcome the user is after; needs attention |
 | `code` | The dark ground of code people copy, such as a new API key, in light and dark mode. Content on it is set in a `dark` scope inside it, so it uses the dark values of the other colours |
+| `environment`, `environment-stripe`, `environment-border` | The hatched top bar of a team in another environment, such as a test team (`topbar.environment` UI config): the ground, its stripes and its bottom border. They default to `active` and `info-line` in light mode and to faint stripes on `background` in dark mode |
+| `environment-foreground`, `environment-mark`, `environment-muted` | The environment's name in the breadcrumbs, the outlined status pixel before it and the separator after it. They default to mixes of `primary` and `ring` |
 
 ### Sizes
 

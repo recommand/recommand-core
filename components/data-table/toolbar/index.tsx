@@ -52,7 +52,7 @@ export function DataTableToolbar<TData>({
     table.getState().columnFilters.length > 0 || Boolean(table.getState().globalFilter);
 
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex items-start justify-between gap-2">
       <div className="flex flex-1 flex-wrap items-center gap-2">
         {searchColumn && !enableGlobalSearch && (
           <Input
@@ -61,7 +61,7 @@ export function DataTableToolbar<TData>({
             onChange={(event) =>
               table.getColumn(searchColumn as string)?.setFilterValue(event.target.value)
             }
-            className="w-[150px] lg:w-[250px]"
+            className="w-full sm:w-[250px]"
           />
         )}
         {enableGlobalSearch && (
@@ -78,7 +78,7 @@ export function DataTableToolbar<TData>({
 
               table.setGlobalFilter(value);
             }}
-            className="w-[150px] lg:w-[250px]"
+            className="w-full sm:w-[250px]"
           />
         )}
         {filterColumns?.map((filterConfig) => {

@@ -124,9 +124,12 @@ export function FormDialog({
             <DialogTitle>{title}</DialogTitle>
             {description && <DialogDescription>{description}</DialogDescription>}
           </DialogHeader>
+          {/* The fields scroll when the dialog is taller than the screen. The
+              padding, cancelled by the negative margin, keeps focus rings
+              inside the scrolling box, which would clip them otherwise. */}
           <div
             key={generation}
-            className="-mx-6 flex min-h-0 flex-col gap-4 overflow-y-auto px-6 py-0.5"
+            className="-mx-6 -my-1 flex min-h-0 flex-col gap-4 overflow-y-auto px-6 py-1"
           >
             {children}
           </div>

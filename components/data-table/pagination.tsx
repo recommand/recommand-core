@@ -72,11 +72,11 @@ export function DataTablePagination<TData>({
   }
 
   return (
-    <div className="flex items-center justify-between px-2">
-      <div className="flex-1 text-sm text-muted-foreground">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-2">
+      <div className="min-w-0 flex-1 basis-48 text-sm text-muted-foreground">
         {t`${table.getFilteredSelectedRowModel().rows.length} of ${table.getFilteredRowModel().rows.length} rows selected.`}
       </div>
-      <div className="flex items-center space-x-6 lg:space-x-8">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 lg:gap-x-8">
         <div className="flex items-center space-x-2">
           <p className="text-sm text-muted-foreground">{t`Rows per page`}</p>
           <Select
@@ -97,7 +97,7 @@ export function DataTablePagination<TData>({
             </SelectContent>
           </Select>
         </div>
-        <div className="flex w-[100px] items-center justify-center text-sm">
+        <div className="flex min-w-[100px] items-center justify-center text-sm whitespace-nowrap">
           {t`Page ${table.getState().pagination.pageIndex + 1} of ${table.getPageCount()}`}
         </div>
         <div className="flex items-center space-x-2">
