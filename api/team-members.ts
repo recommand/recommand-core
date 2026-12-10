@@ -124,7 +124,8 @@ const _addTeamMember = server.post(
         const emailT = await createServerT(c.get("language"));
         const resetLink = `${process.env.BASE_URL}/reset-password/${resetToken}`;
         const invitationEmail = await getEmailTemplate("team-invitation-email");
-        const emailProps = { firstName: null, teamName: team.name, resetPasswordLink: resetLink, t: emailT };
+        const [inviter] = await db.select({ email: users.email }).from(users).where(eq(users.id, c.var.user.id)).limit(1);
+        const emailProps = { firstName: null, teamName: team.name, resetPasswordLink: resetLink, invitedBy: inviter?.email ?? null, email: user.email, t: emailT };
         await sendEmail({
           to: user.email,
           subject: invitationEmail.subject(emailProps),

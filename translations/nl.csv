@@ -431,7 +431,6 @@ Create a new account,Maak een nieuw account aan
 Invalid link,Ongeldige link
 1 invite is waiting to be accepted,1 uitnodiging wacht op acceptatie
 1 person · permissions apply to every company in this team,1 persoon · machtigingen gelden voor elk bedrijf in dit team
-A log of changes made in this team\, such as to members\, API keys and rules\, will be shown here.,Hier verschijnt een logboek van wijzigingen in dit team\, zoals aan leden\, API-sleutels en regels.
 API access,API-toegang
 API key revoked,API-sleutel ingetrokken
 API keys belong to a team and reach everything in it. Keys you created stop working when you leave the team\, so give integrations keys of their own.,API-sleutels horen bij een team en hebben toegang tot alles daarin. Sleutels die jij hebt aangemaakt\, werken niet meer zodra je het team verlaat. Geef integraties daarom hun eigen sleutels.
@@ -477,7 +476,6 @@ Key ID copied to clipboard,Sleutel-ID gekopieerd naar klembord
 Key ID,Sleutel-ID
 Key created,Sleutel aangemaakt
 Key name or ID,Sleutelnaam of ID
-Key use is not recorded yet,Sleutelgebruik wordt nog niet geregistreerd
 Key,Sleutel
 Last used,Laatst gebruikt
 Manage API keys,API-sleutels beheren
@@ -504,8 +502,6 @@ Store the secret in a secret manager or an environment variable\, never in sourc
 Switch,Wisselen
 Team logo,Teamlogo
 Team updated,Team bijgewerkt
-The notifications the team receives\, such as about delivery problems\, will be set here.,Hier stel je straks de meldingen in die het team ontvangt\, bijvoorbeeld over afleverproblemen.
-The plan\, invoices and billing profile of the team will be shown here.,Hier verschijnen straks het abonnement\, de facturen en het facturatieprofiel van het team.
 These settings apply to everyone in this team.,Deze instellingen gelden voor iedereen in dit team.
 This view is not available yet. It is being built.,Deze weergave is nog niet beschikbaar. We werken eraan.
 Try it,Probeer het uit
@@ -530,3 +526,22 @@ never,nooit
 {0} · applies to everyone in this team,{0} · geldt voor iedereen in dit team
 {0} · your personal settings\, across all teams,{0} · je persoonlijke instellingen\, voor alle teams
 {0}–{1} of {2},{0}–{1} van {2}
+After 7 days\, ask your administrator to resend,Vraag na 7 dagen je beheerder om de uitnodiging opnieuw te verzenden
+Confirm your email address to start using {0},Bevestig je e-mailadres om met {0} aan de slag te gaan
+Hello {0}\, thank you for signing up for {1}. Please confirm your email address to get started.,Hallo {0}\, bedankt voor je registratie bij {1}. Bevestig je e-mailadres om te beginnen.
+Hello {0}\, we received a request to reset your password for your {1} account.,Hallo {0}\, we hebben een verzoek ontvangen om het wachtwoord van je {1}-account te herstellen.
+Hello {0}\, you've been invited to join {1} on {2}. We've created an account for you; set a password to get started.,Hallo {0}\, je bent uitgenodigd om lid te worden van {1} op {2}. We hebben een account voor je aangemaakt; stel een wachtwoord in om te beginnen.
+Hello\, thank you for signing up for {0}. Please confirm your email address to get started.,Hallo\, bedankt voor je registratie bij {0}. Bevestig je e-mailadres om te beginnen.
+Hello\, we received a request to reset your password for your {0} account.,Hallo\, we hebben een verzoek ontvangen om het wachtwoord van je {0}-account te herstellen.
+Hello\, you've been invited to join {0} on {1}. We've created an account for you; set a password to get started.,Hallo\, je bent uitgenodigd om lid te worden van {0} op {1}. We hebben een account voor je aangemaakt; stel een wachtwoord in om te beginnen.
+If the button does not work\, copy this link:,Werkt de knop niet? Kopieer dan deze link:
+In 7 days,Over 7 dagen
+Invitation,Uitnodiging
+Invited by,Uitgenodigd door
+Password reset,Wachtwoordherstel
+The link expires after 1 hour for security reasons,Om veiligheidsredenen verloopt de link na 1 uur
+You receive this email because a password reset was requested for your {0} account.,Je ontvangt deze e-mail omdat er een wachtwoordherstel is aangevraagd voor je {0}-account.
+You receive this email because someone invited you to a team on {0}.,Je ontvangt deze e-mail omdat iemand je heeft uitgenodigd voor een team op {0}.
+You receive this email because someone invited {0} to a team on {1}.,Je ontvangt deze e-mail omdat iemand {0} heeft uitgenodigd voor een team op {1}.
+You receive this email because this address was used to sign up for {0}.,Je ontvangt deze e-mail omdat dit adres is gebruikt om je te registreren bij {0}.
+You're invited to {0},Je bent uitgenodigd voor {0}

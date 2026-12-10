@@ -27,7 +27,6 @@ import { useActiveTeam, useHasPermission, useFeatures, useUser } from "@core/hoo
 import { AsyncButton } from "@core/components/async-button";
 import { Copy, Loader2, Upload, X } from "lucide-react";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
-import { WorkInProgress } from "@core/components/work-in-progress";
 import { useNavigate, Link, useSearchParams } from "react-router";
 import { useUserStore } from "@core/lib/user-store";
 import { useTranslation } from "@core/hooks/use-translation";
@@ -44,7 +43,9 @@ const languagesClient = rc<Languages>("core");
 
 type Language = { code: string; name: string };
 
-const TABS = ["team", "notifications", "billing", "audit-log"] as const;
+// The tabs of the page. With a single one the tab bar is left out. An unknown
+// `?tab=`, such as a link to a tab that does not exist, shows the first one.
+const TABS = ["team"] as const;
 type Tab = (typeof TABS)[number];
 
 const EMPTY_UI_CONFIG: SettingsUIConfig = {};
@@ -72,9 +73,6 @@ export default function Page() {
 
   const tabLabels: Record<Tab, string> = {
     team: t`Team`,
-    notifications: t`Notifications`,
-    billing: t`Billing`,
-    "audit-log": t`Audit log`,
   };
 
   const setTab = (next: Tab) => {
@@ -103,16 +101,18 @@ export default function Page() {
       }
     >
       <div className="flex flex-col gap-6">
-        <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
-          <TabsList variant="line" className="-mx-gutter w-auto justify-start overflow-x-auto px-gutter">
-            {TABS.map((value) => (
-              <TabsTrigger key={value} value={value} className="font-normal">
-                {tabLabels[value]}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-        {tab === "team" ? (
+        {TABS.length > 1 && (
+          <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
+            <TabsList variant="line" className="-mx-gutter w-auto justify-start overflow-x-auto px-gutter">
+              {TABS.map((value) => (
+                <TabsTrigger key={value} value={value} className="font-normal">
+                  {tabLabels[value]}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        )}
+        {tab === "team" && (
           <TeamTab
             isInviteOpen={isInviteOpen}
             onInviteOpenChange={setIsInviteOpen}
@@ -120,12 +120,6 @@ export default function Page() {
             canManageTeam={canManageTeam}
             language={language}
           />
-        ) : tab === "notifications" ? (
-          <WorkInProgress description={t`The notifications the team receives, such as about delivery problems, will be set here.`} />
-        ) : tab === "billing" ? (
-          <WorkInProgress description={t`The plan, invoices and billing profile of the team will be shown here.`} />
-        ) : (
-          <WorkInProgress description={t`A log of changes made in this team, such as to members, API keys and rules, will be shown here.`} />
         )}
       </div>
     </PageTemplate>
@@ -221,7 +215,13 @@ function TeamTab({
         param: { teamId: activeTeam.id, userId },
       });
       const json = await res.json();
-      if (!json.success) throw new Error(stringifyActionFailure(json.errors));
+      if (!json.success) {
+        // The server says why, such as that the last admin cannot be removed.
+        toast.error(t`Failed to remove team member`, {
+          description: stringifyActionFailure(json.errors).trim() || undefined,
+        });
+        return;
+      }
       toast.success(t`Team member removed successfully`);
       fetchTeamMembers();
     } catch (error) {

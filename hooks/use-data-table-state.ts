@@ -50,16 +50,21 @@ export function useDataTableState(options: UseDataTableStateOptions) {
     10
   );
 
-  const setPage = useCallback(
-    (newPage: number) => {
+  // React Router hands a functional update the parameters of the last render,
+  // so a second update in the same event handler (a page that changes its own
+  // filter parameter and then resets the page index, say) would undo the first.
+  // The address bar is already current at that point, as the router writes it
+  // synchronously, so every update here starts from it.
+  const updateSearchParams = useCallback(
+    (update: (params: URLSearchParams) => void) => {
       setSearchParams(
         (prev) => {
-          if (newPage === 1) {
-            prev.delete("page");
-          } else {
-            prev.set("page", String(newPage));
-          }
-          return prev;
+          const params =
+            typeof window === "undefined"
+              ? prev
+              : new URLSearchParams(window.location.search);
+          update(params);
+          return params;
         },
         { replace: true }
       );
@@ -67,22 +72,31 @@ export function useDataTableState(options: UseDataTableStateOptions) {
     [setSearchParams]
   );
 
+  const setPage = useCallback(
+    (newPage: number) => {
+      updateSearchParams((params) => {
+        if (newPage === 1) {
+          params.delete("page");
+        } else {
+          params.set("page", String(newPage));
+        }
+      });
+    },
+    [updateSearchParams]
+  );
+
   const setLimit = useCallback(
     (newLimit: number) => {
-      setSearchParams(
-        (prev) => {
-          if (newLimit === defaultLimit) {
-            prev.delete("limit");
-          } else {
-            prev.set("limit", String(newLimit));
-          }
-          prev.delete("page"); // Reset to page 1 when limit changes
-          return prev;
-        },
-        { replace: true }
-      );
+      updateSearchParams((params) => {
+        if (newLimit === defaultLimit) {
+          params.delete("limit");
+        } else {
+          params.set("limit", String(newLimit));
+        }
+        params.delete("page"); // Reset to page 1 when limit changes
+      });
     },
-    [setSearchParams, defaultLimit]
+    [updateSearchParams, defaultLimit]
   );
 
   // URL-based sorting (supports multiple columns: sort=col1.asc,col2.desc)
@@ -105,24 +119,20 @@ export function useDataTableState(options: UseDataTableStateOptions) {
       const newSorting =
         typeof updater === "function" ? updater(sortingState) : updater;
 
-      setSearchParams(
-        (prev) => {
-          if (newSorting.length > 0) {
-            prev.set(
-              "sort",
-              newSorting
-                .map((s) => `${s.id}.${s.desc ? "desc" : "asc"}`)
-                .join(",")
-            );
-          } else {
-            prev.delete("sort");
-          }
-          return prev;
-        },
-        { replace: true }
-      );
+      updateSearchParams((params) => {
+        if (newSorting.length > 0) {
+          params.set(
+            "sort",
+            newSorting
+              .map((s) => `${s.id}.${s.desc ? "desc" : "asc"}`)
+              .join(",")
+          );
+        } else {
+          params.delete("sort");
+        }
+      });
     },
-    [setSearchParams, sortingState]
+    [updateSearchParams, sortingState]
   );
 
   // localStorage-based preferences
@@ -179,16 +189,20 @@ export function useDataTableState(options: UseDataTableStateOptions) {
     [page, limit]
   );
 
+  // TanStack's Updater is either the next state or a function of the current
+  // one. The table itself passes functions; pages pass a plain state, such as
+  // to go back to the first page when a filter changes.
   const onPaginationChange = useCallback(
     (updater: Updater<PaginationState>) => {
-      if (typeof updater === "function") {
-        const newState = updater({ pageIndex: page - 1, pageSize: limit });
-        if (newState.pageIndex + 1 !== page) {
-          setPage(newState.pageIndex + 1);
-        }
-        if (newState.pageSize !== limit) {
-          setLimit(newState.pageSize);
-        }
+      const newState =
+        typeof updater === "function"
+          ? updater({ pageIndex: page - 1, pageSize: limit })
+          : updater;
+      if (newState.pageIndex + 1 !== page) {
+        setPage(newState.pageIndex + 1);
+      }
+      if (newState.pageSize !== limit) {
+        setLimit(newState.pageSize);
       }
     },
     [page, limit, setPage, setLimit]
