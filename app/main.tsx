@@ -5,7 +5,7 @@ import { routes } from 'virtual:recommand-file-based-router'
 import './index.css'
 import { useMenuItemActions } from '@core/lib/menu-store';
 import { useTranslation } from '@core/hooks/use-translation';
-import { KeyRound, LogOut, Moon, Sun, User, Users } from 'lucide-react';
+import { KeyRound, LogOut, Moon, Settings, Sun, User } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useUserStore } from '@core/lib/user-store';
 
@@ -23,7 +23,7 @@ const renderRoute = (r: typeof routes[number]) => {
 }
 
 export default function Main({ children }: { children: React.ReactNode }) {
-    const { registerMenuItem } = useMenuItemActions();
+    const { registerMenuItem, registerMenuGroup } = useMenuItemActions();
     const logout = useUserStore(state => state.logout);
     const user = useUserStore(state => state.user);
     const { theme, setTheme } = useTheme();
@@ -31,17 +31,27 @@ export default function Main({ children }: { children: React.ReactNode }) {
 
     useEffect(() => {
 
-        registerMenuItem({
-            id: 'user.api.api_keys',
-            title: t`API Keys`,
-            icon: KeyRound,
-            href: '/api-keys',
+        // Tools for integrating with the API. Apps add their own items to
+        // this group; other groups take an order around it.
+        registerMenuGroup({
+            id: 'developer',
+            title: t`Developer`,
+            order: 20,
         });
 
         registerMenuItem({
-            id: 'user.api.team',
-            title: t`Team`,
-            icon: Users,
+            id: 'developer.api_keys',
+            groupId: 'developer',
+            title: t`API keys`,
+            icon: KeyRound,
+            href: '/api-keys',
+            order: 0,
+        });
+
+        registerMenuItem({
+            id: 'footer.settings',
+            title: t`Settings`,
+            icon: Settings,
             href: '/team',
         });
 
@@ -75,7 +85,7 @@ export default function Main({ children }: { children: React.ReactNode }) {
             }
         });
 
-    }, [logout, user, theme, setTheme, t]);
+    }, [logout, user, theme, setTheme, t, registerMenuGroup]);
 
     return <BrowserRouter>
         {children}

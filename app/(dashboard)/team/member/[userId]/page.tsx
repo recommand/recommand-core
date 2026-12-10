@@ -240,7 +240,7 @@ export default function UserPermissionsPage() {
     return (
       <PageTemplate
         breadcrumbs={[
-          { label: t`User Settings` },
+          { label: t`Settings`, href: "/team" },
           { label: t`Team`, href: "/team" },
           { label: t`Member Permissions` },
         ]}
@@ -255,7 +255,7 @@ export default function UserPermissionsPage() {
   return (
     <PageTemplate
       breadcrumbs={[
-        { label: t`User Settings` },
+        { label: t`Settings`, href: "/team" },
         { label: t`Team`, href: "/team" },
         { label: t`Member Permissions` },
       ]}

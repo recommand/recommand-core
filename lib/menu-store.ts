@@ -6,6 +6,9 @@ import { create } from 'zustand';
 export interface MenuGroup {
   id: string; // E.g. "main.general" or "main.admin", where "main" indicates the main menu
   title: string;
+  // Sort weight among the groups (lower = higher up, default 0). Groups are
+  // registered by different packages, so pin the position explicitly.
+  order?: number;
 }
 
 // Right-hand segment of a root menu item, which then renders as a split
@@ -24,6 +27,8 @@ export interface MenuItem {
   icon?: LucideIcon;
   onClick?: () => void;
   href?: string;
+  // `href` leaves the app: it opens in a new tab and the item shows an arrow.
+  external?: boolean;
   // Small trailing count/label ("6", "new"). Re-register the item with a new
   // value to update it live; omit (or pass undefined) to clear it.
   badge?: string | number;
@@ -133,5 +138,7 @@ export const useMenuItemActions = (): {
 };
 
 export const useMenuGroups = (): MenuGroup[] => {
-  return useMenuStore((state) => state.groups);
+  const groups = useMenuStore((state) => state.groups);
+  // Stable sort: equal (or absent) order preserves registration order.
+  return useMemo(() => [...groups].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)), [groups]);
 };

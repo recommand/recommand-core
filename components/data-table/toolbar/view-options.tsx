@@ -21,7 +21,7 @@ export function DataTableViewOptions<TData>({ table }: DataTableViewOptionsProps
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button variant="outline" className="ml-auto hidden lg:flex" />}
+        render={<Button variant="outline" className="ml-auto hidden font-normal lg:flex" />}
       >
         <Settings2 />
         {t`Columns`}

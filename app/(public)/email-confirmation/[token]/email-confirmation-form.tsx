@@ -1,13 +1,7 @@
-import { useState, useEffect } from "react";
-import { AppLogo } from "@core/components/app-logo";
+import { useState, useEffect, useRef } from "react";
+import { Loader2 } from "lucide-react";
+import { AuthHeading } from "@core/components/auth-layout";
 import { Button } from "../../../../components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "../../../../components/ui/card";
 import { rc } from "@recommand/lib/client";
 import type { Auth } from "api/auth";
 import { toast } from "../../../../components/ui/sonner";
@@ -15,7 +9,7 @@ import { stringifyActionFailure } from "@recommand/lib/utils";
 import { useNavigate } from "react-router-dom";
 import { useUserStore } from "../../../../lib/user-store";
 import { useTranslation } from "@core/hooks/use-translation";
-import { useUIConfig } from "../../../../lib/ui-config-store";
+import { preferredLanguageHeaders } from "@core/lib/preferred-language";
 
 const client = rc<Auth>("core");
 
@@ -32,12 +26,13 @@ export default function EmailConfirmationForm({
   const navigate = useNavigate();
   const { fetchUser } = useUserStore();
   const { t } = useTranslation();
-  const logoSrc = useUIConfig<string | undefined>("auth.logo-src", undefined);
-  const logoClassName = useUIConfig("auth.logo-class", "h-12 w-auto");
-  const containerClassName = useUIConfig("auth.container-class", "flex flex-col gap-6");
 
+  // A confirmation link works once, so send it once even when the effect runs
+  // twice, as it does in development.
+  const confirmedToken = useRef<string | null>(null);
   useEffect(() => {
-    if (token) {
+    if (token && confirmedToken.current !== token) {
+      confirmedToken.current = token;
       confirmEmail();
     }
   }, [token]);
@@ -52,9 +47,10 @@ export default function EmailConfirmationForm({
     setError(null);
 
     try {
-      const res = await client.auth["confirm-email"].$post({
-        json: { token },
-      });
+      const res = await client.auth["confirm-email"].$post(
+        { json: { token } },
+        { headers: preferredLanguageHeaders() }
+      );
       const data = await res.json();
 
       if (data.success) {
@@ -81,17 +77,11 @@ export default function EmailConfirmationForm({
   if (isConfirming) {
     return (
       <div className="flex flex-col gap-6">
-        <div className="flex justify-center mb-4">
-          <AppLogo src={logoSrc} className={logoClassName} />
-        </div>
-        <Card className="mx-auto max-w-md">
-        <CardHeader>
-          <CardTitle className="text-2xl">{t`Confirming Email`}</CardTitle>
-          <CardDescription>
-            {t`Please wait while we confirm your email address...`}
-          </CardDescription>
-        </CardHeader>
-      </Card>
+        <AuthHeading
+          title={t`Confirming your email`}
+          description={t`Please wait while we confirm your email address...`}
+        />
+        <Loader2 className="size-5 animate-spin text-muted-foreground" aria-hidden />
       </div>
     );
   }
@@ -99,22 +89,13 @@ export default function EmailConfirmationForm({
   if (isConfirmed) {
     return (
       <div className="flex flex-col gap-6">
-        <div className="flex justify-center mb-4">
-          <AppLogo src={logoSrc} className={logoClassName} />
-        </div>
-        <Card className="mx-auto max-w-md">
-        <CardHeader>
-          <CardTitle className="text-2xl">{t`Email Confirmed!`}</CardTitle>
-          <CardDescription>
-            {t`Your email has been successfully confirmed. You are now logged in and will be redirected to the dashboard.`}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button onClick={() => navigate("/")} className="w-full">
-            {t`Go to Dashboard`}
-          </Button>
-        </CardContent>
-      </Card>
+        <AuthHeading
+          title={t`Email confirmed`}
+          description={t`Your email address is confirmed and you are signed in. Next, set up your account.`}
+        />
+        <Button onClick={() => navigate("/")} size="lg" className="h-11 w-full">
+          {t`Continue`}
+        </Button>
       </div>
     );
   }
@@ -122,56 +103,41 @@ export default function EmailConfirmationForm({
   if (error) {
     return (
       <div className="flex flex-col gap-6">
-        <div className="flex justify-center mb-4">
-          <AppLogo src={logoSrc} className={logoClassName} />
+        <AuthHeading
+          title={t`Confirmation failed`}
+          description={
+            <>
+              <span className="mb-1 block text-destructive">{error}</span>
+              {t`Your confirmation link may have expired or been used already.`}
+            </>
+          }
+        />
+        <div className="flex flex-col gap-3">
+          <Button onClick={() => navigate("/login")} size="lg" className="h-11 w-full">
+            {t`Log in`}
+          </Button>
+          <Button
+            onClick={() => navigate("/signup")}
+            variant="outline"
+            size="lg"
+            className="h-11 w-full"
+          >
+            {t`Create a new account`}
+          </Button>
         </div>
-        <Card className="mx-auto max-w-md">
-        <CardHeader>
-          <CardTitle className="text-2xl">{t`Confirmation Failed`}</CardTitle>
-          <CardDescription className="text-destructive">
-            {error}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <p className="text-sm text-muted-foreground">
-            {t`Your confirmation link may have expired or been used already.`}
-          </p>
-          <div className="flex flex-col space-y-2">
-            <Button
-              onClick={() => navigate("/signup")}
-              variant="outline"
-              className="w-full"
-            >
-              {t`Create New Account`}
-            </Button>
-            <Button onClick={() => navigate("/login")} className="w-full">
-              {t`Try Logging In`}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
       </div>
     );
   }
 
   return (
-    <div className={containerClassName}>
-      <div className="flex justify-center mb-4">
-        <AppLogo src={logoSrc} className={logoClassName} />
-      </div>
-      <Card className="mx-auto max-w-md">
-      <CardHeader>
-        <CardTitle className="text-2xl">{t`Invalid Link`}</CardTitle>
-        <CardDescription>
-          {t`The confirmation link appears to be invalid or missing.`}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Button onClick={() => navigate("/login")} className="w-full">
-          {t`Go to Login`}
-        </Button>
-      </CardContent>
-    </Card>
+    <div className="flex flex-col gap-6">
+      <AuthHeading
+        title={t`Invalid link`}
+        description={t`The confirmation link appears to be invalid or missing.`}
+      />
+      <Button onClick={() => navigate("/login")} size="lg" className="h-11 w-full">
+        {t`Log in`}
+      </Button>
     </div>
   );
 }

@@ -12,7 +12,17 @@ import { useTranslation } from "@core/hooks/use-translation";
 
 const client = rc<Auth>("core");
 
-export function CreateTeamButton() {
+/**
+ * Opens a dialog to create a team and switches to it. `variant` and `size`
+ * style the button, such as a link in a list of teams.
+ */
+export function CreateTeamButton({
+  variant,
+  size,
+}: {
+  variant?: React.ComponentProps<typeof Button>["variant"];
+  size?: React.ComponentProps<typeof Button>["size"];
+} = {}) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [teamName, setTeamName] = useState("");
   const [isCreating, setIsCreating] = useState(false);
@@ -59,7 +69,7 @@ export function CreateTeamButton() {
 
   return (
     <>
-      <Button onClick={() => setIsDialogOpen(true)} className="gap-2">
+      <Button variant={variant} size={size} onClick={() => setIsDialogOpen(true)} className="gap-2">
         <Plus className="w-4 h-4" />
         {t`Create Team`}
       </Button>

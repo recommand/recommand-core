@@ -1,6 +1,14 @@
-import { Section, Text } from "@react-email/components";
 import { getAppIdentity } from "@recommand/lib/app-identity";
-import { Button, EmailLayout, EmailHeading, InfoSection, baseUrl } from "./components/shared";
+import {
+  EmailAction,
+  EmailHeading,
+  EmailLayout,
+  EmailLink,
+  EmailNote,
+  EmailStatus,
+  EmailText,
+  baseUrl,
+} from "./components/shared";
 import { fallbackT, type TranslationFunction } from "@core/lib/translations";
 
 interface EmailConfirmationProps {
@@ -13,28 +21,33 @@ export const SignupEmailConfirmation = ({
   firstName,
   confirmationUrl,
   t = fallbackT,
-}: EmailConfirmationProps) => (
-  <EmailLayout preview={t`Confirm your email address`} t={t}>
-    <EmailHeading>{t`Confirm your email`}</EmailHeading>
-    <Text className="mb-4">{firstName ? t`Hello ${firstName},` : t`Hello,`}</Text>
-    <Text className="mb-4">
-      {t`Thank you for signing up for ${getAppIdentity().name}. Please confirm your email address to get started.`}
-    </Text>
-    <Section className="my-6 text-center">
-      <Button variant="primary" href={confirmationUrl}>
-        {t`Confirm email address`}
-      </Button>
-    </Section>
-    <InfoSection>
-      <Text className="my-1 text-sm">
-        {t`If you didn't create an account, you can safely ignore this email.`}
-      </Text>
-    </InfoSection>
-  </EmailLayout>
-);
+}: EmailConfirmationProps) => {
+  const appName = getAppIdentity().name;
+  return (
+    <EmailLayout
+      preview={t`Confirm your email address`}
+      reason={t`You receive this email because this address was used to sign up for ${appName}.`}
+      t={t}
+    >
+      <EmailStatus tone="outline">{t`Confirm your email`}</EmailStatus>
+      <EmailHeading>{t`Confirm your email address to start using ${appName}`}</EmailHeading>
+      <EmailText>
+        {firstName
+          ? t`Hello ${firstName}, thank you for signing up for ${appName}. Please confirm your email address to get started.`
+          : t`Hello, thank you for signing up for ${appName}. Please confirm your email address to get started.`}
+      </EmailText>
+      <EmailAction href={confirmationUrl}>{t`Confirm email address`}</EmailAction>
+      <EmailNote>
+        {t`If you didn't create an account, you can safely ignore this email.`}{" "}
+        {t`If the button does not work, copy this link:`}{" "}
+        <EmailLink href={confirmationUrl}>{confirmationUrl}</EmailLink>
+      </EmailNote>
+    </EmailLayout>
+  );
+};
 
 SignupEmailConfirmation.PreviewProps = {
-  firstName: "Max",
+  firstName: "Lien",
   confirmationUrl: `${baseUrl}/email-confirmation/sample-token`,
 } as EmailConfirmationProps;
 

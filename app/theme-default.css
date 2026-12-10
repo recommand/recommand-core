@@ -65,6 +65,7 @@
   --status-normal: oklch(0.205 0 0);
   --status-positive: oklch(0.527 0.154 150.069);
   --status-attention: oklch(0.769 0.188 70.08);
+  --code: oklch(0.145 0 0);
 }
 
 .dark,
@@ -117,6 +118,7 @@
   --status-normal: oklch(0.922 0 0);
   --status-positive: oklch(0.792 0.209 151.711);
   --status-attention: oklch(0.828 0.189 84.429);
+  --code: oklch(0.145 0 0);
 }
 
 @theme inline {
@@ -171,6 +173,7 @@
   --color-status-normal: var(--status-normal);
   --color-status-positive: var(--status-positive);
   --color-status-attention: var(--status-attention);
+  --color-code: var(--code);
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);

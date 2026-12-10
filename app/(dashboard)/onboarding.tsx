@@ -1,7 +1,7 @@
 import { toast } from "@core/components/ui/sonner";
-import { AppLogo } from "@core/components/app-logo";
+import { AuthHeading, AuthLayout } from "@core/components/auth-layout";
 import { useActiveTeam, useHasPermission } from "@core/hooks/user";
-import type { OnboardingStep } from "@core/lib/onboarding-store";
+import { useOnboardingSteps, type OnboardingStep } from "@core/lib/onboarding-store";
 import { useUserStore } from "@core/lib/user-store";
 import { rc } from "@recommand/lib/client";
 import { stringifyActionFailure } from "@recommand/lib/utils";
@@ -10,7 +10,7 @@ import type { Auth } from "@core/api/auth";
 import { Button } from "@core/components/ui/button";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
 import { ArrowRight, Trash2 } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "@core/hooks/use-translation";
 
 const client = rc<Onboarding>("core");
@@ -20,6 +20,18 @@ export default function Onboarding({ step }: { step: OnboardingStep }) {
   const activeTeam = useActiveTeam();
   const addCompletedOnboardingStep = useUserStore(x => x.addCompletedOnboardingStep);
   const { t } = useTranslation();
+  // The sign-up panel lists creating the account and confirming the email
+  // before the onboarding steps.
+  const steps = useOnboardingSteps();
+  const activeStep = 2 + Math.max(0, steps.findIndex((s) => s.id === step.id));
+  // Signing up sets up the account's first team. A team added later is set up
+  // on a plain page, without the sign-up panel and its steps.
+  const isSigningUp = useUserStore(x => x.teams.length <= 1);
+
+  // A step can be long, such as the plans; start the next one at its title.
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [step.id]);
 
   const onComplete = useCallback(async () => {
 
@@ -49,29 +61,28 @@ export default function Onboarding({ step }: { step: OnboardingStep }) {
     }
   }, [activeTeam?.id, addCompletedOnboardingStep, step.id]);
 
-  return <div>
-    <div className="flex flex-col items-center py-12 space-y-12 min-h-svh">
-      <AppLogo className="h-8 w-auto" />
-      <div className="flex flex-col items-center space-y-2">
-        <h1 className="text-2xl font-bold text-center">{t(step.title)}</h1>
-        {step.description && <p className="text-sm text-muted-foreground text-balance max-w-sm text-center">{t(step.description)}</p>}
-      </div>
-      <div>
-        {step.render({
-          onComplete
-        })}
-      </div>
-      {step.showContinueButton && <div>
-        <Button
-          onClick={onComplete}
-        >
-          {t`Continue`}
-          <ArrowRight className="w-4 h-4" />
-        </Button>
-      </div>}
-      {step.scope === "team" && <DeleteOnboardingTeamButton />}
-    </div>
-  </div>;
+  return (
+    <AuthLayout activeStep={activeStep} wide showAside={isSigningUp}>
+      <AuthHeading
+        title={t(step.title)}
+        description={step.description ? t(step.description) : undefined}
+      />
+      <div>{step.render({ onComplete })}</div>
+      {step.showContinueButton && (
+        <div>
+          <Button onClick={onComplete} size="lg">
+            {t`Continue`}
+            <ArrowRight className="size-4" />
+          </Button>
+        </div>
+      )}
+      {step.scope === "team" && (
+        <div>
+          <DeleteOnboardingTeamButton />
+        </div>
+      )}
+    </AuthLayout>
+  );
 }
 
 // A team that is still being onboarded holds nothing worth keeping yet, so it can

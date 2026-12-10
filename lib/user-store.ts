@@ -5,6 +5,7 @@ import { stringifyActionFailure } from "@recommand/lib/utils";
 import type { UserWithoutPassword } from "@core/data/users";
 import type { Team } from "@core/data/teams";
 import type { CompletedOnboardingStep } from "@core/data/onboarding";
+import { preferredLanguageHeaders } from "@core/lib/preferred-language";
 
 type MinimalCompletedOnboardingStep = Pick<
   CompletedOnboardingStep,
@@ -142,9 +143,10 @@ export const useUserStore = create<UserState>((set, get) => ({
   login: async (email: string, password: string) => {
     try {
       set({ isLoading: true, error: null });
-      const res = await client.auth.login.$post({
-        json: { email, password },
-      });
+      const res = await client.auth.login.$post(
+        { json: { email, password } },
+        { headers: preferredLanguageHeaders() }
+      );
       const response = await res.json();
 
       if (response.success) {
@@ -169,9 +171,11 @@ export const useUserStore = create<UserState>((set, get) => ({
   signup: async (email: string, password: string) => {
     try {
       set({ isLoading: true, error: null });
-      const res = await client.auth.signup.$post({
-        json: { email, password },
-      });
+      // The account is created in the language picked on the sign-up page.
+      const res = await client.auth.signup.$post(
+        { json: { email, password } },
+        { headers: preferredLanguageHeaders() }
+      );
       const response = await res.json();
 
       if (response.success) {

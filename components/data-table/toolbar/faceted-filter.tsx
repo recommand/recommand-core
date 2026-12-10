@@ -43,7 +43,7 @@ export function DataTableFacetedFilter<TData, TValue>({
           <Button
             variant="outline"
             data-filtered={selectedValues.size > 0 ? '' : undefined}
-            className="data-filtered:border-primary data-filtered:bg-active"
+            className="font-normal data-filtered:border-primary data-filtered:bg-active"
           />
         }
       >

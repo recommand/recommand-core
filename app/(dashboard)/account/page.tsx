@@ -1,45 +1,91 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { PageTemplate } from "@core/components/page-template";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@core/components/ui/card";
+import { Button } from "@core/components/ui/button";
 import { Label } from "@core/components/ui/label";
 import { Input } from "@core/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@core/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@core/components/ui/dialog";
+import { StatusLabel } from "@core/components/ui/status-pixel";
 import { PasswordInput } from "@core/components/form/password-input";
 import { AsyncButton } from "@core/components/async-button";
+import { CreateTeamButton } from "@core/components/create-team-button";
 import { toast } from "@core/components/ui/sonner";
 import { useTranslation } from "@core/hooks/use-translation";
-import { useUser } from "@core/hooks/user";
+import { useActiveTeam, useTeams, useUser } from "@core/hooks/user";
 import { languageOptionLabel, sortByLanguageOptionLabel } from "@core/lib/languages";
 import { useUserStore } from "@core/lib/user-store";
+import { useUIConfig } from "@core/lib/ui-config-store";
+import { cn } from "@core/lib/utils";
 import { rc } from "@recommand/lib/client";
 import type { Languages } from "@core/api/languages";
 import type { Account } from "@core/api/account";
+import type { ApiKeys } from "@core/api/api-keys";
+import type { Team } from "@core/data/teams";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 
 const languagesClient = rc<Languages>("core");
 const accountClient = rc<Account>("core");
+const apiKeysClient = rc<ApiKeys>("core");
 
 type Language = { code: string; name: string };
+type TeamMeta = (team: Team, place: "sidebar" | "panel") => ReactNode;
+
+function initials(value: string) {
+  const words = value
+    .split(/[\s@._-]+/)
+    .filter(Boolean)
+    .slice(0, 2);
+  return words.map((word) => word[0]).join("").toUpperCase() || "?";
+}
+
+function Card({ children, className }: { children: ReactNode; className?: string }) {
+  return <section className={cn("flex flex-col gap-3 rounded-lg border bg-background p-5", className)}>{children}</section>;
+}
+
+function CardHead({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col gap-1">
+        <h2 className="text-base font-semibold">{title}</h2>
+        {description && <p className="text-xs text-muted-foreground">{description}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+function FieldLabel({ htmlFor, children }: { htmlFor?: string; children: ReactNode }) {
+  return (
+    <Label htmlFor={htmlFor} className="text-micro font-semibold tracking-wide text-muted-foreground uppercase">
+      {children}
+    </Label>
+  );
+}
 
 export default function AccountPage() {
   const { t, language } = useTranslation();
   const user = useUser();
+  const navigate = useNavigate();
+  const logout = useUserStore((state) => state.logout);
   const fetchUser = useUserStore((state) => state.fetchUser);
 
   const [languages, setLanguages] = useState<Language[]>([]);
   const [selectedLanguage, setSelectedLanguage] = useState(user?.language ?? "en");
-
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const [isPasswordOpen, setIsPasswordOpen] = useState(false);
 
   const fetchLanguages = useCallback(async () => {
     try {
       const res = await languagesClient.languages.$get();
       const data = await res.json();
-      if (data.success) {
-        setLanguages(data.languages);
-      }
+      if (data.success) setLanguages(data.languages);
     } catch {
       console.error("Failed to load languages");
     }
@@ -50,16 +96,12 @@ export default function AccountPage() {
   }, [fetchLanguages]);
 
   useEffect(() => {
-    if (user?.language) {
-      setSelectedLanguage(user.language);
-    }
+    if (user?.language) setSelectedLanguage(user.language);
   }, [user?.language]);
 
   const handleSaveProfile = async () => {
     try {
-      const res = await accountClient.account.profile.$put({
-        json: { language: selectedLanguage },
-      });
+      const res = await accountClient.account.profile.$put({ json: { language: selectedLanguage } });
       const data = await res.json();
       if (data.success) {
         await fetchUser();
@@ -72,6 +114,215 @@ export default function AccountPage() {
     }
   };
 
+  const handleSignOut = async () => {
+    try {
+      await logout();
+      toast.success(t`Logged out successfully`);
+      navigate("/");
+    } catch {
+      toast.error(t`Failed to log out`);
+    }
+  };
+
+  return (
+    <PageTemplate
+      breadcrumbs={[{ label: t`Account` }]}
+      description={user ? t`${user.email} · your personal settings, across all teams` : undefined}
+      controls={
+        <AsyncButton variant="outline" onClick={handleSignOut}>
+          {t`Sign out`}
+        </AsyncButton>
+      }
+    >
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,4fr)_minmax(0,3fr)]">
+        <div className="flex flex-col gap-4">
+          <Card>
+            <CardHead
+              title={t`Profile`}
+              description={t`Your personal information`}
+              action={
+                <AsyncButton size="sm" onClick={handleSaveProfile} disabled={selectedLanguage === user?.language}>
+                  {t`Save`}
+                </AsyncButton>
+              }
+            />
+            <div className="flex items-center gap-3">
+              <span
+                className="flex size-control-lg shrink-0 items-center justify-center rounded-full bg-primary text-micro font-semibold text-primary-foreground"
+                aria-hidden
+              >
+                {initials(user?.email ?? "")}
+              </span>
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <span className="truncate text-base font-semibold">{user?.email}</span>
+                <span className="text-xs text-muted-foreground">{t`User ID ${user?.id ?? ""}`}</span>
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <FieldLabel htmlFor="account-email">{t`Email`}</FieldLabel>
+                <Input id="account-email" type="email" value={user?.email ?? ""} readOnly />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <FieldLabel htmlFor="account-language">{t`Language`}</FieldLabel>
+                <Select value={selectedLanguage} onValueChange={(value) => value && setSelectedLanguage(value)}>
+                  <SelectTrigger id="account-language" className="w-full">
+                    <SelectValue placeholder={t`Select a language`} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {sortByLanguageOptionLabel(languages, language).map((lang) => (
+                      <SelectItem key={lang.code} value={lang.code}>
+                        {languageOptionLabel(lang.code, language, lang.name)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div>
+              {user?.emailVerified ? (
+                <StatusLabel>{t`Email verified`}</StatusLabel>
+              ) : (
+                <StatusLabel tone="attention" shape="outline">{t`Email not verified`}</StatusLabel>
+              )}
+            </div>
+          </Card>
+
+          <Card className="gap-1">
+            <CardHead title={t`Sign-in and security`} />
+            <div className="flex items-center justify-between gap-3 py-3">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-sm">{t`Password`}</span>
+                <span className="text-xs text-muted-foreground">{t`Used to sign in with your email address`}</span>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => setIsPasswordOpen(true)}>
+                {t`Change password`}
+              </Button>
+            </div>
+          </Card>
+
+          <ApiAccessCard />
+        </div>
+
+        <div className="flex flex-col gap-4">
+          <TeamsCard />
+        </div>
+      </div>
+      <ChangePasswordDialog open={isPasswordOpen} onOpenChange={setIsPasswordOpen} />
+    </PageTemplate>
+  );
+}
+
+function ApiAccessCard() {
+  const { t } = useTranslation();
+  const activeTeam = useActiveTeam();
+  const [keyNames, setKeyNames] = useState<string[] | null>(null);
+
+  useEffect(() => {
+    if (!activeTeam?.id) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await apiKeysClient[":teamId"]["api-keys"].$get({ param: { teamId: activeTeam.id } });
+        const json = await res.json();
+        if (cancelled || !json.success) return;
+        const now = Date.now();
+        setKeyNames(
+          json.apiKeys
+            .filter((key) => !key.expiresAt || new Date(key.expiresAt).getTime() > now)
+            .map((key) => key.name)
+        );
+      } catch {
+        if (!cancelled) setKeyNames(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTeam?.id]);
+
+  const teamName = activeTeam?.name ?? "";
+  const summary =
+    keyNames === null
+      ? null
+      : keyNames.length === 0
+        ? t`You have no active API keys in ${teamName}`
+        : t`You created ${keyNames.join(", ")} in ${teamName}`;
+
+  return (
+    <Card className="gap-2">
+      <CardHead title={t`API access`} description={t`How your integrations authenticate`} />
+      <p className="text-sm text-foreground/80">
+        {t`API keys belong to a team and reach everything in it. Keys you created stop working when you leave the team, so give integrations keys of their own.`}
+      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {summary && <span className="text-sm">{summary}</span>}
+        <Button variant="link" size="sm" className="px-0" nativeButton={false} render={<Link to="/api-keys" />}>
+          {t`Manage API keys`}
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+function TeamsCard() {
+  const { t } = useTranslation();
+  const teams = useTeams();
+  const activeTeam = useActiveTeam();
+  const setActiveTeam = useUserStore((state) => state.setActiveTeam);
+  const teamMeta = useUIConfig<TeamMeta | null>("team-switcher.meta", null);
+
+  return (
+    <Card className="gap-1">
+      <CardHead title={t`Your teams`} description={t`What you may do is set per team by the people who manage it`} />
+      <ul className="flex flex-col">
+        {teams.map((team, index) => {
+          const isCurrent = team.id === activeTeam?.id;
+          return (
+            <li
+              key={team.id}
+              className={cn("flex items-center justify-between gap-3 py-3", index > 0 && "border-t")}
+            >
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <div className="flex items-baseline gap-2">
+                  <span className="truncate text-sm">{team.name}</span>
+                  {isCurrent && (
+                    <span className="text-micro font-semibold tracking-wide text-muted-foreground uppercase">
+                      {t`Current`}
+                    </span>
+                  )}
+                </div>
+                {teamMeta && <div className="text-xs text-muted-foreground">{teamMeta(team, "panel")}</div>}
+              </div>
+              {!isCurrent && (
+                <Button variant="outline" size="sm" onClick={() => setActiveTeam(team)}>
+                  {t`Switch`}
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="pt-2">
+        <CreateTeamButton variant="link" size="sm" />
+      </div>
+    </Card>
+  );
+}
+
+function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { t } = useTranslation();
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
+  useEffect(() => {
+    if (open) return;
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+  }, [open]);
+
   const handleChangePassword = async () => {
     if (newPassword !== confirmPassword) {
       toast.error(t`Passwords do not match`);
@@ -81,17 +332,12 @@ export default function AccountPage() {
       toast.error(t`Password must be at least 8 characters`);
       return;
     }
-
     try {
-      const res = await accountClient.account.password.$put({
-        json: { currentPassword, newPassword },
-      });
+      const res = await accountClient.account.password.$put({ json: { currentPassword, newPassword } });
       const data = await res.json();
       if (data.success) {
-        setCurrentPassword("");
-        setNewPassword("");
-        setConfirmPassword("");
         toast.success(t`Password changed successfully`);
+        onOpenChange(false);
       } else {
         toast.error(stringifyActionFailure(data.errors));
       }
@@ -101,89 +347,46 @@ export default function AccountPage() {
   };
 
   return (
-    <PageTemplate
-      breadcrumbs={[
-        { label: t`Dashboard`, href: "/" },
-        { label: t`Account` },
-      ]}
-      description={t`Manage your account settings`}
-    >
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>{t`Profile`}</CardTitle>
-            <CardDescription>{t`Your personal information`}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-2">
-              <Label htmlFor="email">{t`Email`}</Label>
-              <Input
-                id="email"
-                type="email"
-                value={user?.email ?? ""}
-                disabled
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="language">{t`Language`}</Label>
-              <Select value={selectedLanguage} onValueChange={setSelectedLanguage}>
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder={t`Select a language`} />
-                </SelectTrigger>
-                <SelectContent>
-                  {sortByLanguageOptionLabel(languages, language).map((lang) => (
-                    <SelectItem key={lang.code} value={lang.code}>
-                      {languageOptionLabel(lang.code, language, lang.name)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <AsyncButton onClick={handleSaveProfile} disabled={selectedLanguage === user?.language}>
-              {t`Save`}
-            </AsyncButton>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>{t`Change password`}</CardTitle>
-            <CardDescription>{t`Update your password`}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-2">
-              <Label htmlFor="currentPassword">{t`Current password`}</Label>
-              <PasswordInput
-                name="currentPassword"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="newPassword">{t`New password`}</Label>
-              <PasswordInput
-                name="newPassword"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="confirmPassword">{t`Confirm new password`}</Label>
-              <PasswordInput
-                name="confirmPassword"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-              />
-            </div>
-            <AsyncButton
-              onClick={handleChangePassword}
-              disabled={!currentPassword || !newPassword || !confirmPassword}
-            >
-              {t`Change password`}
-            </AsyncButton>
-          </CardContent>
-        </Card>
-      </div>
-    </PageTemplate>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t`Change password`}</DialogTitle>
+          <DialogDescription>{t`Use at least 8 characters.`}</DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="currentPassword">{t`Current password`}</Label>
+            <PasswordInput
+              name="currentPassword"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="newPassword">{t`New password`}</Label>
+            <PasswordInput name="newPassword" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="confirmPassword">{t`Confirm new password`}</Label>
+            <PasswordInput
+              name="confirmPassword"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            {t`Cancel`}
+          </Button>
+          <AsyncButton
+            onClick={handleChangePassword}
+            disabled={!currentPassword || !newPassword || !confirmPassword}
+          >
+            {t`Change password`}
+          </AsyncButton>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

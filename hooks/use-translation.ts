@@ -1,6 +1,10 @@
 import { useEffect } from "react";
 import { useTranslationStore } from "@core/lib/translation-store";
 import { useUser } from "@core/hooks/user";
+import {
+  getPreferredLanguage,
+  storePreferredLanguage,
+} from "@core/lib/preferred-language";
 
 const DEFAULT_LANGUAGE = "en";
 
@@ -16,10 +20,29 @@ function normalizeLanguage(value: string | null | undefined): string {
   return /^[a-z]{2}$/.test(base) ? base : DEFAULT_LANGUAGE;
 }
 
+/**
+ * The language for someone who is not signed in: the one they picked, such as
+ * on the login page, or else the browser's.
+ */
 function getBrowserLanguage(): string {
-  return normalizeLanguage(
-    typeof navigator === "undefined" ? undefined : navigator.language
+  return (
+    getPreferredLanguage() ??
+    normalizeLanguage(
+      typeof navigator === "undefined" ? undefined : navigator.language
+    )
   );
+}
+
+/**
+ * Remembers the language picked by someone who is not signed in and switches
+ * to it. A signed-in user's own language still wins.
+ */
+export function setPreferredLanguage(language: string) {
+  const normalized = normalizeLanguage(language);
+  // Stored before the switch: `useTranslation` reads it back on the next
+  // render, and would otherwise load the browser's language again.
+  storePreferredLanguage(normalized);
+  return useTranslationStore.getState().loadTranslations(normalized);
 }
 
 export function useTranslation() {

@@ -1,10 +1,11 @@
-import { Section, Text } from "@react-email/components";
 import { getAppIdentity } from "@recommand/lib/app-identity";
 import {
-  Button,
-  EmailLayout,
+  EmailAction,
+  EmailDetails,
   EmailHeading,
-  InfoSection,
+  EmailLayout,
+  EmailStatus,
+  EmailText,
   baseUrl,
 } from "./components/shared";
 import { fallbackT, type TranslationFunction } from "@core/lib/translations";
@@ -13,6 +14,10 @@ interface TeamInvitationEmailProps {
   firstName: string | null;
   teamName: string;
   resetPasswordLink: string;
+  /** The email address of whoever sent the invitation. */
+  invitedBy?: string | null;
+  /** The invited email address. */
+  email?: string | null;
   t?: TranslationFunction;
 }
 
@@ -20,33 +25,47 @@ export const TeamInvitationEmail = ({
   firstName,
   teamName = "Team",
   resetPasswordLink = "https://example.com/reset-password/token",
+  invitedBy,
+  email,
   t = fallbackT,
-}: TeamInvitationEmailProps) => (
-  <EmailLayout preview={t`You've been invited to join ${teamName} on ${getAppIdentity().name}`} t={t}>
-    <EmailHeading>{t`You're invited`}</EmailHeading>
-    <Text className="mb-4">{firstName ? t`Hello ${firstName},` : t`Hello,`}</Text>
-    <Text className="mb-4">
-      {t`You've been invited to join ${teamName} on ${getAppIdentity().name}. We've created an account for you.`}
-    </Text>
-    <Section className="my-6 text-center">
-      <Button variant="primary" href={resetPasswordLink}>
+}: TeamInvitationEmailProps) => {
+  const appName = getAppIdentity().name;
+  return (
+    <EmailLayout
+      preview={t`You've been invited to join ${teamName} on ${appName}`}
+      reason={
+        email
+          ? t`You receive this email because someone invited ${email} to a team on ${appName}.`
+          : t`You receive this email because someone invited you to a team on ${appName}.`
+      }
+      t={t}
+    >
+      <EmailStatus tone="outline">{t`Invitation`}</EmailStatus>
+      <EmailHeading>{t`You're invited to ${teamName}`}</EmailHeading>
+      <EmailText>
+        {firstName
+          ? t`Hello ${firstName}, you've been invited to join ${teamName} on ${appName}. We've created an account for you; set a password to get started.`
+          : t`Hello, you've been invited to join ${teamName} on ${appName}. We've created an account for you; set a password to get started.`}
+      </EmailText>
+      <EmailDetails
+        items={[
+          { label: t`Team`, value: teamName },
+          { label: t`Invited by`, value: invitedBy },
+          { label: t`Expires`, value: t`In 7 days` },
+        ]}
+      />
+      <EmailAction href={resetPasswordLink} note={t`After 7 days, ask your administrator to resend`}>
         {t`Set your password`}
-      </Button>
-    </Section>
-    <InfoSection>
-      <Text className="my-1 text-sm">
-        {t`This invitation will expire in 7 days.`}
-      </Text>
-      <Text className="my-1 text-sm">
-        {t`After that, ask your team administrator to resend the invitation.`}
-      </Text>
-    </InfoSection>
-  </EmailLayout>
-);
+      </EmailAction>
+    </EmailLayout>
+  );
+};
 
 TeamInvitationEmail.PreviewProps = {
-  firstName: "Alex",
-  teamName: "Acme Corp",
+  firstName: "Lien",
+  teamName: "Noordhaven Logistics",
+  invitedBy: "els@example.com",
+  email: "lien@example.com",
   resetPasswordLink: `${baseUrl}/reset-password/sample-token`,
 } as TeamInvitationEmailProps;
 

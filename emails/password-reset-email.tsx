@@ -1,10 +1,12 @@
-import { Section, Text } from "@react-email/components";
 import { getAppIdentity } from "@recommand/lib/app-identity";
 import {
-  Button,
-  EmailLayout,
+  EmailAction,
   EmailHeading,
-  InfoSection,
+  EmailLayout,
+  EmailLink,
+  EmailNote,
+  EmailStatus,
+  EmailText,
   baseUrl,
 } from "./components/shared";
 import { fallbackT, type TranslationFunction } from "@core/lib/translations";
@@ -19,31 +21,35 @@ export const PasswordResetEmail = ({
   firstName,
   resetPasswordLink,
   t = fallbackT,
-}: PasswordResetEmailProps) => (
-  <EmailLayout preview={t`Reset your ${getAppIdentity().name} password`} t={t}>
-    <EmailHeading>{t`Reset your password`}</EmailHeading>
-    <Text className="mb-4">{firstName ? t`Hello ${firstName},` : t`Hello,`}</Text>
-    <Text className="mb-4">
-      {t`We received a request to reset your password for your ${getAppIdentity().name} account.`}
-    </Text>
-    <Section className="my-6 text-center">
-      <Button variant="primary" href={resetPasswordLink}>
+}: PasswordResetEmailProps) => {
+  const appName = getAppIdentity().name;
+  return (
+    <EmailLayout
+      preview={t`Reset your ${appName} password`}
+      reason={t`You receive this email because a password reset was requested for your ${appName} account.`}
+      t={t}
+    >
+      <EmailStatus tone="outline">{t`Password reset`}</EmailStatus>
+      <EmailHeading>{t`Reset your ${appName} password`}</EmailHeading>
+      <EmailText>
+        {firstName
+          ? t`Hello ${firstName}, we received a request to reset your password for your ${appName} account.`
+          : t`Hello, we received a request to reset your password for your ${appName} account.`}
+      </EmailText>
+      <EmailAction href={resetPasswordLink} note={t`The link expires after 1 hour for security reasons`}>
         {t`Reset password`}
-      </Button>
-    </Section>
-    <InfoSection>
-      <Text className="my-1 text-sm">
-        {t`This link will expire in 1 hour for security reasons.`}
-      </Text>
-      <Text className="my-1 text-sm">
-        {t`If you didn't request this, you can safely ignore this email.`}
-      </Text>
-    </InfoSection>
-  </EmailLayout>
-);
+      </EmailAction>
+      <EmailNote>
+        {t`If you didn't request this, you can safely ignore this email.`}{" "}
+        {t`If the button does not work, copy this link:`}{" "}
+        <EmailLink href={resetPasswordLink}>{resetPasswordLink}</EmailLink>
+      </EmailNote>
+    </EmailLayout>
+  );
+};
 
 PasswordResetEmail.PreviewProps = {
-  firstName: "Max",
+  firstName: "Lien",
   resetPasswordLink: `${baseUrl}/reset-password/sample-token`,
 } as PasswordResetEmailProps;
 

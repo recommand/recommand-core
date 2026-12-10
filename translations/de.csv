@@ -416,3 +416,132 @@ Türkçe,Türkisch
 日本語,Japanisch
 Delete this team,Dieses Team löschen
 Are you sure you want to delete the team "{0}"? Its setup has not been finished yet. This action cannot be undone.,Möchten Sie das Team „{0}“ wirklich löschen? Seine Einrichtung ist noch nicht abgeschlossen. Diese Aktion kann nicht rückgängig gemacht werden.
+Log in,Anmelden
+Enter your email below to log in to your account.,Geben Sie unten Ihre E-Mail-Adresse ein, um sich bei Ihrem Konto anzumelden.
+Enter your email below to create your account.,Geben Sie unten Ihre E-Mail-Adresse ein, um Ihr Konto zu erstellen.
+Create your account,Konto erstellen
+Email and password,E-Mail-Adresse und Passwort
+We send a confirmation link,Wir senden einen Bestätigungslink
+Getting started · {0} steps,Erste Schritte · {0} Schritte
+Confirming your email,Ihre E-Mail-Adresse wird bestätigt
+Email confirmed,E-Mail-Adresse bestätigt
+Your email address is confirmed and you are signed in. Next, set up your account.,Ihre E-Mail-Adresse ist bestätigt und Sie sind angemeldet. Richten Sie jetzt Ihr Konto ein.
+Confirmation failed,Bestätigung fehlgeschlagen
+Create a new account,Neues Konto erstellen
+Invalid link,Ungültiger Link
+1 invite is waiting to be accepted,1 Einladung wartet auf Annahme
+1 person · permissions apply to every company in this team,1 Person · Berechtigungen gelten für alle Unternehmen in diesem Team
+API access,API-Zugriff
+API key revoked,API-Schlüssel widerrufen
+API keys belong to a team and reach everything in it. Keys you created stop working when you leave the team\, so give integrations keys of their own.,API-Schlüssel gehören zu einem Team und haben Zugriff auf alles darin. Von Ihnen erstellte Schlüssel funktionieren nicht mehr\, wenn Sie das Team verlassen. Geben Sie Integrationen daher eigene Schlüssel.
+API keys,API-Schlüssel
+Active,Aktiv
+Audit log,Audit-Log
+Basic auth with key ID and secret · each key reaches everything of its team,Basic Auth mit Schlüssel-ID und Secret · jeder Schlüssel hat Zugriff auf alles in seinem Team
+Basic auth,Basic Auth
+Billing,Abrechnung
+Copied to clipboard,In die Zwischenablage kopiert
+Copy team ID,Team-ID kopieren
+Copy the secret now,Secret jetzt kopieren
+Copy,Kopieren
+Create API key,API-Schlüssel erstellen
+Create a new key\, move the integration over\, then revoke the old one.,Erstellen Sie einen neuen Schlüssel\, stellen Sie die Integration darauf um und widerrufen Sie dann den alten.
+Create key,Schlüssel erstellen
+Created,Erstellt
+Current,Aktuell
+Delete team,Team löschen
+Details,Details
+Developer,Entwickler
+Edit team,Team bearbeiten
+Edit,Bearbeiten
+Email not verified,E-Mail-Adresse nicht verifiziert
+Email verified,E-Mail-Adresse verifiziert
+Expired,Abgelaufen
+Expires {0},Läuft ab am {0}
+Expires,Läuft ab
+Failed to revoke API key,API-Schlüssel konnte nicht widerrufen werden
+Failed to update team: {0},Team konnte nicht aktualisiert werden: {0}
+Give each key a name that says which system uses it. The secret is shown once\, right after you create the key.,Geben Sie jedem Schlüssel einen Namen\, aus dem hervorgeht\, welches System ihn verwendet. Das Secret wird nur einmal angezeigt\, direkt nachdem Sie den Schlüssel erstellt haben.
+Good practice,Bewährte Vorgehensweise
+How your integrations authenticate,Wie sich Ihre Integrationen authentifizieren
+I have stored it,Ich habe es gespeichert
+Invite member,Mitglied einladen
+Invite,Einladen
+Invited,Eingeladen
+It is shown once. Store it in your secret manager. Lost it? Create a new key and revoke this one.,Es wird nur einmal angezeigt. Speichern Sie es in Ihrem Secret-Manager. Verloren? Erstellen Sie einen neuen Schlüssel und widerrufen Sie diesen.
+JWT token,JWT-Token
+Joined,Beigetreten
+Keep secrets out of code,Secrets nicht im Code ablegen
+Key ID copied to clipboard,Schlüssel-ID in die Zwischenablage kopiert
+Key ID,Schlüssel-ID
+Key created,Schlüssel erstellt
+Key name or ID,Schlüsselname oder ID
+Key,Schlüssel
+Last used,Zuletzt verwendet
+Manage API keys,API-Schlüssel verwalten
+Manage,Verwalten
+Member,Mitglied
+Members,Mitglieder
+Notifications,Benachrichtigungen
+One key per system,Ein Schlüssel pro System
+Permissions,Berechtigungen
+Removes the team and everything in it,Entfernt das Team und alles darin
+Requests with "{0}" stop working immediately. This cannot be undone.,Anfragen mit „{0}“ funktionieren ab sofort nicht mehr. Dies kann nicht rückgängig gemacht werden.
+Revoke API key,API-Schlüssel widerrufen
+Revoke one integration without touching the others.,Widerrufen Sie eine Integration\, ohne die anderen zu beeinträchtigen.
+Revoke,Widerrufen
+Rotate keys,Schlüssel rotieren
+Scopes,Scopes
+Search members,Mitglieder suchen
+Settings,Einstellungen
+Shown on PDFs rendered for this team,Wird auf PDFs angezeigt\, die für dieses Team erstellt werden
+Sign out,Abmelden
+Sign-in and security,Anmeldung und Sicherheit
+Someone without an account gets an email to set a password. Members start without permissions; grant them under Manage.,Personen ohne Konto erhalten eine E-Mail\, um ein Passwort festzulegen. Mitglieder starten ohne Berechtigungen; vergeben Sie diese unter „Verwalten“.
+Store the secret in a secret manager or an environment variable\, never in source control.,Speichern Sie das Secret in einem Secret-Manager oder einer Umgebungsvariable\, niemals in der Versionsverwaltung.
+Switch,Wechseln
+Team logo,Teamlogo
+Team updated,Team aktualisiert
+These settings apply to everyone in this team.,Diese Einstellungen gelten für alle in diesem Team.
+This view is not available yet. It is being built.,Diese Ansicht ist noch nicht verfügbar. Sie befindet sich im Aufbau.
+Try it,Ausprobieren
+Under construction,Im Aufbau
+Use at least 8 characters.,Verwenden Sie mindestens 8 Zeichen.
+Used to sign in with your email address,Wird für die Anmeldung mit Ihrer E-Mail-Adresse verwendet
+User ID {0},Benutzer-ID {0}
+What you may do is set per team by the people who manage it,Was Sie tun dürfen\, legen die Personen\, die das jeweilige Team verwalten\, pro Team fest
+You created {0} in {1},Sie haben {0} in {1} erstellt
+You have no active API keys in {0},Sie haben keine aktiven API-Schlüssel in {0}
+You,Sie
+Your email address is confirmed and you are signed in. Next\, set up your account.,Ihre E-Mail-Adresse ist bestätigt und Sie sind angemeldet. Richten Sie als Nächstes Ihr Konto ein.
+Your teams,Ihre Teams
+all scopes,alle Scopes
+every endpoint of this team,alle Endpunkte dieses Teams
+just now,gerade eben
+never,nie
+{0} by {1},{0} von {1}
+{0} invites are waiting to be accepted,{0} Einladungen warten auf Annahme
+{0} loses access to this team and their API keys for it stop working.,{0} verliert den Zugriff auf dieses Team\, und die zugehörigen API-Schlüssel funktionieren nicht mehr.
+{0} people · permissions apply to every company in this team,{0} Personen · Berechtigungen gelten für alle Unternehmen in diesem Team
+{0} · applies to everyone in this team,{0} · gilt für alle in diesem Team
+{0} · your personal settings\, across all teams,{0} · Ihre persönlichen Einstellungen\, teamübergreifend
+{0}–{1} of {2},{0}–{1} von {2}
+After 7 days\, ask your administrator to resend,Bitten Sie nach 7 Tagen Ihren Administrator\, die Einladung erneut zu senden
+Confirm your email address to start using {0},Bestätigen Sie Ihre E-Mail-Adresse\, um mit {0} zu starten
+Hello {0}\, thank you for signing up for {1}. Please confirm your email address to get started.,Hallo {0}\, vielen Dank für Ihre Registrierung bei {1}. Bitte bestätigen Sie Ihre E-Mail-Adresse\, um loszulegen.
+Hello {0}\, we received a request to reset your password for your {1} account.,Hallo {0}\, wir haben eine Anfrage zum Zurücksetzen des Passworts für Ihr {1}-Konto erhalten.
+Hello {0}\, you've been invited to join {1} on {2}. We've created an account for you; set a password to get started.,Hallo {0}\, Sie wurden eingeladen\, {1} auf {2} beizutreten. Wir haben ein Konto für Sie erstellt; legen Sie ein Passwort fest\, um loszulegen.
+Hello\, thank you for signing up for {0}. Please confirm your email address to get started.,Hallo\, vielen Dank für Ihre Registrierung bei {0}. Bitte bestätigen Sie Ihre E-Mail-Adresse\, um loszulegen.
+Hello\, we received a request to reset your password for your {0} account.,Hallo\, wir haben eine Anfrage zum Zurücksetzen des Passworts für Ihr {0}-Konto erhalten.
+Hello\, you've been invited to join {0} on {1}. We've created an account for you; set a password to get started.,Hallo\, Sie wurden eingeladen\, {0} auf {1} beizutreten. Wir haben ein Konto für Sie erstellt; legen Sie ein Passwort fest\, um loszulegen.
+If the button does not work\, copy this link:,Falls die Schaltfläche nicht funktioniert\, kopieren Sie diesen Link:
+In 7 days,In 7 Tagen
+Invitation,Einladung
+Invited by,Eingeladen von
+Password reset,Passwort zurücksetzen
+The link expires after 1 hour for security reasons,Aus Sicherheitsgründen läuft der Link nach 1 Stunde ab
+You receive this email because a password reset was requested for your {0} account.,Sie erhalten diese E-Mail\, weil für Ihr {0}-Konto das Zurücksetzen des Passworts angefordert wurde.
+You receive this email because someone invited you to a team on {0}.,Sie erhalten diese E-Mail\, weil jemand Sie in ein Team auf {0} eingeladen hat.
+You receive this email because someone invited {0} to a team on {1}.,Sie erhalten diese E-Mail\, weil jemand {0} in ein Team auf {1} eingeladen hat.
+You receive this email because this address was used to sign up for {0}.,Sie erhalten diese E-Mail\, weil diese Adresse für eine Registrierung bei {0} verwendet wurde.
+You're invited to {0},Sie wurden zu {0} eingeladen
