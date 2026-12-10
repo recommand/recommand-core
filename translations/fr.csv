@@ -434,7 +434,6 @@ Permissions updated,Autorisations mises à jour
 Permissions could not be loaded,Impossible de charger les permissions
 A key can only be created once it's clear which permissions it gets.,Une clé ne peut être créée qu'une fois connues les permissions qu'elle reçoit.
 Loading permissions...,Chargement des permissions...
-Allow,Autoriser
 An app,Une application
 App disconnected,Application déconnectée
 Apps you allowed to access your teams. Disconnect any app you no longer use.,Les applications que vous avez autorisées à accéder à vos équipes. Déconnectez celles que vous n'utilisez plus.
@@ -445,7 +444,6 @@ Disconnect,Déconnecter
 Disconnect {0},Déconnecter {0}
 Failed to disconnect the app,Impossible de déconnecter l'application
 Failed to load connected apps,Impossible de charger les applications connectées
-Identified by {0},Identifiée par {0}
 Last used {0},Utilisée pour la dernière fois le {0}
 No connected apps,Aucune application connectée
 Not used yet,Pas encore utilisée
@@ -453,15 +451,11 @@ Nothing can be granted in this team,Rien ne peut être accordé dans cette équi
 Only continue if you started this yourself,Ne continuez que si vous avez lancé cette demande vous-même
 Sign in again to continue,Reconnectez-vous pour continuer
 This app returns to a program on your own computer. Any program can claim to be this app.,Cette application revient vers un programme sur votre propre ordinateur. N'importe quel programme peut se faire passer pour cette application.
-These start unticked\, so {0} only gets them if you choose to: {1}.,Celles-ci ne sont pas cochées au départ\, {0} ne les obtient donc que si vous les choisissez : {1}.
 This request can't be handled,Cette demande ne peut pas être traitée
 Too many requests\, try again later,Trop de requêtes\, réessayez plus tard
-Unverified app,Application non vérifiée
 Back to {0},Retour à {0}
-You'll be sent back to {0},Vous serez redirigé vers {0}
 You're not a member of any team.,Vous n'êtes membre d'aucune équipe.
 {0} wants access to your teams,{0} souhaite accéder à vos équipes
-Choose what {0} can do,Choisissez ce que {0} peut faire
 Choose at least one permission,Choisissez au moins une autorisation
 Choose a permission for {0},Choisissez une autorisation pour {0}
 Choose at least one team,Choisissez au moins une équipe
@@ -476,3 +470,39 @@ Your team holds your companies\, API keys and members.,Votre équipe regroupe vo
 Teams hold companies\, keys and members,Les équipes regroupent entreprises\, clés et membres
 Failed to save the team name,Échec de l'enregistrement du nom de l'équipe
 Usually your company's name. You can change it later in team settings.,Généralement le nom de votre entreprise. Vous pourrez le modifier plus tard dans les paramètres de l'équipe.
+1 permission,1 autorisation
+API,API
+All {0} permissions,Les {0} autorisations
+All {0},Toutes ({0})
+Allow access to 1 team,Autoriser l'accès à 1 équipe
+Allow access to {0} teams,Autoriser l'accès à {0} équipes
+Allow access,Autoriser l'accès
+Authorize access,Autoriser l'accès
+Connecting an app,Connecter une application
+Connects to,Se connecte à
+Disconnect any time,Déconnectable à tout moment
+Identified by,Identifiée par
+MCP server,Serveur MCP
+No matching permissions,Aucune autorisation correspondante
+Nothing was shared with the app. Go back and try connecting again\, or contact the app's developer if this keeps happening.,Rien n'a été partagé avec l'application. Revenez en arrière et réessayez de la connecter\, ou contactez le développeur de l'application si le problème persiste.
+Off by default,Désactivée par défaut
+Only in the teams you pick\, and never beyond what you can do there yourself,Uniquement dans les équipes que vous choisissez\, et jamais au-delà de ce que vous pouvez y faire vous-même
+Permissions that are off by default start unticked\, so the app only gets them if you choose to. Open a group to choose per permission.,Les autorisations désactivées par défaut ne sont pas cochées au départ : l'application ne les obtient que si vous les choisissez. Ouvrez un groupe pour choisir autorisation par autorisation.
+Registered itself,Auto-enregistrée
+Returns you to,Vous renvoie vers
+Some permissions start off,Certaines autorisations sont désactivées au départ
+The app acts as you,L'application agit en votre nom
+The app only gets those if you tick them yourself,L'application ne les obtient que si vous les cochez vous-même
+This app registered itself\, so {0} hasn't checked its name. Only continue if you trust {1}.,Cette application s'est enregistrée elle-même : {0} n'a donc pas vérifié son nom. Ne continuez que si vous faites confiance à {1}.
+To change what an app can do\, disconnect it and connect it again.,Pour modifier ce qu'une application peut faire\, déconnectez-la puis reconnectez-la.
+Under Account → Connected apps. Access stops at once,Dans Compte → Applications connectées. L'accès s'arrête immédiatement
+What the app can do,Ce que l'application peut faire
+You can disconnect it any time under Account → Connected apps.,Vous pouvez la déconnecter à tout moment dans Compte → Applications connectées.
+{0} more groups,{0} groupes de plus
+{0} more,{0} de plus
+{0} of {1} permissions,{0} autorisations sur {1}
+{0} of {1},{0} sur {1}
+{0} off by default,{0} désactivée(s) par défaut
+{0} permissions,{0} autorisations
+· for AI assistants,· pour les assistants IA
+· for integrations and your own software,· pour les intégrations et vos propres logiciels

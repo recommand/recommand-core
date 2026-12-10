@@ -9,6 +9,7 @@ import { requireAuth } from "@core/lib/auth-middleware";
 import type { AuthorizationRequest } from "@core/lib/oauth/authorization-request";
 import { buildRedirect, parseAuthorizationRequest } from "@core/lib/oauth/authorization-request";
 import { isLoopbackRedirectUri } from "@core/lib/oauth/redirect-uri";
+import { apiResource, mcpResource } from "@core/lib/oauth/resource";
 import { getDelegablePermission } from "@core/lib/permissions";
 import { rateLimit, withRateLimitHeaders } from "@core/lib/rate-limit";
 import { withTranslation } from "@core/lib/translation-middleware";
@@ -67,6 +68,7 @@ const consentTeamSchema = z
 const consentSchema = z
   .object({
     client: consentClientSchema,
+    connectsTo: z.array(z.enum(["api", "mcp"])).openapi({ description: "What the app's tokens will be for: the API, the MCP server, or both." }),
     isLoopbackRedirect: z.boolean().openapi({ description: "Whether the user returns to a program on their own computer." }),
     permissions: z.array(consentPermissionSchema),
     redirectHost: z.string(),
@@ -160,6 +162,11 @@ const _getAuthorization = server.get(
             name: request.client.name,
             uri: request.client.clientUri,
           },
+          // Without a `resource`, tokens are meant for the API
+          connectsTo: [
+            ...(request.resources.length === 0 || request.resources.includes(apiResource()) ? (["api"] as const) : []),
+            ...(request.resources.includes(mcpResource()) ? (["mcp"] as const) : []),
+          ],
           // Any program on the user's computer can listen on a local port and claim to be the client
           isLoopbackRedirect: isLoopbackRedirectUri(request.redirectUri),
           permissions: request.permissionIds.map((permissionId) => {

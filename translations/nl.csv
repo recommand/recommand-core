@@ -434,7 +434,6 @@ Permissions updated,Rechten bijgewerkt
 Permissions could not be loaded,Rechten konden niet worden geladen
 A key can only be created once it's clear which permissions it gets.,Een sleutel kan pas worden aangemaakt als duidelijk is welke rechten hij krijgt.
 Loading permissions...,Rechten laden...
-Allow,Toestaan
 An app,Een app
 App disconnected,App losgekoppeld
 Apps you allowed to access your teams. Disconnect any app you no longer use.,Apps die je toegang hebt gegeven tot je teams. Koppel apps los die je niet meer gebruikt.
@@ -445,7 +444,6 @@ Disconnect,Loskoppelen
 Disconnect {0},{0} loskoppelen
 Failed to disconnect the app,Kon de app niet loskoppelen
 Failed to load connected apps,Kon de gekoppelde apps niet laden
-Identified by {0},Geïdentificeerd door {0}
 Last used {0},Laatst gebruikt op {0}
 No connected apps,Geen gekoppelde apps
 Not used yet,Nog niet gebruikt
@@ -453,15 +451,11 @@ Nothing can be granted in this team,In dit team kan niets worden toegekend
 Only continue if you started this yourself,Ga alleen verder als je dit zelf hebt gestart
 Sign in again to continue,Log opnieuw in om verder te gaan
 This app returns to a program on your own computer. Any program can claim to be this app.,Deze app keert terug naar een programma op je eigen computer. Elk programma kan zich als deze app voordoen.
-These start unticked\, so {0} only gets them if you choose to: {1}.,Deze staan eerst niet aangevinkt\, dus {0} krijgt ze alleen als je ervoor kiest: {1}.
 This request can't be handled,Dit verzoek kan niet worden verwerkt
 Too many requests\, try again later,Te veel verzoeken\, probeer het later opnieuw
-Unverified app,Niet-geverifieerde app
 Back to {0},Terug naar {0}
-You'll be sent back to {0},Je wordt teruggestuurd naar {0}
 You're not a member of any team.,Je bent geen lid van een team.
 {0} wants access to your teams,{0} wil toegang tot je teams
-Choose what {0} can do,Kies wat {0} mag doen
 Choose at least one permission,Kies minstens één machtiging
 Choose a permission for {0},Kies een machtiging voor {0}
 Choose at least one team,Kies minstens één team
@@ -476,3 +470,39 @@ Your team holds your companies\, API keys and members.,Je team bevat je bedrijve
 Teams hold companies\, keys and members,Teams bevatten bedrijven\, sleutels en leden
 Failed to save the team name,Teamnaam opslaan mislukt
 Usually your company's name. You can change it later in team settings.,Meestal de naam van je bedrijf. Je kunt dit later wijzigen in de teaminstellingen.
+1 permission,1 machtiging
+API,API
+All {0} permissions,Alle {0} machtigingen
+All {0},Alle {0}
+Allow access to 1 team,Toegang geven tot 1 team
+Allow access to {0} teams,Toegang geven tot {0} teams
+Allow access,Toegang geven
+Authorize access,Toegang verlenen
+Connecting an app,Een app koppelen
+Connects to,Maakt verbinding met
+Disconnect any time,Altijd los te koppelen
+Identified by,Geïdentificeerd door
+MCP server,MCP-server
+No matching permissions,Geen overeenkomende machtigingen
+Nothing was shared with the app. Go back and try connecting again\, or contact the app's developer if this keeps happening.,Er is niets met de app gedeeld. Ga terug en probeer opnieuw te koppelen\, of neem contact op met de ontwikkelaar van de app als dit blijft gebeuren.
+Off by default,Standaard uit
+Only in the teams you pick\, and never beyond what you can do there yourself,Alleen in de teams die je kiest\, en nooit meer dan je daar zelf mag
+Permissions that are off by default start unticked\, so the app only gets them if you choose to. Open a group to choose per permission.,Machtigingen die standaard uit staan\, zijn eerst niet aangevinkt\, dus de app krijgt ze alleen als je ervoor kiest. Open een groep om per machtiging te kiezen.
+Registered itself,Zelf geregistreerd
+Returns you to,Stuurt je terug naar
+Some permissions start off,Sommige machtigingen staan eerst uit
+The app acts as you,De app handelt namens jou
+The app only gets those if you tick them yourself,De app krijgt die alleen als je ze zelf aanvinkt
+This app registered itself\, so {0} hasn't checked its name. Only continue if you trust {1}.,Deze app heeft zichzelf geregistreerd\, dus {0} heeft de naam niet gecontroleerd. Ga alleen verder als je {1} vertrouwt.
+To change what an app can do\, disconnect it and connect it again.,Wil je aanpassen wat een app mag doen? Koppel de app dan los en opnieuw.
+Under Account → Connected apps. Access stops at once,Via Account → Gekoppelde apps. De toegang stopt meteen
+What the app can do,Wat de app mag doen
+You can disconnect it any time under Account → Connected apps.,Je kunt de app altijd loskoppelen via Account → Gekoppelde apps.
+{0} more groups,Nog {0} groepen
+{0} more,Nog {0}
+{0} of {1} permissions,{0} van {1} machtigingen
+{0} of {1},{0} van {1}
+{0} off by default,{0} standaard uit
+{0} permissions,{0} machtigingen
+· for AI assistants,· voor AI-assistenten
+· for integrations and your own software,· voor integraties en je eigen software

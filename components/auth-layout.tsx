@@ -22,16 +22,20 @@ const languagesClient = rc<Languages>('core');
 export function AuthLayout({
   children,
   activeStep,
-  wide = false,
+  asideContent,
+  width = 'narrow',
   showAside = true,
 }: {
   children: ReactNode;
   activeStep?: number;
-  /** Room for wider content, such as the onboarding steps, next to the panel. */
-  wide?: boolean;
+  /** What the panel shows instead of the sign-up steps, such as an <AuthAsideCard>. */
+  asideContent?: ReactNode;
+  /** Room for wider content: `medium` for a longer form, `wide` for content such as the onboarding steps. */
+  width?: 'narrow' | 'medium' | 'wide';
   /** Leave out the panel, for pages that are not part of signing up. */
   showAside?: boolean;
 }) {
+  const wide = width !== 'narrow';
   const configuredAside = useUIConfig<AuthAsideUIConfig | null>(AUTH_ASIDE_UI_CONFIG, null);
   const aside = showAside ? configuredAside : null;
   const logoSrc = useUIConfig<string | undefined>('auth.logo-src', undefined);
@@ -47,7 +51,7 @@ export function AuthLayout({
             : 'lg:grid lg:grid-cols-[minmax(0,620px)_minmax(0,1fr)]')
       )}
     >
-      {aside && <AuthAside config={aside} activeStep={activeStep} />}
+      {aside && <AuthAside config={aside} activeStep={activeStep} content={asideContent} />}
       {/* Wide pages, such as the plans, keep less room around them so they fit the screen when they can. */}
       <main
         className={cn(
@@ -56,7 +60,12 @@ export function AuthLayout({
         )}
       >
         <LanguageSwitch className="absolute top-6 right-6 lg:top-10 lg:right-10" />
-        <div className={cn('flex w-full flex-col gap-6', wide ? 'max-w-[780px]' : 'max-w-[380px]')}>
+        <div
+          className={cn(
+            'flex w-full flex-col gap-6',
+            { medium: 'max-w-[560px]', narrow: 'max-w-[380px]', wide: 'max-w-[780px]' }[width]
+          )}
+        >
           <div className={cn('flex', aside ? 'lg:hidden' : 'justify-center')}>
             <AppLogo src={logoSrc} className={aside ? 'h-8 w-auto' : 'h-10 w-auto'} />
           </div>
@@ -67,7 +76,15 @@ export function AuthLayout({
   );
 }
 
-function AuthAside({ config, activeStep }: { config: AuthAsideUIConfig; activeStep?: number }) {
+function AuthAside({
+  config,
+  activeStep,
+  content,
+}: {
+  config: AuthAsideUIConfig;
+  activeStep?: number;
+  content?: ReactNode;
+}) {
   const logo = appIdentity.sidebarLogo;
   return (
     <aside className="relative hidden overflow-hidden bg-sidebar lg:sticky lg:top-0 lg:block lg:h-svh">
@@ -81,7 +98,7 @@ function AuthAside({ config, activeStep }: { config: AuthAsideUIConfig; activeSt
           <span className="font-title text-xl text-sidebar-foreground">{appIdentity.name}</span>
         )}
       </div>
-      {activeStep !== undefined && <GettingStartedSteps activeStep={activeStep} />}
+      {content ?? (activeStep !== undefined && <GettingStartedSteps activeStep={activeStep} />)}
       {config.links && config.links.length > 0 && (
         <nav className="absolute bottom-8 left-8 flex gap-5 bg-sidebar px-4 py-3">
           {config.links.map((link) => (
@@ -111,10 +128,7 @@ function GettingStartedSteps({ activeStep }: { activeStep: number }) {
   ];
 
   return (
-    <div className="absolute top-1/2 left-8 flex w-[420px] max-w-[calc(100%-4rem)] -translate-y-1/2 flex-col gap-6 border border-sidebar-border bg-sidebar p-6">
-      <div className="text-micro font-semibold tracking-wide text-sidebar-muted-foreground uppercase">
-        {t`Getting started · ${steps.length} steps`}
-      </div>
+    <AuthAsideCard title={t`Getting started · ${steps.length} steps`}>
       <ol className="flex flex-col gap-6">
         {steps.map((step, index) => {
           const isActive = index === activeStep;
@@ -151,6 +165,16 @@ function GettingStartedSteps({ activeStep }: { activeStep: number }) {
           );
         })}
       </ol>
+    </AuthAsideCard>
+  );
+}
+
+/** A card in the middle of the panel beside the sign-in pages, which pages fill through `asideContent`. */
+export function AuthAsideCard({ title, children }: { title: ReactNode; children: ReactNode }) {
+  return (
+    <div className="absolute top-1/2 left-8 flex w-[420px] max-w-[calc(100%-4rem)] -translate-y-1/2 flex-col gap-6 border border-sidebar-border bg-sidebar p-6">
+      <div className="text-micro font-semibold tracking-wide text-sidebar-muted-foreground uppercase">{title}</div>
+      {children}
     </div>
   );
 }

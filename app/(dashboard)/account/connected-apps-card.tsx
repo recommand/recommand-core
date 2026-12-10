@@ -5,18 +5,106 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@core
 import { toast } from "@core/components/ui/sonner";
 import { useDateFormat } from "@core/hooks/use-date-format";
 import { useTranslation } from "@core/hooks/use-translation";
+import { groupPermissions, splitFolded } from "@core/lib/permission-groups";
+import { cn } from "@core/lib/utils";
 import { rc } from "@recommand/lib/client";
 import { stringifyActionFailure } from "@recommand/lib/utils";
+import { ChevronRight } from "lucide-react";
 import type { FunctionComponent } from "react";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
 const client = rc<OAuthConnectedApps>("core");
+
+type ConnectedPermission = { delegation: "all" | "opt_in"; id: string; name: string; resource: string | null };
 
 type ConnectedApp = {
   client: { host: string | null; id: string; name: string | null; uri: string | null };
   connectedAt: string;
   lastUsedAt: string | null;
-  teams: { id: string; name: string; permissions: { id: string; name: string }[] }[];
+  teams: { id: string; name: string; permissions: ConnectedPermission[] }[];
+};
+
+const FOLD_AFTER = 3;
+
+/** What an app holds in one team: a count, and per resource the permissions when opened. */
+const TeamAccess: FunctionComponent<{ permissions: ConnectedPermission[]; teamName: string }> = ({ permissions, teamName }) => {
+  const { language, t } = useTranslation();
+  const [isOpen, setIsOpen] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+
+  const resourceName = (resource: string) => (resource ? t(resource) : t`Other`);
+  const groups = groupPermissions(permissions, resourceName, language);
+  const { folded, visible } = showAll ? { folded: [], visible: groups } : splitFolded(groups, FOLD_AFTER);
+  const optInCount = permissions.filter((permission) => permission.delegation === "opt_in").length;
+
+  return (
+    <div className="flex flex-col overflow-hidden rounded-md border border-border">
+      <button
+        aria-expanded={isOpen}
+        className={cn(
+          "flex items-center gap-3 px-3.5 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          isOpen && "border-b border-border bg-muted"
+        )}
+        onClick={() => setIsOpen(!isOpen)}
+        type="button"
+      >
+        <span className="min-w-0 grow text-[13px] font-semibold break-words text-foreground">{teamName}</span>
+
+        <span className="shrink-0 text-[13px] text-foreground/80">
+          {permissions.length === 1 ? t`1 permission` : t`${permissions.length} permissions`}
+
+          {optInCount > 0 ? (
+            <>
+              {" · "}
+              <span className="text-warning-foreground">{t`${optInCount} off by default`}</span>
+            </>
+          ) : null}
+        </span>
+
+        <ChevronRight className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-90")} />
+      </button>
+
+      {isOpen ? (
+        <dl className="flex flex-col px-3.5 pt-1 pb-1.5">
+          {visible.map((group, index) => (
+            <div
+              className={cn(
+                "flex flex-col gap-1 py-2 sm:flex-row sm:gap-3",
+                (index < visible.length - 1 || folded.length > 0) && "border-b border-border"
+              )}
+              key={group.resource}
+            >
+              <dt className="shrink-0 text-[13px] font-medium text-foreground sm:w-[150px]">{resourceName(group.resource)}</dt>
+
+              <dd className="grow basis-0 text-[13px] text-foreground/80">
+                {group.permissions.map((permission, permissionIndex) => (
+                  <Fragment key={permission.id}>
+                    {permissionIndex > 0 ? ", " : null}
+
+                    <span className={cn(permission.delegation === "opt_in" && "font-medium text-warning-foreground")}>{t(permission.name)}</span>
+                  </Fragment>
+                ))}
+              </dd>
+            </div>
+          ))}
+
+          {folded.length > 0 ? (
+            <button
+              className="flex flex-col gap-1 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:gap-3"
+              onClick={() => setShowAll(true)}
+              type="button"
+            >
+              <span className="shrink-0 text-[13px] font-semibold text-primary sm:w-[150px]">{t`${folded.length} more groups`}</span>
+
+              <span className="grow basis-0 text-[13px] text-muted-foreground">
+                {folded.map((group) => resourceName(group.resource)).join(", ")}
+              </span>
+            </button>
+          ) : null}
+        </dl>
+      ) : null}
+    </div>
+  );
 };
 
 export const ConnectedAppsCard: FunctionComponent = () => {
@@ -69,51 +157,65 @@ export const ConnectedAppsCard: FunctionComponent = () => {
         <CardDescription>{t`Apps you allowed to access your teams. Disconnect any app you no longer use.`}</CardDescription>
       </CardHeader>
 
-      <CardContent>
+      <CardContent className="flex flex-col">
         {apps.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t`No connected apps`}</p>
         ) : (
-          <ul className="divide-y">
-            {apps.map((app) => (
-              <li className="flex flex-wrap items-center justify-between gap-4 py-3" key={app.client.id}>
-                <div className="space-y-1">
-                  <div className="font-medium">{appName(app)}</div>
+          <>
+            <ul className="flex flex-col">
+              {apps.map((app) => (
+                <li className="flex flex-col gap-3 border-t border-border py-4" key={app.client.id}>
+                  <div className="flex items-center gap-3">
+                    <span
+                      aria-hidden
+                      className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-[15px] font-semibold text-primary-foreground"
+                    >
+                      {appName(app).charAt(0).toUpperCase()}
+                    </span>
 
-                  <div className="text-sm text-muted-foreground">
-                    {app.client.host ? <>{t`Identified by ${app.client.host}`} · </> : null}
+                    <div className="flex min-w-0 grow basis-0 flex-col gap-0.5">
+                      <span className="truncate text-sm font-semibold text-foreground">{appName(app)}</span>
 
-                    {t`Connected ${formatDateTime(app.connectedAt)}`} ·{" "}
-                    {app.lastUsedAt ? t`Last used ${formatDateTime(app.lastUsedAt)}` : t`Not used yet`}
+                      <span className="text-xs text-muted-foreground">
+                        {app.client.host ? (
+                          <span className="font-mono break-all text-foreground/80">{app.client.host}</span>
+                        ) : (
+                          t`Registered itself`
+                        )}
+                        {" · "}
+                        {app.lastUsedAt ? t`Last used ${formatDateTime(app.lastUsedAt)}` : t`Not used yet`}
+                        {" · "}
+                        {t`Connected ${formatDateTime(app.connectedAt)}`}
+                      </span>
+                    </div>
+
+                    <ConfirmDialog
+                      confirmButtonText={t`Disconnect`}
+                      description={t`${appName(app)} will lose access to your teams right away.`}
+                      onConfirm={() => disconnect(app.client.id)}
+                      title={t`Disconnect ${appName(app)}`}
+                      trigger={
+                        <Button size="sm" variant="destructive">
+                          {t`Disconnect`}
+                        </Button>
+                      }
+                      variant="destructive"
+                    />
                   </div>
 
-                  <ul className="text-sm">
+                  <div className="flex flex-col gap-2 sm:pl-11">
                     {app.teams.map((team) => (
-                      <li key={team.id}>
-                        <span className="font-medium">{team.name}</span>:{" "}
-                        {/* Sorted as they read, in the user's language */}
-                        {team.permissions
-                          .map((permission) => t(permission.name))
-                          .toSorted((a, b) => a.localeCompare(b))
-                          .join(", ")}
-                      </li>
+                      <TeamAccess key={team.id} permissions={team.permissions} teamName={team.name} />
                     ))}
-                  </ul>
-                </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
 
-                <ConfirmDialog
-                  confirmButtonText={t`Disconnect`}
-                  description={t`${appName(app)} will lose access to your teams right away.`}
-                  onConfirm={() => disconnect(app.client.id)}
-                  title={t`Disconnect ${appName(app)}`}
-                  trigger={
-                    <Button size="sm" variant="outline">
-                      {t`Disconnect`}
-                    </Button>
-                  }
-                />
-              </li>
-            ))}
-          </ul>
+            <p className="border-t border-border pt-3.5 text-xs text-muted-foreground">
+              {t`To change what an app can do, disconnect it and connect it again.`}
+            </p>
+          </>
         )}
       </CardContent>
     </Card>

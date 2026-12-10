@@ -2,6 +2,7 @@ import { Checkbox } from "@core/components/ui/checkbox";
 import { Label } from "@core/components/ui/label";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@core/components/ui/tooltip";
 import { useTranslation } from "@core/hooks/use-translation";
+import { actionRank } from "@core/lib/permission-groups";
 import { Loader2 } from "lucide-react";
 import type { FunctionComponent } from "react";
 
@@ -14,13 +15,6 @@ type Props = {
   pendingIds?: string[];
   permissions: KeyPermission[];
   selectedIds: string[];
-};
-
-// Within a resource, reading comes first, then changing, the other actions, and deleting last
-const actionRank = (permissionId: string) => {
-  const action = permissionId.slice(permissionId.lastIndexOf(".") + 1);
-
-  return { delete: 3, read: 0, write: 1 }[action] ?? 2;
 };
 
 /** The permissions a key or member can hold, as checkboxes grouped per resource. */

@@ -65,7 +65,7 @@ export default function Onboarding({ step }: { step: OnboardingStep }) {
   const deleteTeamButton = step.scope === "team" && !isSigningUp ? <DeleteOnboardingTeamButton /> : null;
 
   return (
-    <AuthLayout activeStep={activeStep} wide showAside={isSigningUp}>
+    <AuthLayout activeStep={activeStep} width="wide" showAside={isSigningUp}>
       <AuthHeading
         eyebrow={isSigningUp ? t`Step ${String(activeStep + 1).padStart(2, "0")} of ${String(totalSteps).padStart(2, "0")}` : undefined}
         title={t(step.title)}

@@ -88,6 +88,14 @@ describe("showing the consent screen", () => {
     expect((await show({ ...request, redirect_uri: "http://127.0.0.1:4567/callback" })).body.consent.isLoopbackRedirect).toBe(true);
   });
 
+  test("tells what the app connects to, the API when it names no resource", async () => {
+    expect((await show()).body.consent.connectsTo).toEqual(["api"]);
+    expect((await show({ ...request, resource: "https://recommand.example.com/mcp" })).body.consent.connectsTo).toEqual(["mcp"]);
+    const both = `${new URLSearchParams(request)}&resource=${encodeURIComponent("https://recommand.example.com/api")}&resource=${encodeURIComponent("https://recommand.example.com/mcp")}`;
+    const response = await app.request(`/oauth/authorize?${both}`, { headers: await cookie() });
+    expect(((await response.json()) as any).consent.connectsTo).toEqual(["api", "mcp"]);
+  });
+
   test("offers the user's own teams, also to an admin", async () => {
     const { body } = await show();
     expect(body.consent).toMatchObject({

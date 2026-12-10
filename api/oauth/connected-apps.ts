@@ -23,8 +23,10 @@ const connectedAppClientSchema = z
 
 const connectedAppPermissionSchema = z
   .object({
+    delegation: z.enum(["all", "opt_in"]).openapi({ description: "`opt_in` permissions are only granted when the user ticks them." }),
     id: z.string(),
     name: z.string(),
+    resource: z.string().nullable(),
   })
   .openapi({ ref: "ConnectedAppPermission" });
 
@@ -79,10 +81,16 @@ const _getConnectedApps = server.get(
             id: team.id,
             name: team.name,
             // A permission that is no longer delegable was already taken from the grant
-            permissions: team.permissionIds.map((permissionId) => ({
-              id: permissionId,
-              name: getDelegablePermission(permissionId)?.name ?? permissionId,
-            })),
+            permissions: team.permissionIds.map((permissionId) => {
+              const permission = getDelegablePermission(permissionId);
+
+              return {
+                delegation: permission?.delegation === "opt_in" ? ("opt_in" as const) : ("all" as const),
+                id: permissionId,
+                name: permission?.name ?? permissionId,
+                resource: permission?.resource ?? null,
+              };
+            }),
           })),
         })),
       })

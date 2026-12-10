@@ -82,7 +82,7 @@ describe("listing connected apps", () => {
     expect(body.apps).toMatchObject([
       {
         client: { host: "cli.example.com", id: "https://cli.example.com/client.json", name: null },
-        teams: [{ id: "two", name: "Two", permissions: [{ id: "test.read", name: "Read" }] }],
+        teams: [{ id: "two", name: "Two", permissions: [{ delegation: "all", id: "test.read", name: "Read", resource: null }] }],
       },
       {
         client: { host: null, id: "dcr_app", name: "Example" },
@@ -90,11 +90,11 @@ describe("listing connected apps", () => {
           {
             id: "one",
             permissions: [
-              { id: "test.read", name: "Read" },
-              { id: "test.write", name: "Write" },
+              { delegation: "all", id: "test.read", name: "Read", resource: null },
+              { delegation: "all", id: "test.write", name: "Write", resource: null },
             ],
           },
-          { id: "two", permissions: [{ id: "test.read", name: "Read" }] },
+          { id: "two", permissions: [{ delegation: "all", id: "test.read", name: "Read", resource: null }] },
         ],
       },
     ]);
@@ -119,11 +119,11 @@ describe("listing connected apps", () => {
             id: "one",
             name: "One",
             permissions: [
-              { id: "test.read", name: "Read" },
-              { id: "test.write", name: "Write" },
+              { delegation: "all", id: "test.read", name: "Read", resource: null },
+              { delegation: "all", id: "test.write", name: "Write", resource: null },
             ],
           },
-          { id: "two", name: "Two", permissions: [{ id: "test.read", name: "Read" }] },
+          { id: "two", name: "Two", permissions: [{ delegation: "all", id: "test.read", name: "Read", resource: null }] },
         ],
       },
     ]);
