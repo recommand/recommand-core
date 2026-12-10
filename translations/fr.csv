@@ -1,5 +1,4 @@
 Login,Connexion
-Enter your email below to login to your account,Entrez votre adresse e-mail ci-dessous pour vous connecter
 Email,E-mail
 Password,Mot de passe
 Forgot your password?,Mot de passe oublié ?
@@ -7,9 +6,6 @@ Don't have an account?,Vous n'avez pas de compte ?
 Sign up,S'inscrire
 Login failed,Échec de la connexion
 An unexpected error occurred,Une erreur inattendue s'est produite
-Logout,Déconnexion
-Logged out successfully,Déconnecté avec succès
-Failed to log out,Échec de la déconnexion
 Save,Enregistrer
 Cancel,Annuler
 Delete,Supprimer
@@ -19,25 +15,16 @@ Team,Équipe
 Change password,Changer le mot de passe
 Failed to send reset link,Échec de l'envoi du lien
 Confirm your email address,Confirmez votre adresse e-mail
-Reset your password,Réinitialisez votre mot de passe
 New password,Nouveau mot de passe
 Reset password,Réinitialiser le mot de passe
 Send reset link,Envoyer le lien
 Confirm your email,Confirmez votre e-mail
-Hello {0}\,,Bonjour {0}\,
-Thank you for signing up for {0}. Please confirm your email address to get started.,Merci de vous être inscrit sur {0}. Veuillez confirmer votre adresse e-mail pour commencer.
 Confirm email address,Confirmer l'adresse e-mail
 If you didn't create an account\, you can safely ignore this email.,Si vous n'avez pas créé de compte\, vous pouvez ignorer cet e-mail.
 Reset your {0} password,Réinitialisez votre mot de passe {0}
-We received a request to reset your password for your {0} account.,Nous avons reçu une demande de réinitialisation de votre mot de passe {0}.
-This link will expire in 1 hour for security reasons.,Ce lien expirera dans 1 heure pour des raisons de sécurité.
 If you didn't request this\, you can safely ignore this email.,Si vous n'avez pas fait cette demande\, vous pouvez ignorer cet e-mail.
 You've been invited to join {0} on {1},Vous avez été invité à rejoindre {0} sur {1}
-You're invited,Vous êtes invité
-You've been invited to join {0} on {1}. We've created an account for you.,Vous avez été invité à rejoindre {0} sur {1}. Nous avons créé un compte pour vous.
 Set your password,Définissez votre mot de passe
-This invitation will expire in 7 days.,Cette invitation expirera dans 7 jours.
-After that\, ask your team administrator to resend the invitation.,Après cela\, demandez à votre administrateur d'équipe de renvoyer l'invitation.
 User not found,Utilisateur introuvable
 Unauthorized,Non autorisé
 Internal server error,Erreur interne du serveur
@@ -68,7 +55,6 @@ Please check your email and click the confirmation link to activate your account
 Sending...,Envoi...
 Resend confirmation email,Renvoyer l'e-mail de confirmation
 Already have an account?,Vous avez déjà un compte ?
-Enter your email below to create your account,Entrez votre e-mail ci-dessous pour créer votre compte
 Reset link sent,Lien de réinitialisation envoyé
 A password reset link has been sent to your email address. Please check your inbox and follow the instructions to reset your password.,Un lien de réinitialisation a été envoyé à votre adresse e-mail. Vérifiez votre boîte de réception et suivez les instructions pour réinitialiser votre mot de passe.
 Forgot password,Mot de passe oublié
@@ -79,137 +65,64 @@ Password reset successfully,Mot de passe réinitialisé avec succès
 Failed to reset password,Échec de la réinitialisation du mot de passe
 Enter a new password for your account.,Entrez un nouveau mot de passe pour votre compte.
 Enter new password,Entrez un nouveau mot de passe
-Confirm Password,Confirmer le mot de passe
 Confirm new password,Confirmer le nouveau mot de passe
 Resetting...,Réinitialisation...
-Reset Password,Réinitialiser le mot de passe
 Invalid confirmation link,Lien de confirmation invalide
 Email confirmed successfully!,E-mail confirmé avec succès !
-Confirming Email,Confirmation de l'e-mail
 Please wait while we confirm your email address...,Veuillez patienter pendant que nous confirmons votre adresse e-mail...
-Email Confirmed!,E-mail confirmé !
-Your email has been successfully confirmed. You are now logged in and will be redirected to the dashboard.,Votre e-mail a été confirmé avec succès. Vous êtes maintenant connecté et serez redirigé vers le tableau de bord.
-Go to Dashboard,Aller au tableau de bord
-Confirmation Failed,Échec de la confirmation
 Your confirmation link may have expired or been used already.,Votre lien de confirmation a peut-être expiré ou a déjà été utilisé.
-Create New Account,Créer un nouveau compte
-Try Logging In,Essayer de se connecter
-Invalid Link,Lien invalide
 The confirmation link appears to be invalid or missing.,Le lien de confirmation semble invalide ou manquant.
-Go to Login,Aller à la connexion
 Failed to load API keys,Échec du chargement des clés API
-Please enter a valid name for the API key,Veuillez entrer un nom valide pour la clé API
-Please enter a valid expiration duration,Veuillez entrer une durée d'expiration valide
 API key created successfully,Clé API créée avec succès
 Name,Nom
 Type,Type
 Basic,Basic
-API Key,Clé API
-API Key copied to clipboard,Clé API copiée dans le presse-papiers
-Expires At,Expire le
 Never,Jamais
-Created At,Créé le
-API key deleted successfully,Clé API supprimée avec succès
-Failed to delete API key,Échec de la suppression de la clé API
-User Settings,Paramètres utilisateur
-API Key Creation Not Available,Création de clé API non disponible
 API key creation in the dashboard is disabled because JWT-based token flow with assertion is enabled for this team. Keys can only be created via the API using a signed JWT assertion. Contact support if you have any questions.,La création de clés API dans le tableau de bord est désactivée car le flux de jetons JWT avec assertion est activé pour cette équipe. Les clés ne peuvent être créées que via l'API à l'aide d'une assertion JWT signée. Contactez le support si vous avez des questions.
 The selected team could not be found. Try switching teams or contact support if the problem persists.,L'équipe sélectionnée n'a pas pu être trouvée. Essayez de changer d'équipe ou contactez le support si le problème persiste.
-Could Not Verify API Key Creation,Impossible de vérifier la création de clé API
 We could not determine whether API key creation is available for this team. Please refresh the page or contact support if the problem persists.,Nous n'avons pas pu déterminer si la création de clés API est disponible pour cette équipe. Veuillez actualiser la page ou contacter le support si le problème persiste.
-New API Key Name,Nouveau nom de clé API
-Basic Authentication,Authentification basique
-JWT Token,Jeton JWT
 Create API Key,Créer une clé API
-API Key Expiration in,Expiration de la clé API dans
 Hours,Heures
 Days,Jours
 Team ID,ID équipe
-This is your unique team identifier,Ceci est votre identifiant d'équipe unique
 Team ID copied to clipboard,ID d'équipe copié dans le presse-papiers
-New API Key Created,Nouvelle clé API créée
-Please save these credentials. They will only be shown once.,Veuillez sauvegarder ces identifiants. Ils ne seront affichés qu'une seule fois.
 Secret,Secret
 Secret copied to clipboard,Secret copié dans le presse-papiers
-View Authorization Header,Voir l'en-tête d'autorisation
-Authorization Header,En-tête d'autorisation
-Authorization header copied to clipboard,En-tête d'autorisation copié dans le presse-papiers
 JWT token copied to clipboard,Jeton JWT copié dans le presse-papiers
 Failed to load team members,Échec du chargement des membres de l'équipe
-Please enter a valid email address,Veuillez entrer une adresse e-mail valide
 Team member added successfully,Membre de l'équipe ajouté avec succès
 Failed to add team member,Échec de l'ajout du membre de l'équipe
-No active team selected,Aucune équipe active sélectionnée
-Failed to delete team,Échec de la suppression de l'équipe
 User ID,ID utilisateur
-User ID copied to clipboard,ID utilisateur copié dans le presse-papiers
-Verified,Vérifié
-Unverified,Non vérifié
-Joined At,Rejoint le
-Manage permissions,Gérer les permissions
 Remove team member,Supprimer le membre de l'équipe
 Team member removed successfully,Membre de l'équipe supprimé avec succès
 Failed to remove team member,Échec de la suppression du membre de l'équipe
-Delete Team,Supprimer l'équipe
 Are you sure you want to delete the team "{0}"? This action cannot be undone. All team members\, API keys\, and associated data will be permanently removed.,Êtes-vous sûr de vouloir supprimer l'équipe « {0} » ? Cette action est irréversible. Tous les membres\, clés API et données associées seront définitivement supprimés.
-Deleting...,Suppression...
-Email address to invite,Adresse e-mail à inviter
-Inviting...,Invitation...
-Invite Member,Inviter un membre
-Team Name,Nom de l'équipe
 Failed to load permissions data,Échec du chargement des données de permissions
 Permission revoked,Permission révoquée
 Permission granted,Permission accordée
 Failed to update permission,Échec de la mise à jour de la permission
-Member Permissions,Permissions du membre
 Permissions for {0},Permissions pour {0}
-Manage what this team member is allowed to do. Toggle permissions on or off instantly.,Gérez ce que ce membre de l'équipe est autorisé à faire. Activez ou désactivez les permissions instantanément.
 No permissions are available to manage.,Aucune permission disponible à gérer.
 You must be in a team to complete this step,Vous devez appartenir à une équipe pour terminer cette étape
 Failed to complete step,Échec de l'étape
 Continue,Continuer
-Please enter a team name,Veuillez entrer un nom d'équipe
 Team created successfully,Équipe créée avec succès
-Failed to create team,Échec de la création de l'équipe
-Team name updated successfully,Nom de l'équipe mis à jour avec succès
 Search teams...,Rechercher des équipes...
-My Teams,Mes équipes
-Other Teams,Autres équipes
 No teams found,Aucune équipe trouvée
-Add team,Ajouter une équipe
-Create a new team,Créer une nouvelle équipe
 Add a new team to collaborate with others.,Ajoutez une nouvelle équipe pour collaborer avec d'autres.
 Team name,Nom de l'équipe
-Creating...,Création...
 Create team,Créer l'équipe
-Edit team name,Modifier le nom de l'équipe
-Update the name of "{0}".,Modifier le nom de « {0} ».
-Updating...,Mise à jour...
-Update team,Mettre à jour l'équipe
-Create Team,Créer une équipe
-Add a new team to get started.,Ajoutez une nouvelle équipe pour commencer.
 No results.,Aucun résultat.
 Account,Compte
-Dashboard,Tableau de bord
-Manage your account settings,Gérez les paramètres de votre compte
 Profile,Profil
 Your personal information,Vos informations personnelles
 Language,Langue
 Select a language,Sélectionnez une langue
-Profile updated,Profil mis à jour
 Failed to update profile,Échec de la mise à jour du profil
-Update your password,Mettre à jour votre mot de passe
 Current password,Mot de passe actuel
 Password must be at least 8 characters,Le mot de passe doit contenir au moins 8 caractères
 Password changed successfully,Mot de passe modifié avec succès
-Failed to change password,Échec du changement de mot de passe
 Current password is incorrect,Le mot de passe actuel est incorrect
-Best regards\,,Cordialement\,
-The {0} team,L'équipe {0}
-Team name updated,Nom de l'équipe mis à jour
-Team Logo,Logo de l'équipe
-Upload Logo,Télécharger le logo
-Change Logo,Changer le logo
 Remove,Supprimer
 Logo uploaded successfully,Logo téléchargé avec succès
 Failed to upload logo,Échec du téléchargement du logo
@@ -224,64 +137,23 @@ Terms of Use,Conditions d'utilisation
 Privacy Policy,Politique de confidentialité
 and,et
 You must accept the terms to continue,Vous devez accepter les conditions pour continuer
-Action,Action
-Action type,Type d'action
 Actions,Actions
-Add condition,Ajouter une condition
-Add email,Ajouter un e-mail
-Add webhook,Ajouter un webhook
-All action types,Tous les types d'action
-All event types,Tous les types d'événement
-All supported webhook events,Tous les événements webhook pris en charge
-Are you sure you want to delete this rule? This action cannot be undone.,Êtes-vous sûr de vouloir supprimer cette règle ? Cette action est irréversible.
 Array member,Élément du tableau
 Ascending,Croissant
-Attachments,Pièces jointes
-Attempts,Tentatives
-Breadcrumb,Fil d'Ariane
-Carousel,Carrousel
-Choose what should happen when this rule matches.,Choisissez ce qui doit se produire lorsque cette règle correspond.
-Choose when this rule should run and what it should do.,Choisissez quand cette règle doit s'exécuter et ce qu'elle doit faire.
 Clear filters,Effacer les filtres
-Comma or newline separated email addresses,Adresses e-mail séparées par des virgules ou des sauts de ligne
 Comma-separated ISO dates,Dates ISO séparées par des virgules
 Comma-separated numbers,Nombres séparés par des virgules
 Comma-separated values,Valeurs séparées par des virgules
-Command Palette,Palette de commandes
-Conditions,Conditions
-Contains,Contient
-Copy rule ID,Copier l'ID de la règle
 Could not create API key: {0},Impossible de créer la clé API : {0}
-Create a rule to send webhooks or trigger email automations when supported events happen.,Créez une règle pour envoyer des webhooks ou déclencher des automatisations par e-mail lorsque des événements pris en charge se produisent.
-Create rule,Créer une règle
 Dark mode,Mode sombre
-Delete rule,Supprimer la règle
 Delivery failed,Échec de la livraison
-Delivery health,État des livraisons
-Delivery in progress,Livraison en cours
-Delivery queued,Livraison mise en file d'attente
 Descending,Décroissant
-Disabled,Désactivé
 Displays the mobile sidebar.,Affiche la barre latérale sur mobile.
 Does not exist,N'existe pas
-Doesn't equal,N'est pas égal à
-Edit rule,Modifier la règle
-Email action,Action d'e-mail
-Enabled,Activé
-Enabled and disabled,Activées et désactivées
-Equals,Est égal à
-Event type,Type d'événement
 Exists,Existe
 Failed,Échec
 Failed to delete rule,Échec de la suppression de la règle
-Failed to delete team. {0},Échec de la suppression de l'équipe. {0}
-Failed to load deliveries,Échec du chargement des livraisons
-Failed to load rules and event metadata,Échec du chargement des règles et des métadonnées d'événement
-Failed to requeue delivery,Échec de la remise en file d'attente de la livraison
-Failed to save rule,Échec de l'enregistrement de la règle
-Failed to update team name: {0},Échec de la mise à jour du nom de l'équipe : {0}
 False,Faux
-Giving up,Abandon
 Global permissions,Permissions globales
 Go to first page,Aller à la première page
 Go to last page,Aller à la dernière page
@@ -289,97 +161,45 @@ Go to next page,Aller à la page suivante
 Go to previous page,Aller à la page précédente
 Hide,Masquer
 Hide password,Masquer le mot de passe
-ID,Identifiant
 ISO date,Date ISO
-In flight,En cours
 Invalid token,Jeton invalide
-Is not one of,Ne fait pas partie de
-Is one of,Fait partie de
-Last delivery succeeded,Dernière livraison réussie
-Last error,Dernière erreur
 Light mode,Mode clair
-Loading rules...,Chargement des règles...
-Logo,Logo
-More,Plus
 More pages,Pages supplémentaires
 N/A,S/O
-Narrow this rule to only the events you care about.,Limitez cette règle aux seuls événements qui vous intéressent.
 Next,Suivant
-Next slide,Diapositive suivante
-No actions,Aucune action
-No conditions yet. This rule will run for every event of the selected type.,Aucune condition pour le moment. Cette règle s'exécutera pour chaque événement du type sélectionné.
-No deliveries yet,Aucune livraison pour le moment
-No deliveries yet.,Aucune livraison pour le moment.
 No global permissions are available to manage.,Aucune permission globale n'est disponible à la gestion.
 No options available.,Aucune option disponible.
 No options found.,Aucune option trouvée.
 No results found.,Aucun résultat trouvé.
-No webhooks or rules yet,Aucun webhook ni aucune règle pour le moment
 Number,Nombre
-One matched rule with two actions produces two delivery rows.,Une règle correspondante comportant deux actions génère deux lignes de livraison.
 Optional,Facultatif
 Page {0} of {1},Page {0} sur {1}
 Pagination,Pagination
-Password input,Champ de mot de passe
-Pending,En attente
 Pick a date,Choisir une date
 Previous,Précédent
-Previous slide,Diapositive précédente
-Processed,Traité
-Recipients,Destinataires
-Recommand Logo,Logo de Recommand
-Redeliver,Renvoyer
-Remove action,Supprimer l'action
-Remove condition,Supprimer la condition
 Reset,Réinitialiser
 Retry,Réessayer
-Retry scheduled,Nouvelle tentative planifiée
 Rows per page,Lignes par page
-Rule ID copied to clipboard,Identifiant de la règle copié dans le presse-papiers
-Rule created successfully,Règle créée avec succès
-Rule deleted successfully,Règle supprimée avec succès
-Rule deliveries,Livraisons de la règle
-Rule name,Nom de la règle
-Rule updated successfully,Règle mise à jour avec succès
-Save rule,Enregistrer la règle
 Search for a command to run...,Rechercher une commande à exécuter...
-Search rules,Rechercher des règles
 Search {0}...,Rechercher {0}...
 Search...,Rechercher...
 Select an option...,Sélectionner une option...
-Select event type,Sélectionner un type d'événement
 Select value,Sélectionner une valeur
 Select values,Sélectionner des valeurs
 Select which permissions this team member should have within {0}.,Sélectionnez les permissions que ce membre de l'équipe doit posséder au sein de {0}.
 Select {0},Sélectionner {0}
 Show password,Afficher le mot de passe
-Showing {0} - {1} of {2},Affichage de {0} à {1} sur {2}
 Sidebar,Barre latérale
-Signing secret,Secret de signature
-Slide,Diapositive
 Status,Statut
-Succeeded,Réussi
-Target URL,URL cible
 Team permissions,Permissions de l'équipe
 This member manages the team\, so they can give themselves any of these permissions.,Ce membre gère l'équipe\, il peut donc s'attribuer n'importe laquelle de ces permissions.
 These permissions apply to this user across all teams. Only administrators can manage them.,Ces permissions s'appliquent à cet utilisateur dans toutes les équipes. Seuls les administrateurs peuvent les gérer.
-Toggle Sidebar,Afficher ou masquer la barre latérale
 Toggle columns,Afficher ou masquer les colonnes
-Trigger,Déclencheur
-Triggered by,Déclenché par
 True,Vrai
 True or false,Vrai ou faux
-Unknown error,Erreur inconnue
-Updated,Mis à jour
 Value,Valeur
 Columns,Colonnes
-View deliveries,Afficher les livraisons
-Webhook,Webhook
-Webhook action,Action webhook
-Webhooks and rules,Webhooks et règles
 this team,cette équipe
-{0} #{1},{0} nº {1}
-{0} actions,{0} actions
 {0} of {1} rows selected.,{0} lignes sélectionnées sur {1}.
 {0} selected,{0} sélectionné(s)
 API key permissions,Autorisations de la clé API
@@ -392,11 +212,8 @@ English,Anglais
 Nederlands,Néerlandais
 Français,Français
 Deutsch,Allemand
-Hello\,,Bonjour\,
 Unsupported language,Langue non prise en charge
 Notification language,Langue des notifications
-Team language updated,Langue de l'équipe mise à jour
-Failed to update team language,Échec de la mise à jour de la langue de l'équipe
 Used for emails to addresses configured on this team\, such as billing and document notifications. Emails addressed to a team member use their own language instead.,Utilisée pour les e-mails envoyés aux adresses configurées sur cette équipe\, comme les notifications de facturation et de documents. Les e-mails adressés à un membre de l'équipe utilisent sa propre langue.
 Signup by invitation only,Inscription sur invitation uniquement
 Public signup is disabled. Ask an existing user to invite you to their team.,L'inscription publique est désactivée. Demandez à un utilisateur existant de vous inviter dans son équipe.
@@ -430,7 +247,6 @@ We send a confirmation link,Nous envoyons un lien de confirmation
 Getting started · {0} steps,Premiers pas · {0} étapes
 Confirming your email,Confirmation de votre e-mail
 Email confirmed,E-mail confirmé
-Your email address is confirmed and you are signed in. Next, set up your account.,Votre adresse e-mail est confirmée et vous êtes connecté. Configurez maintenant votre compte.
 Confirmation failed,Échec de la confirmation
 Create a new account,Créer un nouveau compte
 Invalid link,Lien non valide
@@ -438,13 +254,8 @@ Invalid link,Lien non valide
 1 person · permissions apply to every company in this team,1 personne · les permissions s'appliquent à toutes les entreprises de cette équipe
 API access,Accès API
 API key revoked,Clé API révoquée
-API keys belong to a team and reach everything in it. Keys you created stop working when you leave the team\, so give integrations keys of their own.,Les clés API appartiennent à une équipe et donnent accès à tout son contenu. Les clés que vous avez créées cessent de fonctionner lorsque vous quittez l'équipe : attribuez donc aux intégrations leurs propres clés.
-API keys,Clés API
 Active,Actif
-Audit log,Journal d'audit
-Basic auth with key ID and secret · each key reaches everything of its team,Authentification Basic avec ID de clé et secret · chaque clé donne accès à tout le contenu de son équipe
 Basic auth,Authentification Basic
-Billing,Facturation
 Copied to clipboard,Copié dans le presse-papiers
 Copy team ID,Copier l'ID de l'équipe
 Copy the secret now,Copiez le secret maintenant
@@ -465,7 +276,6 @@ Expired,Expiré
 Expires {0},Expire le {0}
 Expires,Expiration
 Failed to revoke API key,Échec de la révocation de la clé API
-Failed to update team: {0},Échec de la mise à jour de l'équipe : {0}
 Give each key a name that says which system uses it. The secret is shown once\, right after you create the key.,Donnez à chaque clé un nom qui indique quel système l'utilise. Le secret n'est affiché qu'une seule fois\, juste après la création de la clé.
 Good practice,Bonnes pratiques
 How your integrations authenticate,Comment vos intégrations s'authentifient
@@ -482,12 +292,8 @@ Key ID,ID de clé
 Key created,Clé créée
 Key name or ID,Nom ou ID de la clé
 Key,Clé
-Last used,Dernière utilisation
-Manage API keys,Gérer les clés API
 Manage,Gérer
 Member,Membre
-Members,Membres
-Notifications,Notifications
 One key per system,Une clé par système
 Permissions,Permissions
 Removes the team and everything in it,Supprime l'équipe et tout son contenu
@@ -496,7 +302,6 @@ Revoke API key,Révoquer la clé API
 Revoke one integration without touching the others.,Révoquez une intégration sans toucher aux autres.
 Revoke,Révoquer
 Rotate keys,Renouveler les clés
-Scopes,Portées
 Search members,Rechercher des membres
 Settings,Paramètres
 Shown on PDFs rendered for this team,Affiché sur les PDF générés pour cette équipe
@@ -506,22 +311,18 @@ Someone without an account gets an email to set a password. Members start withou
 Store the secret in a secret manager or an environment variable\, never in source control.,Enregistrez le secret dans un gestionnaire de secrets ou une variable d'environnement\, jamais dans le gestionnaire de versions.
 Switch,Changer
 Team logo,Logo de l'équipe
-Team updated,Équipe mise à jour
 These settings apply to everyone in this team.,Ces paramètres s'appliquent à tous les membres de cette équipe.
 This view is not available yet. It is being built.,Cette vue n'est pas encore disponible. Elle est en cours de développement.
 Try it,Essayer
 Under construction,En construction
 Use at least 8 characters.,Utilisez au moins 8 caractères.
 Used to sign in with your email address,Utilisé pour vous connecter avec votre adresse e-mail
-User ID {0},ID utilisateur {0}
 What you may do is set per team by the people who manage it,Ce que vous pouvez faire est défini par équipe par les personnes qui la gèrent
 You created {0} in {1},Vous avez créé {0} dans {1}
 You have no active API keys in {0},Vous n'avez aucune clé API active dans {0}
 You,Vous
 Your email address is confirmed and you are signed in. Next\, set up your account.,Votre adresse e-mail est confirmée et vous êtes connecté. Configurez maintenant votre compte.
 Your teams,Vos équipes
-all scopes,toutes les portées
-every endpoint of this team,tous les points de terminaison de cette équipe
 just now,à l'instant
 never,jamais
 {0} by {1},{0} par {1}
@@ -668,8 +469,10 @@ Each team only gets the permissions you hold there.,Chaque équipe ne reçoit qu
 Teams,Équipes
 {0} will lose access to your teams right away.,{0} perdra immédiatement l'accès à vos équipes.
 Create your team,Créer votre équipe
-Failed to save the team name,Impossible d'enregistrer le nom de l'équipe
+Done,Terminé
+Step {0} of {1},Étape {0} sur {1}
 Name your team,Nommez votre équipe
-Teams hold companies\, keys and members,Les équipes regroupent entreprises\, clés et membres
-Usually your company's name. You can change it later in team settings.,Généralement le nom de votre entreprise. Vous pourrez le modifier plus tard dans les paramètres de l'équipe.
 Your team holds your companies\, API keys and members.,Votre équipe regroupe vos entreprises\, clés API et membres.
+Teams hold companies\, keys and members,Les équipes regroupent entreprises\, clés et membres
+Failed to save the team name,Échec de l'enregistrement du nom de l'équipe
+Usually your company's name. You can change it later in team settings.,Généralement le nom de votre entreprise. Vous pourrez le modifier plus tard dans les paramètres de l'équipe.

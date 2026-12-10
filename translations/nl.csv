@@ -1,5 +1,4 @@
 Login,Inloggen
-Enter your email below to login to your account,Vul je e-mailadres in om in te loggen
 Email,E-mail
 Password,Wachtwoord
 Forgot your password?,Wachtwoord vergeten?
@@ -7,9 +6,6 @@ Don't have an account?,Heb je nog geen account?
 Sign up,Registreren
 Login failed,Inloggen mislukt
 An unexpected error occurred,Er is een onverwachte fout opgetreden
-Logout,Uitloggen
-Logged out successfully,Succesvol uitgelogd
-Failed to log out,Uitloggen mislukt
 Save,Opslaan
 Cancel,Annuleren
 Delete,Verwijderen
@@ -19,25 +15,16 @@ Team,Team
 Change password,Wachtwoord wijzigen
 Failed to send reset link,Verzenden van resetlink mislukt
 Confirm your email address,Bevestig je e-mailadres
-Reset your password,Herstel je wachtwoord
 New password,Nieuw wachtwoord
 Reset password,Wachtwoord herstellen
 Send reset link,Resetlink verzenden
 Confirm your email,Bevestig je e-mail
-Hello {0}\,,Hallo {0}\,
-Thank you for signing up for {0}. Please confirm your email address to get started.,Bedankt voor je registratie bij {0}. Bevestig je e-mailadres om te beginnen.
 Confirm email address,E-mailadres bevestigen
 If you didn't create an account\, you can safely ignore this email.,Als je geen account hebt aangemaakt\, kun je deze e-mail negeren.
 Reset your {0} password,Herstel je {0}-wachtwoord
-We received a request to reset your password for your {0} account.,We hebben een verzoek ontvangen om het wachtwoord van je {0}-account te herstellen.
-This link will expire in 1 hour for security reasons.,Deze link verloopt na 1 uur om veiligheidsredenen.
 If you didn't request this\, you can safely ignore this email.,Als je dit niet hebt aangevraagd\, kun je deze e-mail negeren.
 You've been invited to join {0} on {1},Je bent uitgenodigd om lid te worden van {0} op {1}
-You're invited,Je bent uitgenodigd
-You've been invited to join {0} on {1}. We've created an account for you.,Je bent uitgenodigd om lid te worden van {0} op {1}. We hebben een account voor je aangemaakt.
 Set your password,Stel je wachtwoord in
-This invitation will expire in 7 days.,Deze uitnodiging verloopt na 7 dagen.
-After that\, ask your team administrator to resend the invitation.,Vraag daarna je teambeheerder om de uitnodiging opnieuw te verzenden.
 User not found,Gebruiker niet gevonden
 Unauthorized,Niet geautoriseerd
 Internal server error,Interne serverfout
@@ -68,7 +55,6 @@ Please check your email and click the confirmation link to activate your account
 Sending...,Verzenden...
 Resend confirmation email,Bevestigingsmail opnieuw verzenden
 Already have an account?,Heb je al een account?
-Enter your email below to create your account,Vul je e-mailadres in om je account aan te maken
 Reset link sent,Resetlink verzonden
 A password reset link has been sent to your email address. Please check your inbox and follow the instructions to reset your password.,Er is een link voor wachtwoordherstel naar je e-mailadres verzonden. Controleer je inbox en volg de instructies om je wachtwoord te herstellen.
 Forgot password,Wachtwoord vergeten
@@ -79,136 +65,63 @@ Password reset successfully,Wachtwoord succesvol hersteld
 Failed to reset password,Wachtwoord herstellen mislukt
 Enter a new password for your account.,Voer een nieuw wachtwoord in voor je account.
 Enter new password,Voer nieuw wachtwoord in
-Confirm Password,Wachtwoord bevestigen
 Confirm new password,Bevestig nieuw wachtwoord
 Resetting...,Herstellen...
-Reset Password,Wachtwoord herstellen
 Invalid confirmation link,Ongeldige bevestigingslink
 Email confirmed successfully!,E-mail succesvol bevestigd!
-Confirming Email,E-mail bevestigen
 Please wait while we confirm your email address...,Even geduld terwijl we je e-mailadres bevestigen...
-Email Confirmed!,E-mail bevestigd!
-Your email has been successfully confirmed. You are now logged in and will be redirected to the dashboard.,Je e-mail is succesvol bevestigd. Je bent nu ingelogd en wordt doorgestuurd naar het dashboard.
-Go to Dashboard,Ga naar dashboard
-Confirmation Failed,Bevestiging mislukt
 Your confirmation link may have expired or been used already.,Je bevestigingslink is mogelijk verlopen of al gebruikt.
-Create New Account,Nieuw account aanmaken
-Try Logging In,Probeer in te loggen
-Invalid Link,Ongeldige link
 The confirmation link appears to be invalid or missing.,De bevestigingslink lijkt ongeldig of ontbreekt.
-Go to Login,Ga naar inloggen
 Failed to load API keys,API-sleutels laden mislukt
-Please enter a valid name for the API key,Voer een geldige naam in voor de API-sleutel
-Please enter a valid expiration duration,Voer een geldige verloopduur in
 API key created successfully,API-sleutel succesvol aangemaakt
 Name,Naam
 Type,Type
-API Key,API-sleutel
-API Key copied to clipboard,API-sleutel gekopieerd naar klembord
-Expires At,Verloopt op
 Never,Nooit
-Created At,Aangemaakt op
-API key deleted successfully,API-sleutel succesvol verwijderd
-Failed to delete API key,API-sleutel verwijderen mislukt
-User Settings,Gebruikersinstellingen
-API Key Creation Not Available,API-sleutel aanmaken niet beschikbaar
 API key creation in the dashboard is disabled because JWT-based token flow with assertion is enabled for this team. Keys can only be created via the API using a signed JWT assertion. Contact support if you have any questions.,Het aanmaken van API-sleutels in het dashboard is uitgeschakeld omdat JWT-gebaseerde tokenflow met assertie is ingeschakeld voor dit team. Sleutels kunnen alleen via de API worden aangemaakt met een ondertekende JWT-assertie. Neem contact op met support als je vragen hebt.
 The selected team could not be found. Try switching teams or contact support if the problem persists.,Het geselecteerde team kon niet worden gevonden. Probeer van team te wisselen of neem contact op met support als het probleem aanhoudt.
-Could Not Verify API Key Creation,Kan API-sleutel aanmaken niet verifiëren
 We could not determine whether API key creation is available for this team. Please refresh the page or contact support if the problem persists.,We konden niet bepalen of het aanmaken van API-sleutels beschikbaar is voor dit team. Vernieuw de pagina of neem contact op met support als het probleem aanhoudt.
-New API Key Name,Nieuwe API-sleutelnaam
-Basic Authentication,Basisauthenticatie
-JWT Token,JWT-token
 Create API Key,API-sleutel aanmaken
-API Key Expiration in,API-sleutel verloopt over
 Hours,Uren
 Days,Dagen
 Team ID,Team-ID
-This is your unique team identifier,Dit is je unieke team-ID
 Team ID copied to clipboard,Team-ID gekopieerd naar klembord
-New API Key Created,Nieuwe API-sleutel aangemaakt
-Please save these credentials. They will only be shown once.,Sla deze gegevens op. Ze worden slechts één keer getoond.
 Secret,Secret
 Secret copied to clipboard,Secret gekopieerd naar klembord
-View Authorization Header,Autorisatieheader bekijken
-Authorization Header,Autorisatieheader
-Authorization header copied to clipboard,Autorisatieheader gekopieerd naar klembord
 JWT token copied to clipboard,JWT-token gekopieerd naar klembord
 Failed to load team members,Teamleden laden mislukt
-Please enter a valid email address,Voer een geldig e-mailadres in
 Team member added successfully,Teamlid succesvol toegevoegd
 Failed to add team member,Teamlid toevoegen mislukt
-No active team selected,Geen actief team geselecteerd
-Failed to delete team,Team verwijderen mislukt
 User ID,Gebruikers-ID
-User ID copied to clipboard,Gebruikers-ID gekopieerd naar klembord
-Verified,Geverifieerd
-Unverified,Niet geverifieerd
-Joined At,Lid sinds
-Manage permissions,Machtigingen beheren
 Remove team member,Teamlid verwijderen
 Team member removed successfully,Teamlid succesvol verwijderd
 Failed to remove team member,Teamlid verwijderen mislukt
-Delete Team,Team verwijderen
 Are you sure you want to delete the team "{0}"? This action cannot be undone. All team members\, API keys\, and associated data will be permanently removed.,Weet je zeker dat je het team "{0}" wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt. Alle teamleden\, API-sleutels en bijbehorende gegevens worden permanent verwijderd.
-Deleting...,Verwijderen...
-Email address to invite,E-mailadres om uit te nodigen
-Inviting...,Uitnodigen...
-Invite Member,Lid uitnodigen
-Team Name,Teamnaam
 Failed to load permissions data,Machtigingsgegevens laden mislukt
 Permission revoked,Machtiging ingetrokken
 Permission granted,Machtiging verleend
 Failed to update permission,Machtiging bijwerken mislukt
-Member Permissions,Lidmachtigingen
 Permissions for {0},Machtigingen voor {0}
-Manage what this team member is allowed to do. Toggle permissions on or off instantly.,Beheer wat dit teamlid mag doen. Schakel machtigingen direct in of uit.
 No permissions are available to manage.,Er zijn geen machtigingen beschikbaar om te beheren.
 You must be in a team to complete this step,Je moet deel uitmaken van een team om deze stap te voltooien
 Failed to complete step,Stap voltooien mislukt
 Continue,Doorgaan
-Please enter a team name,Voer een teamnaam in
 Team created successfully,Team succesvol aangemaakt
-Failed to create team,Team aanmaken mislukt
-Team name updated successfully,Teamnaam succesvol bijgewerkt
 Search teams...,Teams zoeken...
-My Teams,Mijn teams
-Other Teams,Andere teams
 No teams found,Geen teams gevonden
-Add team,Team toevoegen
-Create a new team,Nieuw team aanmaken
 Add a new team to collaborate with others.,Voeg een nieuw team toe om samen te werken.
 Team name,Teamnaam
-Creating...,Aanmaken...
 Create team,Team aanmaken
-Edit team name,Teamnaam bewerken
-Update the name of "{0}".,Wijzig de naam van "{0}".
-Updating...,Bijwerken...
-Update team,Team bijwerken
-Create Team,Team aanmaken
-Add a new team to get started.,Voeg een nieuw team toe om te beginnen.
 No results.,Geen resultaten.
 Account,Account
-Dashboard,Dashboard
-Manage your account settings,Beheer je accountinstellingen
 Profile,Profiel
 Your personal information,Je persoonlijke gegevens
 Language,Taal
 Select a language,Selecteer een taal
-Profile updated,Profiel bijgewerkt
 Failed to update profile,Profiel bijwerken mislukt
-Update your password,Wijzig je wachtwoord
 Current password,Huidig wachtwoord
 Password must be at least 8 characters,Wachtwoord moet minimaal 8 tekens bevatten
 Password changed successfully,Wachtwoord succesvol gewijzigd
-Failed to change password,Wachtwoord wijzigen mislukt
 Current password is incorrect,Huidig wachtwoord is onjuist
-Best regards\,,Met vriendelijke groet\,
-The {0} team,Het {0}-team
-Team name updated,Teamnaam bijgewerkt
-Team Logo,Teamlogo
-Upload Logo,Logo uploaden
-Change Logo,Logo wijzigen
 Remove,Verwijderen
 Logo uploaded successfully,Logo succesvol geüpload
 Failed to upload logo,Logo uploaden mislukt
@@ -223,75 +136,32 @@ Terms of Use,Gebruiksvoorwaarden
 Privacy Policy,Privacybeleid
 and,en
 You must accept the terms to continue,Je moet de voorwaarden accepteren om door te gaan
-{0} #{1},{0} #{1}
-{0} actions,{0} acties
 {0} of {1} rows selected.,{0} van {1} rijen geselecteerd.
 {0} selected,{0} geselecteerd
-Action,Actie
-Action type,Actietype
 Actions,Acties
-Add condition,Voorwaarde toevoegen
-Add email,E-mailadres toevoegen
-Add webhook,Webhook toevoegen
-All action types,Alle actietypen
-All event types,Alle gebeurtenistypen
-All supported webhook events,Alle ondersteunde webhookgebeurtenissen
-Are you sure you want to delete this rule? This action cannot be undone.,Weet je zeker dat je deze regel wilt verwijderen? Dit kan niet ongedaan worden gemaakt.
 Array member,Array-element
 Ascending,Oplopend
-Attachments,Bijlagen
-Attempts,Pogingen
 Basic,Basis
-Breadcrumb,Broodkruimelnavigatie
-Carousel,Carrousel
 Čeština,Tsjechisch
-Choose what should happen when this rule matches.,Kies wat er moet gebeuren wanneer aan deze regel wordt voldaan.
-Choose when this rule should run and what it should do.,Kies wanneer deze regel moet worden uitgevoerd en wat de regel moet doen.
 Clear filters,Filters wissen
-Comma or newline separated email addresses,Door komma's of nieuwe regels gescheiden e-mailadressen
 Comma-separated ISO dates,Door komma's gescheiden ISO-datums
 Comma-separated numbers,Door komma's gescheiden cijfers
 Comma-separated values,Door komma's gescheiden waarden
-Command Palette,Opdrachtpalet
-Conditions,Voorwaarden
-Contains,Bevat
-Copy rule ID,Kopieer regel-ID
 Could not create API key: {0},Kan API-sleutel niet maken: {0}
-Create a rule to send webhooks or trigger email automations when supported events happen.,Maak een regel om webhooks te verzenden of automatische e-mails te activeren wanneer ondersteunde gebeurtenissen plaatsvinden.
-Create rule,Regel aanmaken
 Dansk,Deens
 Dark mode,Donkere modus
-Delete rule,Regel verwijderen
 Delivery failed,Levering mislukt
-Delivery health,Leveringsstatus
-Delivery in progress,Levering wordt uitgevoerd
-Delivery queued,Levering in wachtrij
 Descending,Aflopend
 Deutsch,Duits
-Disabled,Uitgeschakeld
 Displays the mobile sidebar.,Geeft de mobiele zijbalk weer.
 Does not exist,Bestaat niet
-Doesn't equal,Is niet gelijk aan
-Edit rule,Regel bewerken
-Email action,E-mailactie
-Enabled,Ingeschakeld
-Enabled and disabled,In- en uitgeschakeld
 English,Engels
-Equals,Is gelijk aan
 Español,Spaans
-Event type,Type gebeurtenis
 Exists,Bestaat
 Failed,Mislukt
 Failed to delete rule,Regel verwijderen mislukt
-Failed to delete team. {0},Het team kon niet worden verwijderd. {0}
-Failed to load deliveries,Leveringen konden niet worden geladen
-Failed to load rules and event metadata,Regels en gebeurtenismetadata konden niet worden geladen
-Failed to requeue delivery,Levering kon niet opnieuw in de wachtrij worden geplaatst
-Failed to save rule,Regel opslaan mislukt
-Failed to update team name: {0},Kan teamnaam niet bijwerken: {0}
 False,Nee
 Français,Frans
-Giving up,Definitief mislukt
 Global permissions,Globale rechten
 Go to first page,Ga naar de eerste pagina
 Go to last page,Ga naar de laatste pagina
@@ -299,18 +169,10 @@ Go to next page,Ga naar de volgende pagina
 Go to previous page,Ga naar de vorige pagina
 Hide,Verbergen
 Hide password,Wachtwoord verbergen
-ID,ID
-In flight,Wordt verwerkt
 Invalid token,Ongeldig token
-Is not one of,Is niet een van
-Is one of,Is een van
 ISO date,ISO-datum
 Italiano,Italiaans
-Last delivery succeeded,Laatste levering gelukt
-Last error,Laatste fout
 Light mode,Lichtmodus
-Loading rules...,Regels laden...
-Logo,Logo
 Magyar,Hongaars
 API key permissions,API-sleutelrechten
 This key can only receive permissions its creator has.,Deze sleutel kan alleen rechten krijgen die de maker heeft.
@@ -318,103 +180,58 @@ Basic auth with key ID and secret · each key holds only the permissions it is g
 API keys belong to a team and hold only the permissions they are given. Keys you created stop working when you leave the team\, so give integrations keys of their own.,API-sleutels horen bij een team en hebben alleen de rechten die je ze geeft. Sleutels die jij hebt aangemaakt\, werken niet meer zodra je het team verlaat. Geef integraties daarom hun eigen sleutels.
 Manage team,Team beheren
 Manage the team and its members,Het team en de teamleden beheren
-More,Meer
 More pages,Meer pagina’s
 N/A,N.v.t.
-Narrow this rule to only the events you care about.,Beperk deze regel tot de gebeurtenissen die voor jou relevant zijn.
 Nederlands,Nederlands
 Next,Volgende
-Next slide,Volgende dia
-No actions,Geen acties
-No conditions yet. This rule will run for every event of the selected type.,Nog geen voorwaarden. Deze regel geldt voor elke gebeurtenis van het geselecteerde type.
-No deliveries yet,Nog geen leveringen
-No deliveries yet.,Nog geen leveringen.
 No global permissions are available to manage.,Er zijn geen globale rechten om te beheren.
 No options available.,Geen opties beschikbaar.
 No options found.,Geen opties gevonden.
 No results found.,Geen resultaten gevonden.
-No webhooks or rules yet,Nog geen webhooks of regels
 Norsk bokmål,Noors (Bokmål)
 Number,Nummer
-One matched rule with two actions produces two delivery rows.,Eén overeenkomende regel met twee acties levert twee leveringsregels op.
 Optional,Optioneel
 Page {0} of {1},Pagina {0} van {1}
 Pagination,Paginering
-Password input,Wachtwoordinvoer
-Pending,In afwachting
 Pick a date,Kies een datum
 Polski,Pools
 Português,Portugees
 Previous,Vorige
-Previous slide,Vorige dia
-Processed,Verwerkt
-Recipients,Ontvangers
-Recommand Logo,Recommand-logo
-Redeliver,Opnieuw leveren
-Remove action,Actie verwijderen
-Remove condition,Voorwaarde verwijderen
 Reset,Opnieuw instellen
 Retry,Opnieuw proberen
-Retry scheduled,Nieuwe poging gepland
 Română,Roemeens
 Rows per page,Rijen per pagina
-Rule created successfully,Regel is succesvol aangemaakt
-Rule deleted successfully,Regel succesvol verwijderd
-Rule deliveries,Regelleveringen
-Rule ID copied to clipboard,Regel-ID gekopieerd naar klembord
-Rule name,Regelnaam
-Rule updated successfully,Regel succesvol bijgewerkt
-Save rule,Regel opslaan
 Search {0}...,Zoek {0}...
 Search for a command to run...,Zoek naar een opdracht om uit te voeren...
-Search rules,Regels zoeken
 Search...,Zoeken...
 Select {0},Selecteer {0}
 Select an option...,Selecteer een optie...
-Select event type,Selecteer gebeurtenistype
 Select value,Waarde selecteren
 Select values,Waarden selecteren
 Select which permissions this team member should have within {0}.,Selecteer welke rechten dit teamlid binnen {0} moet hebben.
 Show password,Wachtwoord weergeven
-Showing {0} - {1} of {2},{0}–{1} van {2} weergegeven
 Sidebar,Zijbalk
-Signing secret,Signing secret
-Slide,Dia
 Status,Status
-Succeeded,Geslaagd
 Suomi,Fins
 Svenska,Zweeds
-Target URL,Doel-URL
 Team permissions,Teamrechten
 This member manages the team\, so they can give themselves any of these permissions.,Dit lid beheert het team en kan zichzelf dus elk van deze rechten geven.
 These permissions apply to this user across all teams. Only administrators can manage them.,Deze rechten gelden voor deze gebruiker in alle teams. Alleen beheerders kunnen ze beheren.
 this team,dit team
 Toggle columns,Kolommen tonen of verbergen
-Toggle Sidebar,Zijbalk in-/uitschakelen
-Trigger,Trigger
-Triggered by,Geactiveerd door
 True,Ja
 True or false,Ja of nee
 Türkçe,Turks
-Unknown error,Onbekende fout
-Updated,Bijgewerkt
 Value,Waarde
 Columns,Kolommen
-View deliveries,Leveringen bekijken
-Webhook,Webhook
-Webhook action,Webhook-actie
-Webhooks and rules,Webhooks en regels
 Русский,Russisch
 Українська,Oekraïens
 العربية,Arabisch
 한국어,Koreaans
 中文,Chinees
 日本語,Japans
-Hello\,,Hallo\,
 Unsupported language,Niet-ondersteunde taal
 Notification language,Taal voor meldingen
-Team language updated,Teamtaal bijgewerkt
-Failed to update team language,Kan teamtaal niet bijwerken
 Used for emails to addresses configured on this team\, such as billing and document notifications. Emails addressed to a team member use their own language instead.,Wordt gebruikt voor e-mails naar adressen die op dit team zijn ingesteld\, zoals meldingen over facturatie en documenten. E-mails die aan een teamlid gericht zijn\, gebruiken diens eigen taal.
 Signup by invitation only,Registreren kan alleen op uitnodiging
 Public signup is disabled. Ask an existing user to invite you to their team.,Openbare registratie is uitgeschakeld. Vraag een bestaande gebruiker om je uit te nodigen voor diens team.
@@ -430,7 +247,6 @@ We send a confirmation link,We sturen je een bevestigingslink
 Getting started · {0} steps,Aan de slag · {0} stappen
 Confirming your email,Je e-mailadres wordt bevestigd
 Email confirmed,E-mailadres bevestigd
-Your email address is confirmed and you are signed in. Next, set up your account.,Je e-mailadres is bevestigd en je bent ingelogd. Stel nu je account in.
 Confirmation failed,Bevestiging mislukt
 Create a new account,Maak een nieuw account aan
 Invalid link,Ongeldige link
@@ -438,13 +254,8 @@ Invalid link,Ongeldige link
 1 person · permissions apply to every company in this team,1 persoon · machtigingen gelden voor elk bedrijf in dit team
 API access,API-toegang
 API key revoked,API-sleutel ingetrokken
-API keys belong to a team and reach everything in it. Keys you created stop working when you leave the team\, so give integrations keys of their own.,API-sleutels horen bij een team en hebben toegang tot alles daarin. Sleutels die jij hebt aangemaakt\, werken niet meer zodra je het team verlaat. Geef integraties daarom hun eigen sleutels.
-API keys,API-sleutels
 Active,Actief
-Audit log,Auditlog
-Basic auth with key ID and secret · each key reaches everything of its team,Basic auth met sleutel-ID en secret · elke sleutel heeft toegang tot alles van zijn team
 Basic auth,Basic auth
-Billing,Facturatie
 Copied to clipboard,Gekopieerd naar klembord
 Copy team ID,Team-ID kopiëren
 Copy the secret now,Kopieer de secret nu
@@ -465,7 +276,6 @@ Expired,Verlopen
 Expires {0},Verloopt op {0}
 Expires,Verloopt
 Failed to revoke API key,API-sleutel intrekken mislukt
-Failed to update team: {0},Team bijwerken mislukt: {0}
 Give each key a name that says which system uses it. The secret is shown once\, right after you create the key.,Geef elke sleutel een naam die aangeeft welk systeem hem gebruikt. De secret wordt één keer getoond\, direct nadat je de sleutel hebt aangemaakt.
 Good practice,Goede praktijk
 How your integrations authenticate,Hoe je integraties zich authenticeren
@@ -482,12 +292,8 @@ Key ID,Sleutel-ID
 Key created,Sleutel aangemaakt
 Key name or ID,Sleutelnaam of ID
 Key,Sleutel
-Last used,Laatst gebruikt
-Manage API keys,API-sleutels beheren
 Manage,Beheren
 Member,Lid
-Members,Leden
-Notifications,Meldingen
 One key per system,Eén sleutel per systeem
 Permissions,Machtigingen
 Removes the team and everything in it,Verwijdert het team en alles daarin
@@ -496,7 +302,6 @@ Revoke API key,API-sleutel intrekken
 Revoke one integration without touching the others.,Trek de toegang van één integratie in zonder de andere te raken.
 Revoke,Intrekken
 Rotate keys,Sleutels roteren
-Scopes,Scopes
 Search members,Leden zoeken
 Settings,Instellingen
 Shown on PDFs rendered for this team,Wordt getoond op PDF's die voor dit team worden gegenereerd
@@ -506,22 +311,18 @@ Someone without an account gets an email to set a password. Members start withou
 Store the secret in a secret manager or an environment variable\, never in source control.,Bewaar de secret in een secret manager of een omgevingsvariabele\, nooit in versiebeheer.
 Switch,Wisselen
 Team logo,Teamlogo
-Team updated,Team bijgewerkt
 These settings apply to everyone in this team.,Deze instellingen gelden voor iedereen in dit team.
 This view is not available yet. It is being built.,Deze weergave is nog niet beschikbaar. We werken eraan.
 Try it,Probeer het uit
 Under construction,In aanbouw
 Use at least 8 characters.,Gebruik minstens 8 tekens.
 Used to sign in with your email address,Wordt gebruikt om in te loggen met je e-mailadres
-User ID {0},Gebruikers-ID {0}
 What you may do is set per team by the people who manage it,Wat je mag doen\, wordt per team ingesteld door wie het team beheert
 You created {0} in {1},Je hebt {0} aangemaakt in {1}
 You have no active API keys in {0},Je hebt geen actieve API-sleutels in {0}
 You,Jij
 Your email address is confirmed and you are signed in. Next\, set up your account.,Je e-mailadres is bevestigd en je bent ingelogd. Stel nu je account in.
 Your teams,Je teams
-all scopes,alle scopes
-every endpoint of this team,elk endpoint van dit team
 just now,zojuist
 never,nooit
 {0} by {1},{0} door {1}
@@ -668,8 +469,10 @@ Each team only gets the permissions you hold there.,Elk team krijgt alleen de ma
 Teams,Teams
 {0} will lose access to your teams right away.,{0} verliest meteen de toegang tot je teams.
 Create your team,Je team aanmaken
-Failed to save the team name,Opslaan van de teamnaam mislukt
+Done,Gereed
+Step {0} of {1},Stap {0} van {1}
 Name your team,Geef je team een naam
-Teams hold companies\, keys and members,Teams bevatten bedrijven\, sleutels en leden
-Usually your company's name. You can change it later in team settings.,Meestal de naam van je bedrijf. Je kunt hem later wijzigen in de teaminstellingen.
 Your team holds your companies\, API keys and members.,Je team bevat je bedrijven\, API-sleutels en leden.
+Teams hold companies\, keys and members,Teams bevatten bedrijven\, sleutels en leden
+Failed to save the team name,Teamnaam opslaan mislukt
+Usually your company's name. You can change it later in team settings.,Meestal de naam van je bedrijf. Je kunt dit later wijzigen in de teaminstellingen.
