@@ -19,9 +19,11 @@ import { Input } from "@core/components/ui/input";
 import { Label } from "@core/components/ui/label";
 import { toast } from "@core/components/ui/sonner";
 import { stringifyActionFailure } from "@recommand/lib/utils";
-import type { ApiKey } from "@core/data/api-keys";
+import type { ApiKeyWithPermissions } from "@core/data/api-keys";
 import { useActiveTeam, useUser } from "@core/hooks/user";
-import { Loader2, Copy, AlertCircle } from "lucide-react";
+import { Loader2, Copy, AlertCircle, ChevronDown } from "lucide-react";
+import type { KeyPermission } from "@core/components/api-keys/permission-checklist";
+import { PermissionChecklist } from "@core/components/api-keys/permission-checklist";
 import { ColumnHeader } from "@core/components/data-table/column-header";
 import {
   Select,
@@ -31,6 +33,7 @@ import {
   SelectValue,
 } from "@core/components/ui/select";
 import { Alert, AlertDescription, AlertTitle } from "@core/components/ui/alert";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@core/components/ui/collapsible";
 import { StatusLabel } from "@core/components/ui/status-pixel";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
 import { DateTime } from "@core/components/date-time";
@@ -67,11 +70,13 @@ type NewKey =
 
 const EMPTY_UI_CONFIG: ApiKeysUIConfig = {};
 
+type AvailablePermissionsStatus = "failed" | "loaded" | "loading";
+
 const VIEWS = ["active", "expired"] as const;
 type View = (typeof VIEWS)[number];
 
 // A key is refused from the instant it expires
-function isExpired(key: ApiKey, now = new Date()) {
+function isExpired(key: ApiKeyWithPermissions, now = new Date()) {
   return key.expiresAt !== null && key.expiresAt <= now;
 }
 
@@ -80,7 +85,7 @@ function shortenId(id: string) {
   return id.length > 18 ? `${id.slice(0, 10)}…${id.slice(-4)}` : id;
 }
 
-const matchesNameOrId: FilterFn<ApiKey> = (row, _columnId, value) => {
+const matchesNameOrId: FilterFn<ApiKeyWithPermissions> = (row, _columnId, value) => {
   const query = String(value ?? "").trim().toLowerCase();
   if (!query) return true;
   return (
@@ -90,7 +95,13 @@ const matchesNameOrId: FilterFn<ApiKey> = (row, _columnId, value) => {
 };
 
 export default function Page() {
-  const [apiKeys, setApiKeys] = useState<ApiKey[]>([]);
+  const [apiKeys, setApiKeys] = useState<ApiKeyWithPermissions[]>([]);
+  const [availablePermissions, setAvailablePermissions] = useState<KeyPermission[]>([]);
+  // Until the list has loaded, the page can't tell what a key may get
+  const [availablePermissionsStatus, setAvailablePermissionsStatus] = useState<AvailablePermissionsStatus>("loading");
+  // The permissions a new key gets; every available one until the user changes it
+  const [newKeyPermissionIds, setNewKeyPermissionIds] = useState<string[] | null>(null);
+  const [pendingPermissionIds, setPendingPermissionIds] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [newKey, setNewKey] = useState<NewKey | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -155,6 +166,7 @@ export default function Page() {
         setApiKeys(
           json.apiKeys.map((key) => ({
             ...key,
+            permissionIds: key.permissionIds ?? [],
             createdAt: new Date(key.createdAt),
             updatedAt: new Date(key.updatedAt),
             expiresAt: key.expiresAt ? new Date(key.expiresAt) : null,
@@ -200,10 +212,74 @@ export default function Page() {
     }
   }, [activeTeam?.id]);
 
+  const fetchAvailablePermissions = useCallback(async () => {
+    setNewKeyPermissionIds(null);
+    setAvailablePermissions([]);
+    if (!activeTeam?.id) {
+      setAvailablePermissionsStatus("failed");
+
+      return;
+    }
+
+    setAvailablePermissionsStatus("loading");
+    try {
+      const response = await client[":teamId"]["api-keys"]["available-permissions"].$get({
+        param: { teamId: activeTeam.id },
+      });
+      const json = await response.json();
+      if (!json.success) {
+        throw new Error(stringifyActionFailure(json.errors));
+      }
+
+      setAvailablePermissions(json.permissions);
+      setAvailablePermissionsStatus("loaded");
+    } catch (error) {
+      console.error("Error fetching available permissions:", error);
+      setAvailablePermissionsStatus("failed");
+    }
+  }, [activeTeam?.id]);
+
   useEffect(() => {
     fetchApiKeys();
     checkCreationPermission();
-  }, [fetchApiKeys, checkCreationPermission]);
+    fetchAvailablePermissions();
+  }, [fetchApiKeys, checkCreationPermission, fetchAvailablePermissions]);
+
+  const handleKeyPermissionsChange = async (key: ApiKeyWithPermissions, changedIds: string[]) => {
+    if (!activeTeam?.id) {
+      return;
+    }
+
+    // A permission the owner lost isn't shown, and the key can't keep it, so it's dropped
+    const permissionIds = changedIds.filter((id) => availablePermissions.some((permission) => permission.id === id));
+    // Only the permissions that change show as saving
+    setPendingPermissionIds([
+      ...permissionIds.filter((id) => !key.permissionIds.includes(id)),
+      ...key.permissionIds.filter((id) => !permissionIds.includes(id)),
+    ]);
+    try {
+      const response = await client[":teamId"]["api-keys"][":apiKeyId"]["permissions"].$put({
+        json: { permissionIds },
+        param: { apiKeyId: key.id, teamId: activeTeam.id },
+      });
+      const json = await response.json();
+      if (!json.success) {
+        throw new Error(stringifyActionFailure(json.errors));
+      }
+
+      const nextIds = json.apiKey.permissionIds ?? permissionIds;
+      setApiKeys((prev) =>
+        prev.map((item) =>
+          item.id === key.id ? { ...item, permissionIds: nextIds } : item
+        )
+      );
+      toast.success(t`Permissions updated`);
+    } catch (error) {
+      toast.error(error instanceof Error ? t(error.message) : t`Failed to update permission`);
+    } finally {
+      setPendingPermissionIds([]);
+    }
+  };
 
   // The secret is gone for good once its panel closes, also through the back button.
   const shownKeyId = useRef(openKeyId);
@@ -212,8 +288,9 @@ export default function Page() {
     shownKeyId.current = openKeyId;
   }, [openKeyId, newKey?.id]);
 
-  const handleCreated = (apiKey: ApiKey, created: NewKey | null) => {
+  const handleCreated = (apiKey: ApiKeyWithPermissions, created: NewKey | null) => {
     setApiKeys((prev) => [...prev, apiKey]);
+    setNewKeyPermissionIds(null);
     setNewKey(created);
     // A new key is active, so the list switches to the active keys to show it.
     panel.open(apiKey.id, { update: (params) => params.delete("view") });
@@ -247,7 +324,7 @@ export default function Page() {
   );
   const openKey = apiKeys.find((key) => key.id === openKeyId) ?? null;
 
-  const columns: ColumnDef<ApiKey>[] = [
+  const columns: ColumnDef<ApiKeyWithPermissions>[] = [
     {
       accessorKey: "name",
       header: ({ column }) => <ColumnHeader column={column} title={t`Key`} />,
@@ -273,11 +350,15 @@ export default function Page() {
       cell: () => (activeTeam ? <TeamLabel team={activeTeam} config={uiConfig} /> : null),
     },
     {
-      id: "scopes",
-      header: t`Scopes`,
+      id: "permissions",
+      header: t`Permissions`,
       enableSorting: false,
-      // Keys have no scopes of their own: each reaches everything of its team.
-      cell: () => <ScopeTag>{t`all scopes`}</ScopeTag>,
+      cell: ({ row }) => (
+        <ScopeTag>
+          {row.original.permissionIds.filter((id) => availablePermissions.some((permission) => permission.id === id)).length}
+          /{availablePermissions.length}
+        </ScopeTag>
+      ),
     },
     {
       accessorKey: "expiresAt",
@@ -339,13 +420,16 @@ export default function Page() {
       onClose={() => panel.close()}
       onStored={() => setNewKey(null)}
       onRevoke={() => handleRevoke(openKey.id)}
+      availablePermissions={availablePermissions}
+      pendingPermissionIds={pendingPermissionIds}
+      onPermissionsChange={(permissionIds) => handleKeyPermissionsChange(openKey, permissionIds)}
     />
   );
 
   return (
     <PageTemplate
       breadcrumbs={[{ label: t`Developer` }, { label: t`API keys` }]}
-      description={t`Basic auth with key ID and secret · each key reaches everything of its team`}
+      description={t`Basic auth with key ID and secret · each key holds only the permissions it is given`}
       controls={
         <Button
           onClick={() => setIsCreateOpen(true)}
@@ -447,6 +531,11 @@ export default function Page() {
         onOpenChange={setIsCreateOpen}
         teamId={activeTeam?.id}
         onCreated={handleCreated}
+        availablePermissions={availablePermissions}
+        availablePermissionsStatus={availablePermissionsStatus}
+        onRetryAvailablePermissions={fetchAvailablePermissions}
+        permissionIds={newKeyPermissionIds}
+        onPermissionIdsChange={setNewKeyPermissionIds}
       />
     </PageTemplate>
   );
@@ -520,8 +609,11 @@ function ApiKeyPanel({
   onClose,
   onStored,
   onRevoke,
+  availablePermissions,
+  pendingPermissionIds,
+  onPermissionsChange,
 }: {
-  apiKey: ApiKey;
+  apiKey: ApiKeyWithPermissions;
   newKey: NewKey | null;
   team?: Team;
   config: ApiKeysUIConfig;
@@ -529,6 +621,9 @@ function ApiKeyPanel({
   onClose: () => void;
   onStored: () => void;
   onRevoke: () => Promise<void>;
+  availablePermissions: KeyPermission[];
+  pendingPermissionIds: string[];
+  onPermissionsChange: (permissionIds: string[]) => void;
 }) {
   const { t } = useTranslation();
   const { format } = useDateFormat();
@@ -644,11 +739,18 @@ function ApiKeyPanel({
       <DetailSection title={t`Try it`}>
         <CodeBlock code={tryIt} copyable />
       </DetailSection>
-      <DetailSection title={t`Scopes`}>
-        <div className="flex items-center justify-between gap-3 border-b py-2 text-xs">
-          <ScopeTag>{t`all scopes`}</ScopeTag>
-          <span className="text-muted-foreground">{t`every endpoint of this team`}</span>
-        </div>
+      <DetailSection title={t`API key permissions`}>
+        <p className="text-xs text-muted-foreground">
+          {t`This key can only receive permissions its creator has.`}
+        </p>
+        <PermissionChecklist
+          disabled={pendingPermissionIds.length > 0}
+          idPrefix={`key-${apiKey.id}`}
+          onChange={onPermissionsChange}
+          pendingIds={pendingPermissionIds}
+          permissions={availablePermissions}
+          selectedIds={apiKey.permissionIds}
+        />
       </DetailSection>
     </SidePanel>
   );
@@ -659,11 +761,22 @@ function CreateKeyDialog({
   onOpenChange,
   teamId,
   onCreated,
+  availablePermissions,
+  availablePermissionsStatus,
+  onRetryAvailablePermissions,
+  permissionIds,
+  onPermissionIdsChange,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   teamId?: string;
-  onCreated: (apiKey: ApiKey, created: NewKey | null) => void;
+  onCreated: (apiKey: ApiKeyWithPermissions, created: NewKey | null) => void;
+  availablePermissions: KeyPermission[];
+  availablePermissionsStatus: AvailablePermissionsStatus;
+  onRetryAvailablePermissions: () => void;
+  /** The permissions the new key gets; `null` until the user changes them, meaning all available ones. */
+  permissionIds: string[] | null;
+  onPermissionIdsChange: (permissionIds: string[] | null) => void;
 }) {
   const { t } = useTranslation();
   const [name, setName] = useState("");
@@ -673,6 +786,7 @@ function CreateKeyDialog({
   // A JWT key always expires; a Basic key only when its creator asks for it
   const [basicKeyExpires, setBasicKeyExpires] = useState(false);
   const hasExpiration = keyType === "jwt" || basicKeyExpires;
+  const selectedPermissionIds = permissionIds ?? availablePermissions.map((permission) => permission.id);
 
   // The server refuses a key that would last longer, so the form says so first
   const isExpirationTooLong =
@@ -686,7 +800,9 @@ function CreateKeyDialog({
     const num = parseInt(trimmed, 10);
     return !isNaN(num) && num > 0 && num.toString() === trimmed && !isExpirationTooLong;
   };
-  const canSubmit = Boolean(teamId) && Boolean(name.trim()) && isValidExpirationDuration();
+  // Without the list, the form can't show what the key gets, so it doesn't create one
+  const canSubmit =
+    Boolean(teamId) && Boolean(name.trim()) && isValidExpirationDuration() && availablePermissionsStatus === "loaded";
 
   const reset = () => {
     setName("");
@@ -697,7 +813,7 @@ function CreateKeyDialog({
   };
 
   const handleCreate = async () => {
-    if (!teamId) return false;
+    if (!teamId || availablePermissionsStatus !== "loaded") return false;
     let expiresInSeconds: number | undefined;
     if (hasExpiration) {
       const hoursPerUnit = { hours: 1, days: 24 };
@@ -706,20 +822,27 @@ function CreateKeyDialog({
 
     const response = await client[":teamId"]["api-keys"].$post({
       param: { teamId },
-      json: { name: name.trim(), type: keyType, expiresInSeconds },
+      json: {
+        name: name.trim(),
+        type: keyType,
+        expiresInSeconds,
+        // Without a choice, the key gets every permission in the list, which the server works out the same way
+        permissionIds: permissionIds ?? undefined,
+      },
     });
     const json = await response.json();
     if (!json.success) {
       throw new Error(t`Could not create API key: ${stringifyActionFailure(json.errors)}`);
     }
 
-    const apiKey: ApiKey = {
+    const apiKey: ApiKeyWithPermissions = {
       id: json.apiKey.id,
       name: json.apiKey.name,
       teamId: json.apiKey.teamId,
       userId: json.apiKey.userId,
       secretHash: json.apiKey.secretHash,
       type: json.apiKey.type,
+      permissionIds: json.apiKey.permissionIds ?? [],
       expiresAt: json.apiKey.expiresAt ? new Date(json.apiKey.expiresAt) : null,
       createdAt: new Date(json.apiKey.createdAt),
       updatedAt: new Date(json.apiKey.updatedAt),
@@ -807,6 +930,51 @@ function CreateKeyDialog({
             </Select>
           </div>
         </FormField>
+      )}
+      {availablePermissionsStatus === "loaded" ? (
+        <Collapsible>
+          <CollapsibleTrigger render={<Button className="gap-2 px-0" type="button" variant="ghost" />}>
+            {t`Permissions`} ({selectedPermissionIds.length}/{availablePermissions.length})
+            <ChevronDown className="size-4" />
+          </CollapsibleTrigger>
+          <CollapsibleContent className="flex flex-col gap-4 pt-2">
+            <div className="flex gap-2">
+              <Button onClick={() => onPermissionIdsChange(null)} size="sm" type="button" variant="outline">
+                {t`Select all`}
+              </Button>
+              <Button onClick={() => onPermissionIdsChange([])} size="sm" type="button" variant="outline">
+                {t`Select none`}
+              </Button>
+            </div>
+            <div className="max-h-[40vh] overflow-y-auto">
+              <PermissionChecklist
+                idPrefix="new-key"
+                onChange={onPermissionIdsChange}
+                permissions={availablePermissions}
+                selectedIds={selectedPermissionIds}
+              />
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
+      ) : availablePermissionsStatus === "failed" ? (
+        <Alert variant="warning">
+          <AlertCircle />
+
+          <AlertTitle>{t`Permissions could not be loaded`}</AlertTitle>
+
+          <AlertDescription className="flex flex-col items-start gap-3">
+            <span>{t`A key can only be created once it's clear which permissions it gets.`}</span>
+
+            <Button onClick={onRetryAvailablePermissions} size="sm" type="button" variant="outline">
+              {t`Retry`}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" />
+          {t`Loading permissions...`}
+        </p>
       )}
     </FormDialog>
   );
