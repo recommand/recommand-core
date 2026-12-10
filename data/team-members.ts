@@ -60,14 +60,19 @@ export async function addTeamMember(teamId: string, userId: string) {
 
 export async function removeTeamMember(teamId: string, userId: string) {
   const res = await db.transaction(async (tx) => {
-    const memberKeys = and(eq(apiKeys.teamId, teamId), eq(apiKeys.userId, userId));
-    // Grants name their key without a foreign key, so they go first
-    await tx.delete(principalPermissions)
-      .where(and(
-        eq(principalPermissions.principalType, "api_key"),
-        inArray(principalPermissions.principalId, tx.select({ id: apiKeys.id }).from(apiKeys).where(memberKeys)),
-      ));
-    await tx.delete(apiKeys).where(memberKeys);
+    // Grants name their key without a foreign key. Deleting the keys first waits for a change to their
+    // permissions that is under way, so the grants deleted next include the ones it wrote.
+    const deletedKeys = await tx.delete(apiKeys)
+      .where(and(eq(apiKeys.teamId, teamId), eq(apiKeys.userId, userId)))
+      .returning({ id: apiKeys.id });
+    if (deletedKeys.length > 0) {
+      await tx.delete(principalPermissions)
+        .where(and(
+          eq(principalPermissions.principalType, "api_key"),
+          inArray(principalPermissions.principalId, deletedKeys.map((key) => key.id)),
+        ));
+    }
+
     await tx.delete(userPermissions)
       .where(and(eq(userPermissions.teamId, teamId), eq(userPermissions.userId, userId)));
     return tx.delete(teamMembers)

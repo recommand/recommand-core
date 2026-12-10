@@ -266,6 +266,12 @@ describe("API-key grants", () => {
     await Promise.all([update(body.apiKey.id, ["test.write"]), app.request(`/one/api-keys/${body.apiKey.id}`, { headers: await cookie(), method: "DELETE" })]);
     expect((await pool.query("SELECT * FROM principal_permissions WHERE principal_id = $1", [body.apiKey.id])).rows).toEqual([]);
   });
+  test("an update racing the owner's removal from the team leaves no grants", async () => {
+    const { body } = await create("basic", ["test.read"]);
+    const headers = await cookie();
+    await Promise.all([update(body.apiKey.id, ["test.write"], headers), removeTeamMember("one", "owner")]);
+    expect((await pool.query("SELECT * FROM principal_permissions WHERE principal_id = $1", [body.apiKey.id])).rows).toEqual([]);
+  });
   test("a key gives and takes members only the permissions it holds itself", async () => {
     const { body } = await create("basic", ["core.team.manage", "test.read"]);
     const headers = { ...credentials(body.apiKey), "Content-Type": "application/json" };
