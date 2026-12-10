@@ -666,3 +666,9 @@ Choose at least one team,Kies minstens één team
 Each team only gets the permissions you hold there.,Elk team krijgt alleen de machtigingen die je daar hebt.
 Teams,Teams
 {0} will lose access to your teams right away.,{0} verliest meteen de toegang tot je teams.
+Create your team,Je team aanmaken
+Failed to save the team name,Opslaan van de teamnaam mislukt
+Name your team,Geef je team een naam
+Teams hold companies\, keys and members,Teams bevatten bedrijven\, sleutels en leden
+Usually your company's name. You can change it later in team settings.,Meestal de naam van je bedrijf. Je kunt hem later wijzigen in de teaminstellingen.
+Your team holds your companies\, API keys and members.,Je team bevat je bedrijven\, API-sleutels en leden.

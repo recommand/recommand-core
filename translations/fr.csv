@@ -666,3 +666,9 @@ Choose at least one team,Choisissez au moins une équipe
 Each team only gets the permissions you hold there.,Chaque équipe ne reçoit que les autorisations que vous y détenez.
 Teams,Équipes
 {0} will lose access to your teams right away.,{0} perdra immédiatement l'accès à vos équipes.
+Create your team,Créer votre équipe
+Failed to save the team name,Impossible d'enregistrer le nom de l'équipe
+Name your team,Nommez votre équipe
+Teams hold companies\, keys and members,Les équipes regroupent entreprises\, clés et membres
+Usually your company's name. You can change it later in team settings.,Généralement le nom de votre entreprise. Vous pourrez le modifier plus tard dans les paramètres de l'équipe.
+Your team holds your companies\, API keys and members.,Votre équipe regroupe vos entreprises\, clés API et membres.
