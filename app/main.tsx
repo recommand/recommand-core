@@ -80,6 +80,7 @@ export default function Main({ children }: { children: React.ReactNode }) {
             description: t`Your team holds your companies, API keys and members.`,
             summary: t`Teams hold companies, keys and members`,
             render: ({ onComplete }) => <TeamNameOnboarding onComplete={onComplete} />,
+            checklist: { title: t`Create your team`, Detail: TeamNameChecklistDetail },
         });
     }, [registerOnboardingStep, t]);
 
@@ -190,4 +191,10 @@ const RouterInner = () => {
         <TranslationLoader />
         <Outlet />
     </>
+}
+
+// The team's name, under its step in the checklist on the overview.
+function TeamNameChecklistDetail({ teamId }: { teamId: string }) {
+    const name = useUserStore((state) => state.teams.find((team) => team.id === teamId)?.name);
+    return name ?? null;
 }
