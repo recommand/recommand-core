@@ -1,6 +1,5 @@
 import type { Team } from "@core/data/teams";
 import { LIST_TEAMS_TOOL } from "@core/lib/mcp/definitions";
-import type { generateSpecs } from "hono-openapi";
 import type { z } from "zod";
 
 /**
@@ -28,11 +27,11 @@ export type McpTool<Input extends z.AnyZodObject = z.AnyZodObject> = {
   /** Unique across packages, and named after what it does for the user, such as `search_documents`. */
   name: string;
   /**
-   * The `operationId`s of the API operations whose work the tool does. A call needs every permission
-   * their `security` lists, so the tool can't ask for less than the API does; none if they need none,
-   * such as the Peppol directory, which every member reaches.
+   * The team permissions a call needs, all of them: the ones the API routes doing the same work require.
+   * The tool is only listed for a connection that holds them all in one of its teams. An empty list for a
+   * tool that needs none, such as one searching the Peppol directory, which every member reaches.
    */
-  operations: [string, ...string[]];
+  permissions: string[];
   /** A short, human-readable name. */
   title: string;
 };
@@ -48,12 +47,7 @@ export class McpToolError extends Error {
   }
 }
 
-type OpenApiDocument = Awaited<ReturnType<typeof generateSpecs>>;
-
-type Operation = { operationId?: string; security?: Record<string, string[]>[] };
-
 const registeredTools = new Map<string, McpTool>();
-const operationSources: (() => Promise<OpenApiDocument>)[] = [];
 
 export const getRegisteredTools = (): McpTool[] => [...registeredTools.values()];
 
@@ -63,63 +57,10 @@ export const registerTool = <Input extends z.AnyZodObject>(tool: McpTool<Input>)
     throw new Error(`An MCP tool named ${tool.name} is already registered`);
   }
 
-  registeredTools.set(tool.name, tool as unknown as McpTool);
-};
-
-/** Makes the operations of an OpenAPI document available for tools to name, as a package that serves one does. */
-export const registerOperations = (loadDocument: () => Promise<OpenApiDocument>) => {
-  operationSources.push(loadDocument);
-};
-
-/** The permissions an operation's security requirements list, which have to agree; none if it needs none. */
-const operationPermissions = ({ operationId, security = [] }: Operation) => {
-  const [first = [], ...others] = security.map((requirement) => [...new Set(Object.values(requirement).flat())].toSorted());
-  if (others.some((permissionIds) => permissionIds.join() !== first.join())) {
-    throw new Error(`Operation ${operationId} requires different permissions per security scheme`);
+  // A tool that needs no permission says so with an empty list, so none is ever left out by mistake
+  if (!Array.isArray(tool.permissions)) {
+    throw new Error(`MCP tool ${tool.name} doesn't list the permissions it needs`);
   }
 
-  return first;
-};
-
-const loadOperations = async () => {
-  const documents = await Promise.all(operationSources.map((loadDocument) => loadDocument()));
-
-  return new Map(
-    documents
-      .flatMap(({ paths = {}, security }) =>
-        Object.values(paths)
-          .flatMap((pathItem): unknown[] => Object.values(pathItem ?? {}))
-          .filter((operation): operation is Operation & { operationId: string } =>
-            typeof (operation as Operation | undefined)?.operationId === "string"
-          )
-          // An operation without security requirements of its own has the document's (OpenAPI 3.1, Operation Object)
-          // https://spec.openapis.org/oas/v3.1.1.html#operation-object
-          .map((operation) => ({ ...operation, security: operation.security ?? security }))
-      )
-      .map((operation) => [operation.operationId, operation])
-  );
-};
-
-let operations: Promise<Map<string, Operation>> | undefined;
-
-/**
- * The permissions a call of the tool needs: every one its operations require. The operations are read once,
- * since the routes don't change while the server runs. Throws for an operation no document describes.
- */
-export const getToolPermissions = async (tool: McpTool) => {
-  operations ??= loadOperations().catch((error) => {
-    operations = undefined;
-    throw error;
-  });
-  const operationsById = await operations;
-  const permissionIds = tool.operations.flatMap((operationId) => {
-    const operation = operationsById.get(operationId);
-    if (!operation) {
-      throw new Error(`MCP tool ${tool.name} names operation ${operationId}, which no OpenAPI document describes`);
-    }
-
-    return operationPermissions(operation);
-  });
-
-  return [...new Set(permissionIds)].toSorted();
+  registeredTools.set(tool.name, tool as unknown as McpTool);
 };

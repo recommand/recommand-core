@@ -5,7 +5,7 @@ import type { AuthenticatedUserContext } from "@core/lib/auth-middleware";
 import { checkTeamAccess, listReachableTeamIds } from "@core/lib/auth-middleware";
 import { LIST_TEAMS_TOOL, listTeamsTool, teamIdInput, toToolDefinition } from "@core/lib/mcp/definitions";
 import type { McpTool } from "@core/lib/mcp/tools";
-import { getRegisteredTools, getToolPermissions, McpToolError } from "@core/lib/mcp/tools";
+import { getRegisteredTools, McpToolError } from "@core/lib/mcp/tools";
 import { requestPrincipal } from "@core/lib/permissions/permission-middleware";
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import { ProtocolError, ProtocolErrorCode, Server } from "@modelcontextprotocol/server";
@@ -194,7 +194,7 @@ const callTool = async (c: RequestContext, tool: McpTool, teamIds: string[], arg
     return failure(`This connection can't act in team ${teamId}. ${LIST_TEAMS_TOOL} lists the teams it can.`, { code: "team_not_reachable" });
   }
 
-  const missing = await missingPermissions(c, teamId, await getToolPermissions(tool));
+  const missing = await missingPermissions(c, teamId, tool.permissions);
   if (missing.length > 0) {
     await denied(c, tool, "missing_permission", teamId, true);
 
@@ -246,23 +246,10 @@ export const createRequestServer = (c: RequestContext) => {
         ? await Promise.all(teamIds.map((teamId) => listPrincipalTeamPermissionIds(requestPrincipal(c, user, teamId), teamId)))
         : [];
       const heldByTeam = teamIds.map((_, index) => new Set(permissionIds[index]));
-      const tools = getRegisteredTools();
-      // A tool whose permissions can't be worked out is left out, rather than failing the whole list
-      const toolPermissions = await Promise.all(
-        tools.map((tool) =>
-          getToolPermissions(tool).catch((error) => {
-            console.error(`MCP tool ${tool.name} left out of tools/list`, error);
-
-            return null;
-          })
-        )
-      );
       // A tool needing several permissions is only of use in a team that holds them all
-      const listed = tools.filter((_, index) => {
-        const permissionIds = toolPermissions[index];
-
-        return permissionIds ? heldByTeam.some((held) => permissionIds.every((permissionId) => held.has(permissionId))) : false;
-      });
+      const listed = getRegisteredTools().filter((tool) =>
+        heldByTeam.some((held) => tool.permissions.every((permissionId) => held.has(permissionId)))
+      );
 
       return { tools: [listTeamsTool, ...listed.map(toToolDefinition)] };
     })

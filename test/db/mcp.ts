@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import bcrypt from "bcrypt";
 import { Hono } from "hono";
-import { describeRoute, generateSpecs } from "hono-openapi";
 import { z } from "zod";
 import type { AuthenticatedUserContext } from "../../lib/auth-middleware";
 import { pool, useTestDatabase } from "./harness";
@@ -14,18 +13,11 @@ const { createGrant } = await import("../../data/oauth-grants");
 const { issueTokens } = await import("../../data/oauth-tokens");
 const { requireAuth } = await import("../../lib/auth-middleware");
 const { registerPermission } = await import("../../lib/permissions");
-const { requirePermission } = await import("../../lib/permissions/permission-middleware");
-const { McpToolError, registerOperations, registerTool } = await import("../../lib/mcp/tools");
+const { McpToolError, registerTool } = await import("../../lib/mcp/tools");
 const { createSession } = await import("../../lib/session");
 
 registerPermission({ delegation: "all", id: "test.read", name: "Read", prerequisiteActorPermissionIds: [] });
 registerPermission({ delegation: "all", id: "test.write", name: "Write", prerequisiteActorPermissionIds: [] });
-
-// The tools take their permissions from the API operations they name, as the routes document them
-const api = new Hono();
-api.get("/test", describeRoute({ operationId: "readTest" }), requirePermission("test.read"), (c) => c.body(null));
-api.post("/test", describeRoute({ operationId: "writeTest" }), requirePermission("test.write"), (c) => c.body(null));
-registerOperations(() => generateSpecs(api));
 
 registerTool({
   annotations: { openWorldHint: false, readOnlyHint: true },
@@ -48,7 +40,7 @@ registerTool({
     text: z.string(),
   }),
   name: "echo",
-  operations: ["readTest"],
+  permissions: ["test.read"],
   title: "Echo",
 });
 registerTool({
@@ -57,7 +49,7 @@ registerTool({
   handler: async () => ({ text: "x".repeat(60_000) }),
   input: z.object({}),
   name: "large_result",
-  operations: ["writeTest"],
+  permissions: ["test.write"],
   title: "Large",
 });
 registerTool({
@@ -66,17 +58,17 @@ registerTool({
   handler: async () => ({ copied: true }),
   input: z.object({}),
   name: "copy",
-  operations: ["readTest", "writeTest"],
+  permissions: ["test.read", "test.write"],
   title: "Copy",
 });
 registerTool({
   annotations: { openWorldHint: false, readOnlyHint: true },
-  description: "Name an operation no document describes.",
-  handler: async () => ({}),
+  description: "Read what every member may read.",
+  handler: async () => ({ open: true }),
   input: z.object({}),
-  name: "broken",
-  operations: ["missingOperation"],
-  title: "Broken",
+  name: "open",
+  permissions: [],
+  title: "Open",
 });
 
 const app = new Hono<AuthenticatedUserContext>();
@@ -226,9 +218,9 @@ describe("the MCP endpoint", () => {
   });
 
   test("lists the tools whose permissions the credential holds in one of its teams", async () => {
-    expect(await listedTools(await bearer(["one", "two"], ["test.read"]))).toEqual(["list_teams", "echo"]);
-    expect(await listedTools(await bearer(["two"], ["test.read", "test.write"]))).toEqual(["list_teams", "echo"]);
-    expect(await listedTools(await basic(["test.read", "test.write"]))).toEqual(["list_teams", "echo", "large_result", "copy"]);
+    expect(await listedTools(await bearer(["one", "two"], ["test.read"]))).toEqual(["list_teams", "echo", "open"]);
+    expect(await listedTools(await bearer(["two"], ["test.read", "test.write"]))).toEqual(["list_teams", "echo", "open"]);
+    expect(await listedTools(await basic(["test.read", "test.write"]))).toEqual(["list_teams", "echo", "large_result", "copy", "open"]);
   });
 
   test("serves the 2026-07-28 protocol too", async () => {
@@ -237,6 +229,7 @@ describe("the MCP endpoint", () => {
     expect(((await response.json()).result.tools as { name: string }[]).map((tool) => tool.name)).toEqual([
       "list_teams",
       "echo",
+      "open",
     ]);
   });
 
@@ -290,7 +283,7 @@ describe("the MCP endpoint", () => {
     );
   });
 
-  test("needs every permission of the operations a tool names, and says which are missing", async () => {
+  test("needs every permission a tool lists, and says which are missing", async () => {
     expect((await callTool(await bearer(["one"], ["test.read"]), "copy")).structuredContent).toEqual({
       code: "insufficient_permission",
       message: "This connection lacks the test.write permission in team one.",
@@ -319,11 +312,10 @@ describe("the MCP endpoint", () => {
     expect(error).toEqual({ code: -32_602, message: "Unknown tool: missing" });
   });
 
-  test("leaves out a tool whose permissions can't be worked out, and refuses to call it", async () => {
-    const authorization = await basic(["test.read", "test.write"]);
-    expect(await listedTools(authorization)).not.toContain("broken");
-    const { error } = await message(authorization, "tools/call", { arguments: {}, name: "broken" });
-    expect(error?.code).toBe(-32_603);
+  test("lists and runs a tool that needs no permission for any credential that reaches a team", async () => {
+    const authorization = await basic([]);
+    expect(await listedTools(authorization)).toEqual(["list_teams", "open"]);
+    expect((await callTool(authorization, "open")).structuredContent).toEqual({ open: true });
   });
 
   test("treats empty strings as not given", async () => {
