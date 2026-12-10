@@ -14,10 +14,19 @@ export interface OnboardingStep {
   // order keep registration order, which across packages follows effect timing,
   // so a step that has to come before another package's steps pins itself.
   order?: number;
+  // The step shows the button that deletes the team being set up itself, from
+  // `deleteTeamButton`, instead of below its content.
+  placesDeleteTeamButton?: boolean;
   render: ({
     onComplete,
+    deleteTeamButton,
   }: {
     onComplete: () => Promise<void>;
+    /**
+     * The button that deletes the team being set up, or null where it is not
+     * offered. Only for a step that sets `placesDeleteTeamButton`.
+     */
+    deleteTeamButton: React.ReactNode;
   }) => React.ReactNode;
 }
 
@@ -87,4 +96,29 @@ export const useUncompletedOnboardingSteps = (): OnboardingStep[] => {
         })
     );
   }, [onboardingSteps, completedOnboardingSteps, activeTeam]);
+};
+
+/**
+ * Whether the user is signing up, setting up the account's first team, rather
+ * than adding a team later. Going on with a playground during sign-up adds a
+ * team too, but until one of the teams has finished its steps the user is
+ * still signing up.
+ */
+export const useIsSigningUp = (): boolean => {
+  const onboardingSteps = useOnboardingSteps();
+  const teams = useUserStore((state) => state.teams);
+  const completedOnboardingSteps = useUserStore((state) => state.completedOnboardingSteps);
+
+  return useMemo(() => {
+    if (teams.length <= 1) {
+      return true;
+    }
+    const teamStepIds = onboardingSteps.filter((step) => step.scope === "team").map((step) => step.id);
+    const hasSetUpTeam = teams.some((team) =>
+      teamStepIds.every((stepId) =>
+        completedOnboardingSteps.some((completed) => completed.teamId === team.id && completed.stepId === stepId)
+      )
+    );
+    return !hasSetUpTeam;
+  }, [onboardingSteps, teams, completedOnboardingSteps]);
 };

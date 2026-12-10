@@ -1,7 +1,7 @@
 import { toast } from "@core/components/ui/sonner";
 import { AuthHeading, AuthLayout } from "@core/components/auth-layout";
 import { useActiveTeam, useHasPermission } from "@core/hooks/user";
-import { useOnboardingSteps, type OnboardingStep } from "@core/lib/onboarding-store";
+import { useIsSigningUp, useOnboardingSteps, type OnboardingStep } from "@core/lib/onboarding-store";
 import { useUserStore } from "@core/lib/user-store";
 import { rc } from "@recommand/lib/client";
 import { stringifyActionFailure } from "@recommand/lib/utils";
@@ -24,9 +24,9 @@ export default function Onboarding({ step }: { step: OnboardingStep }) {
   // before the onboarding steps.
   const steps = useOnboardingSteps();
   const activeStep = 2 + Math.max(0, steps.findIndex((s) => s.id === step.id));
-  // Signing up sets up the account's first team. A team added later is set up
-  // on a plain page, without the sign-up panel and its steps.
-  const isSigningUp = useUserStore(x => x.teams.length <= 1);
+  const totalSteps = 2 + steps.length;
+  // A team added later is set up on a plain page, without the sign-up panel and its steps.
+  const isSigningUp = useIsSigningUp();
 
   // A step can be long, such as the plans; start the next one at its title.
   useEffect(() => {
@@ -61,13 +61,17 @@ export default function Onboarding({ step }: { step: OnboardingStep }) {
     }
   }, [activeTeam?.id, addCompletedOnboardingStep, step.id]);
 
+  // Signing up sets up the account's only team, so deleting it is not offered there.
+  const deleteTeamButton = step.scope === "team" && !isSigningUp ? <DeleteOnboardingTeamButton /> : null;
+
   return (
     <AuthLayout activeStep={activeStep} wide showAside={isSigningUp}>
       <AuthHeading
+        eyebrow={isSigningUp ? t`Step ${String(activeStep + 1).padStart(2, "0")} of ${String(totalSteps).padStart(2, "0")}` : undefined}
         title={t(step.title)}
         description={step.description ? t(step.description) : undefined}
       />
-      <div>{step.render({ onComplete })}</div>
+      <div>{step.render({ onComplete, deleteTeamButton: step.placesDeleteTeamButton ? deleteTeamButton : null })}</div>
       {step.showContinueButton && (
         <div>
           <Button onClick={onComplete} size="lg">
@@ -76,9 +80,9 @@ export default function Onboarding({ step }: { step: OnboardingStep }) {
           </Button>
         </div>
       )}
-      {step.scope === "team" && (
+      {deleteTeamButton && !step.placesDeleteTeamButton && (
         <div>
-          <DeleteOnboardingTeamButton />
+          {deleteTeamButton}
         </div>
       )}
     </AuthLayout>
