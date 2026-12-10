@@ -26,7 +26,7 @@ export function CreateTeamButton({
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [teamName, setTeamName] = useState("");
   const [isCreating, setIsCreating] = useState(false);
-  const fetchTeams = useUserStore(x => x.fetchTeams);
+  const fetchUser = useUserStore(x => x.fetchUser);
   const setActiveTeam = useUserStore(x => x.setActiveTeam);
   const { t } = useTranslation();
 
@@ -51,7 +51,8 @@ export function CreateTeamButton({
           createdAt: new Date(json.data.createdAt),
           updatedAt: new Date(json.data.updatedAt || json.data.createdAt),
         };
-        await fetchTeams();
+        // The whole user, not only the teams: the new team's permissions come with it.
+        await fetchUser();
         setActiveTeam(newTeam);
         setIsDialogOpen(false);
         setTeamName("");

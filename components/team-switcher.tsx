@@ -86,6 +86,7 @@ export function TeamSwitcher({
   const [editingTeam, setEditingTeam] = useState<Team | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
   const fetchTeams = useUserStore((x) => x.fetchTeams);
+  const fetchUser = useUserStore((x) => x.fetchUser);
   const [searchQuery, setSearchQuery] = useState('');
   const { t } = useTranslation();
   // A line under each team's name, such as its environment, set by the app
@@ -114,7 +115,8 @@ export function TeamSwitcher({
           createdAt: new Date(json.data.createdAt),
           updatedAt: new Date(json.data.updatedAt || json.data.createdAt),
         };
-        await fetchTeams();
+        // The whole user, not only the teams: the new team's permissions come with it.
+        await fetchUser();
         setActiveTeam(newTeam);
         setIsCreateTeamDialogOpen(false);
         setNewTeamName('');
