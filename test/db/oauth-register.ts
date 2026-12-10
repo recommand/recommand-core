@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { Hono } from "hono";
 import { pool, useTestDatabase } from "./harness";
 
@@ -40,6 +40,12 @@ app.get(
 useTestDatabase();
 beforeEach(async () => {
   await pool.query("TRUNCATE oauth_clients, rate_limit_buckets, audit_events CASCADE");
+  // Rate limits count per window of the clock, so a test that straddled the end of a minute or an hour
+  // would count its requests in two windows. Half a minute and half an hour in, every request falls in one.
+  setSystemTime(new Date("2026-12-10T12:30:30Z"));
+});
+afterEach(() => {
+  setSystemTime();
 });
 
 const register = (body: unknown, ip = "203.0.113.10") => app.request("/oauth/register", {
