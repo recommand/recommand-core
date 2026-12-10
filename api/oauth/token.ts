@@ -14,9 +14,11 @@ import type { IssuedTokens } from "@core/data/oauth-tokens";
 import { issueTokens, rotateRefreshToken } from "@core/data/oauth-tokens";
 import { getTeam } from "@core/data/teams";
 import { audit } from "@core/lib/audit";
+import { getClientNetwork } from "@core/lib/client-ip";
 import { JWT_BEARER_GRANT_TYPE } from "@core/lib/oauth/jwt-bearer";
 import { verifyS256CodeChallenge } from "@core/lib/oauth/pkce";
 import { supportedResources } from "@core/lib/oauth/resource";
+import { rateLimit, withRateLimitHeaders } from "@core/lib/rate-limit";
 import { hasSigningKey } from "@core/lib/signing-keys";
 import { Server } from "@recommand/lib/api";
 import { zodResolver } from "@recommand/lib/zod-validator";
@@ -27,6 +29,10 @@ import { z } from "zod";
 import { describeOAuthRequestBody, describeOAuthResponse, oauthErrorSchema } from "./responses";
 
 const server = new Server();
+
+// Hosted clients refresh tokens for many users from a few addresses, so this
+// only stops a flood
+const tokenLimits = [{ key: getClientNetwork, limit: 600, name: "oauth.token.ip", windowMs: 60 * 1_000 }];
 
 const tokenTeamSchema = z
   .object({
@@ -236,15 +242,19 @@ const _token = server.post(
     hide: true,
     operationId: "requestOAuthToken",
     requestBody: describeOAuthRequestBody("application/x-www-form-urlencoded", tokenRequestSchema),
-    responses: withNoStore({
-      ...describeOAuthResponse(200, "The tokens", tokenResponseSchema),
-      ...describeOAuthResponse(400, "The request can't be granted", oauthErrorSchema),
-      ...describeOAuthResponse(503, "The server can't sign tokens right now; the request changed nothing", oauthErrorSchema),
-    }),
+    responses: withNoStore(
+      withRateLimitHeaders(tokenLimits, {
+        ...describeOAuthResponse(200, "The tokens", tokenResponseSchema),
+        ...describeOAuthResponse(400, "The request can't be granted", oauthErrorSchema),
+        ...describeOAuthResponse(429, "Too many requests, try again later", oauthErrorSchema),
+        ...describeOAuthResponse(503, "The server can't sign tokens right now; the request changed nothing", oauthErrorSchema),
+      })
+    ),
     security: [],
     summary: "Request an OAuth Token",
     tags: ["OAuth"],
   }),
+  rateLimit(tokenLimits, { error: "too_many_requests", error_description: "Too many token requests, try again later" }),
   async (c) => {
     const form = await c.req.parseBody({ all: true }).catch(() => ({}));
     const field = (name: string) => {

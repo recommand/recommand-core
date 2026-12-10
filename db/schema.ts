@@ -178,6 +178,18 @@ export const oauthClients = pgTable("oauth_clients", {
   updatedAt: autoUpdateTimestamp(),
 });
 
+// One row per key and time window. The key is a hash rather than the address, which keeps
+// addresses out of plain sight, though a hash of an address can be guessed
+export const rateLimitBuckets = pgTable(
+  "rate_limit_buckets",
+  {
+    key: text("key").primaryKey(),
+    count: integer("count").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [index("rate_limit_buckets_expires_at_idx").on(table.expiresAt)]
+);
+
 // A code is stored hashed and used once; the grant is only made when it is
 // exchanged, so consent that is never completed leaves no grant behind
 export const oauthAuthorizationCodes = pgTable("oauth_authorization_codes", {
