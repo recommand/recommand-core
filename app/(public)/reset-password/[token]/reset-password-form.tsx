@@ -84,7 +84,7 @@ export default function ResetPasswordForm({ token }: ResetPasswordFormProps) {
           />
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="confirmPassword">{t`Confirm Password`}</Label>
+          <Label htmlFor="confirmPassword">{t`Confirm password`}</Label>
           <PasswordInput
             name="confirmPassword"
             autoComplete="new-password"
@@ -96,7 +96,7 @@ export default function ResetPasswordForm({ token }: ResetPasswordFormProps) {
           />
         </div>
         <Button type="submit" size="lg" className="h-11 w-full" disabled={isSubmitting}>
-          {isSubmitting ? t`Resetting...` : t`Reset Password`}
+          {isSubmitting ? t`Resetting...` : t`Reset password`}
         </Button>
       </form>
     </div>

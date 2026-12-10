@@ -1,13 +1,9 @@
-import type { BreadcrumbItem } from "@core/components/page-template";
 import type {
   EventFieldOperator,
   VersionedAction,
   VersionedCondition,
 } from "../../lib/rules/types";
-import type {
-  ConditionFieldDefinition,
-  ConditionPickerOptions,
-} from "./condition-fields/types";
+import type { ConditionFieldDefinition } from "./condition-fields/types";
 
 export type RuleDto = {
   id: string;
@@ -90,11 +86,4 @@ export type RuleEditorDraft = {
   eventType: string;
   conditionRows: RuleConditionRow[];
   actions: VersionedAction[];
-};
-
-export type RulesManagementPageProps = {
-  title: string;
-  description: string;
-  breadcrumbs: BreadcrumbItem[];
-  conditionOptions?: ConditionPickerOptions;
 };

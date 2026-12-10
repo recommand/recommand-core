@@ -19,7 +19,16 @@ import {
 } from "@core/components/ui/popover";
 import { useTranslation } from "@core/hooks/use-translation";
 
-interface ComboboxProps {
+interface ComboboxProps
+  extends Pick<
+    React.ComponentProps<"button">,
+    | "id"
+    | "aria-label"
+    | "aria-labelledby"
+    | "aria-describedby"
+    | "aria-invalid"
+    | "aria-required"
+  > {
   value?: string;
   onValueChange: (value: string) => void;
   options: Array<{
@@ -43,9 +52,10 @@ export function Combobox({
   emptyText,
   className,
   disabled = false,
+  ...triggerProps
 }: ComboboxProps) {
   const [open, setOpen] = React.useState(false);
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const resolvedPlaceholder = placeholder ?? t`Select an option...`;
   const resolvedSearchPlaceholder = searchPlaceholder ?? t`Search...`;
   const resolvedEmptyText = emptyText ?? t`No results found.`;
@@ -63,32 +73,38 @@ export function Combobox({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<button
-          type="button"
-          role="combobox"
-          aria-expanded={open}
-          disabled={disabled}
-          className={cn(
-            "border-input data-[placeholder]:text-muted-foreground [&_svg:not([class*='text-'])]:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:bg-input/30 dark:hover:bg-input/50 flex w-full items-center justify-between gap-2 rounded-md border bg-transparent px-3 py-2 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 h-9",
-            !value && "text-muted-foreground",
-            className,
-          )} />}>
-          <span className="truncate">
-            {selectedOption ? (
-              <span className="flex items-center gap-2">
-                <span className="truncate">{selectedOption.label}</span>
-                {selectedOption.count !== undefined && (
-                  <span className="text-muted-foreground">
-                    ({selectedOption.count.toLocaleString()})
-                  </span>
-                )}
-              </span>
-            ) : (
-              resolvedPlaceholder
+      <PopoverTrigger
+        render={
+          <button
+            type="button"
+            role="combobox"
+            aria-expanded={open}
+            disabled={disabled}
+            {...triggerProps}
+            className={cn(
+              "flex h-control w-full items-center justify-between gap-2 rounded-lg border border-input bg-background px-3 text-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-warning",
+              selectedOption ? "text-foreground" : "text-placeholder",
+              className,
             )}
-          </span>
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-        </PopoverTrigger>
+          />
+        }
+      >
+        <span className="truncate">
+          {selectedOption ? (
+            <span className="flex items-center gap-2">
+              <span className="truncate">{selectedOption.label}</span>
+              {selectedOption.count !== undefined && (
+                <span className="text-muted-foreground">
+                  ({selectedOption.count.toLocaleString(language)})
+                </span>
+              )}
+            </span>
+          ) : (
+            resolvedPlaceholder
+          )}
+        </span>
+        <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
+      </PopoverTrigger>
       <PopoverContent className="w-full p-0" align="start">
         <Command>
           <CommandInput placeholder={resolvedSearchPlaceholder} className="h-9" />
@@ -115,7 +131,7 @@ export function Combobox({
                   <span className="flex-1 truncate">{option.label}</span>
                   {option.count !== undefined && (
                     <span className="ml-2 text-xs text-muted-foreground">
-                      ({option.count.toLocaleString()})
+                      ({option.count.toLocaleString(language)})
                     </span>
                   )}
                 </CommandItem>

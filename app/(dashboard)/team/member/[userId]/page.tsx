@@ -6,11 +6,11 @@ import { useEffect, useState, useCallback } from "react";
 import { toast } from "@core/components/ui/sonner";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import { useActiveTeam, useUser } from "@core/hooks/user";
-import { Loader2, ArrowLeft } from "lucide-react";
-import { useParams, Link } from "react-router";
+import { useParams } from "react-router";
 import { Checkbox } from "@core/components/ui/checkbox";
 import { Label } from "@core/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@core/components/ui/card";
+import { Spinner } from "@core/components/ui/spinner";
+import { Section } from "@core/components/section";
 import { useTranslation } from "@core/hooks/use-translation";
 
 const permissionsClient = rc<Permissions>("core");
@@ -236,17 +236,17 @@ export default function UserPermissionsPage() {
     }
   };
 
+  const breadcrumbs = [
+    { label: t`Settings` },
+    { label: t`Team`, href: "/team" },
+    { label: t`Member permissions` },
+  ];
+
   if (isLoading) {
     return (
-      <PageTemplate
-        breadcrumbs={[
-          { label: t`Settings`, href: "/team" },
-          { label: t`Team`, href: "/team" },
-          { label: t`Member Permissions` },
-        ]}
-      >
+      <PageTemplate breadcrumbs={breadcrumbs}>
         <div className="flex items-center justify-center py-16">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          <Spinner className="size-8 text-muted-foreground" />
         </div>
       </PageTemplate>
     );
@@ -254,127 +254,92 @@ export default function UserPermissionsPage() {
 
   return (
     <PageTemplate
-      breadcrumbs={[
-        { label: t`Settings`, href: "/team" },
-        { label: t`Team`, href: "/team" },
-        { label: t`Member Permissions` },
-      ]}
-      title={userEmail ? t`Permissions for ${userEmail}` : t`Member Permissions`}
-      description={t`Manage what this team member is allowed to do. Toggle permissions on or off instantly.`}
+      breadcrumbs={breadcrumbs}
+      title={userEmail ? t`Permissions for ${userEmail}` : t`Member permissions`}
+      description={t`What this member may do. Each change is saved right away.`}
     >
-      <div className="space-y-6">
-        <Card className="max-w-2xl">
-          <CardHeader>
-            <CardTitle>{t`Team permissions`}</CardTitle>
-            <CardDescription>
-              {t`Select which permissions this team member should have within ${activeTeam?.name ?? t`this team`}.`}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {allPermissions.length === 0 ? (
-              <p className="text-muted-foreground text-center py-4">
-                {t`No permissions are available to manage.`}
-              </p>
-            ) : (
-              <div className="space-y-4">
-                {allPermissions.map((permission) => {
-                  const has = hasPermission(permission.id);
-                  const isPending = pendingPermissions.has(permission.id);
-                  const isDisabled = isPending;
-
-                  return (
-                    <div
-                      key={permission.id}
-                      className={`flex items-start gap-3 ${isDisabled && !isPending ? "opacity-60" : ""}`}
-                    >
-                      <div className="pt-0.5">
-                        {isPending ? (
-                          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-                        ) : (
-                          <Checkbox
-                            id={permission.id}
-                            checked={has}
-                            disabled={isDisabled}
-                            onCheckedChange={() => handlePermissionToggle(permission.id, has)}
-                          />
-                        )}
-                      </div>
-                      <div className="flex-1 space-y-0.5">
-                        <Label
-                          htmlFor={permission.id}
-                          className={`text-sm font-medium cursor-pointer ${isDisabled ? "cursor-not-allowed" : ""}`}
-                        >
-                          {t(permission.name)}
-                        </Label>
-                        {permission.description && (
-                          <p className="text-sm text-muted-foreground">{t(permission.description)}</p>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+      <div className="flex flex-col gap-4">
+        <Section
+          title={t`Team permissions`}
+          description={t`Select which permissions this team member should have within ${activeTeam?.name ?? t`this team`}.`}
+        >
+          {allPermissions.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t`No permissions are available to manage.`}</p>
+          ) : (
+            <PermissionList
+              permissions={allPermissions}
+              idPrefix="team"
+              isGranted={hasPermission}
+              pending={pendingPermissions}
+              onToggle={handlePermissionToggle}
+            />
+          )}
+        </Section>
 
         {isAdmin && (
-          <Card className="max-w-2xl">
-            <CardHeader>
-              <CardTitle>{t`Global permissions`}</CardTitle>
-              <CardDescription>
-                {t`These permissions apply to this user across all teams. Only administrators can manage them.`}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {allGlobalPermissions.length === 0 ? (
-                <p className="text-muted-foreground text-center py-4">
-                  {t`No global permissions are available to manage.`}
-                </p>
-              ) : (
-                <div className="space-y-4">
-                  {allGlobalPermissions.map((permission) => {
-                    const has = hasGlobalPermission(permission.id);
-                    const isPending = pendingPermissions.has(permission.id);
-                    const isDisabled = isPending;
-
-                    return (
-                      <div
-                        key={permission.id}
-                        className={`flex items-start gap-3 ${isDisabled && !isPending ? "opacity-60" : ""}`}
-                      >
-                        <div className="pt-0.5">
-                          {isPending ? (
-                            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-                          ) : (
-                            <Checkbox
-                              id={`global-${permission.id}`}
-                              checked={has}
-                              disabled={isDisabled}
-                              onCheckedChange={() => handleGlobalPermissionToggle(permission.id, has)}
-                            />
-                          )}
-                        </div>
-                        <div className="flex-1 space-y-0.5">
-                          <Label
-                            htmlFor={`global-${permission.id}`}
-                            className={`text-sm font-medium cursor-pointer ${isDisabled ? "cursor-not-allowed" : ""}`}
-                          >
-                            {t(permission.name)}
-                          </Label>
-                          {permission.description && (
-                            <p className="text-sm text-muted-foreground">{t(permission.description)}</p>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          <Section
+            title={t`Global permissions`}
+            description={t`These permissions apply to this user across all teams. Only administrators can manage them.`}
+          >
+            {allGlobalPermissions.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t`No global permissions are available to manage.`}</p>
+            ) : (
+              <PermissionList
+                permissions={allGlobalPermissions}
+                idPrefix="global"
+                isGranted={hasGlobalPermission}
+                pending={pendingPermissions}
+                onToggle={handleGlobalPermissionToggle}
+              />
+            )}
+          </Section>
         )}
       </div>
     </PageTemplate>
+  );
+}
+
+/** Permissions as checkboxes, each saved as soon as it is changed. */
+function PermissionList({
+  permissions,
+  idPrefix,
+  isGranted,
+  pending,
+  onToggle,
+}: {
+  permissions: PermissionWithGrantable[];
+  idPrefix: string;
+  isGranted: (permissionId: string) => boolean;
+  pending: Set<string>;
+  onToggle: (permissionId: string, currentlyHas: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <ul className="flex flex-col divide-y">
+      {permissions.map((permission) => {
+        const has = isGranted(permission.id);
+        const isPending = pending.has(permission.id);
+        const id = `${idPrefix}-${permission.id}`;
+        return (
+          <li key={permission.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+            <div className="flex size-4 shrink-0 items-center justify-center pt-0.5">
+              {isPending ? (
+                <Spinner className="size-4 text-muted-foreground" aria-label={t`Saving`} />
+              ) : (
+                <Checkbox id={id} checked={has} onCheckedChange={() => onToggle(permission.id, has)} />
+              )}
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <Label htmlFor={id} className="cursor-pointer text-sm font-medium">
+                {t(permission.name)}
+              </Label>
+              {permission.description && (
+                <p className="text-sm text-muted-foreground">{t(permission.description)}</p>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

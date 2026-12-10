@@ -25,12 +25,15 @@ interface DataTableFacetedFilterProps<TData, TValue> {
     value: string;
     icon?: React.ComponentType<{ className?: string }>;
   }[];
+  /** The options exclude each other: choosing one replaces the one chosen before. */
+  single?: boolean;
 }
 
 export function DataTableFacetedFilter<TData, TValue>({
   column,
   title,
   options,
+  single = false,
 }: DataTableFacetedFilterProps<TData, TValue>) {
   const { t } = useTranslation();
   const facets = column?.getFacetedUniqueValues();
@@ -85,6 +88,10 @@ export function DataTableFacetedFilter<TData, TValue>({
                   <CommandItem
                     key={option.value}
                     onSelect={() => {
+                      if (single) {
+                        column?.setFilterValue(isSelected ? undefined : [option.value]);
+                        return;
+                      }
                       if (isSelected) {
                         selectedValues.delete(option.value);
                       } else {
@@ -94,16 +101,27 @@ export function DataTableFacetedFilter<TData, TValue>({
                       column?.setFilterValue(filterValues.length ? filterValues : undefined);
                     }}
                   >
-                    <div
-                      className={cn(
-                        'mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary',
-                        isSelected
-                          ? 'bg-primary text-primary-foreground'
-                          : 'opacity-50 [&_svg]:invisible',
-                      )}
-                    >
-                      <CheckIcon className={cn('h-4 w-4')} />
-                    </div>
+                    {single ? (
+                      <div
+                        className={cn(
+                          'mr-2 flex size-4 items-center justify-center rounded-full border border-primary',
+                          !isSelected && 'opacity-50',
+                        )}
+                      >
+                        {isSelected && <div className="size-2 rounded-full bg-primary" />}
+                      </div>
+                    ) : (
+                      <div
+                        className={cn(
+                          'mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary',
+                          isSelected
+                            ? 'bg-primary text-primary-foreground'
+                            : 'opacity-50 [&_svg]:invisible',
+                        )}
+                      >
+                        <CheckIcon className={cn('h-4 w-4')} />
+                      </div>
+                    )}
                     {option.icon && <option.icon className="mr-2 h-4 w-4 text-muted-foreground" />}
                     <span>{option.label}</span>
                     {facets?.get(option.value) && (

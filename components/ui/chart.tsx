@@ -1,3 +1,4 @@
+import { useTranslation } from '@core/hooks/use-translation';
 import { cn } from '@core/lib/utils';
 import * as React from 'react';
 import type { TooltipValueType } from 'recharts';
@@ -132,6 +133,7 @@ function ChartTooltipContent({
     'accessibilityLayer'
   >) {
   const { config } = useChart();
+  const { language } = useTranslation();
 
   const tooltipLabel = React.useMemo(() => {
     if (hideLabel || !payload?.length) {
@@ -231,7 +233,7 @@ function ChartTooltipContent({
                       {item.value != null && (
                         <span className="font-medium text-foreground">
                           {typeof item.value === 'number'
-                            ? item.value.toLocaleString()
+                            ? item.value.toLocaleString(language)
                             : String(item.value)}
                         </span>
                       )}

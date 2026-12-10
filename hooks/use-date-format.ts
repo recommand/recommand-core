@@ -1,11 +1,39 @@
-import { useTranslation } from "@core/hooks/use-translation";
+import { useTranslation } from '@core/hooks/use-translation';
+import {
+  type DateFormat,
+  type DateFormatOptions,
+  type DateInput,
+  formatDate,
+  formatDateRange,
+} from '@core/lib/date-format';
+import { useCallback, useMemo } from 'react';
 
-/** Formats timestamps the same way across the dashboard: a medium date and a short time, in the user's language. */
+/**
+ * The app's date formats (see `@core/lib/date-format`) in the user's language.
+ * `format(value, 'compact')` and the others give an empty string for a
+ * missing or invalid value.
+ */
 export const useDateFormat = () => {
   const { language } = useTranslation();
 
-  const formatDateTime = (value: Date | string) =>
-    new Date(value).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" });
+  const format = useCallback(
+    (value: DateInput | null | undefined, dateFormat: DateFormat, options?: DateFormatOptions) =>
+      formatDate(value, dateFormat, language, options),
+    [language],
+  );
 
-  return { formatDateTime };
+  return useMemo(
+    () => ({
+      language,
+      format,
+      formatDateTime: (value: DateInput | null | undefined, options?: DateFormatOptions) =>
+        format(value, 'dateTime', options),
+      formatDateRange: (
+        start: DateInput | null | undefined,
+        end: DateInput | null | undefined,
+        options?: Pick<DateFormatOptions, 'timeZone'>,
+      ) => formatDateRange(start, end, language, options),
+    }),
+    [language, format],
+  );
 };

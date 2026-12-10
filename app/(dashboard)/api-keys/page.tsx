@@ -1,7 +1,7 @@
 import { PageTemplate } from "@core/components/page-template";
 import { rc } from "@recommand/lib/client";
 import type { ApiKeys } from "api/api-keys";
-import { useEffect, useState, useCallback, useMemo, type ReactNode } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { DataTable } from "@core/components/data-table";
 import {
@@ -31,17 +31,12 @@ import {
   SelectValue,
 } from "@core/components/ui/select";
 import { Alert, AlertDescription, AlertTitle } from "@core/components/ui/alert";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@core/components/ui/dialog";
-import { Sheet, SheetContent } from "@core/components/ui/sheet";
 import { StatusLabel } from "@core/components/ui/status-pixel";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
+import { DateTime } from "@core/components/date-time";
+import { EntityPanel, useEntityPanel } from "@core/components/entity-panel";
+import { FormDialog } from "@core/components/form-dialog";
+import { FormField } from "@core/components/form-section";
 import { SidePanel } from "@core/components/side-panel";
 import { DetailItem, DetailList, DetailSection } from "@core/components/detail-list";
 import { FilterTabs } from "@core/components/filter-tabs";
@@ -51,6 +46,7 @@ import { DataTableToolbar } from "@core/components/data-table/toolbar";
 import { DataTablePagination } from "@core/components/data-table/pagination";
 import { useTranslation } from "@core/hooks/use-translation";
 import { useDataTableState } from "@core/hooks/use-data-table-state";
+import { useDateFormat } from "@core/hooks/use-date-format";
 import { cn } from "@core/lib/utils";
 import { MAX_API_KEY_EXPIRES_IN_SECONDS } from "@core/lib/api-key-expiry";
 import { useUIConfig } from "@core/lib/ui-config-store";
@@ -77,23 +73,6 @@ type View = (typeof VIEWS)[number];
 // A key is refused from the instant it expires
 function isExpired(key: ApiKey, now = new Date()) {
   return key.expiresAt !== null && key.expiresAt <= now;
-}
-
-function isInteractiveTarget(target: EventTarget | null) {
-  return target instanceof Element && Boolean(target.closest("button, a, input, label, [role=dialog]"));
-}
-
-/** Whether the page has room for its side panel (`PageTemplate` shows `aside` from `lg`). */
-function useHasAsideRoom() {
-  const query = "(min-width: 1024px)";
-  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
-  useEffect(() => {
-    const mql = window.matchMedia(query);
-    const onChange = () => setMatches(mql.matches);
-    mql.addEventListener("change", onChange);
-    return () => mql.removeEventListener("change", onChange);
-  }, []);
-  return matches;
 }
 
 /** Shortens a key ID for the list, such as `key_01J8Q1…4f2a`. */
@@ -125,11 +104,21 @@ export default function Page() {
   const activeTeam = useActiveTeam();
   const user = useUser();
   const uiConfig = useUIConfig<ApiKeysUIConfig>(API_KEYS_UI_CONFIG, EMPTY_UI_CONFIG);
-  const hasAsideRoom = useHasAsideRoom();
-  const { t, language } = useTranslation();
+  const { t } = useTranslation();
+  // Leaving the panel of a new key loses its secret, so it asks first.
+  const panel = useEntityPanel({
+    param: "key",
+    isDirty: newKey !== null && newKey.id === searchParams.get("key"),
+    dirtyPrompt: {
+      title: t`Close without the secret?`,
+      description: t`The secret of this key is shown only once. Without it, the key cannot be used.`,
+      confirmButtonText: t`Close`,
+      cancelButtonText: t`Back to the secret`,
+    },
+  });
 
   const view: View = VIEWS.includes(searchParams.get("view") as View) ? (searchParams.get("view") as View) : "active";
-  const openKeyId = searchParams.get("key");
+  const openKeyId = panel.openId;
   const setSearchParam = useCallback(
     (key: string, value: string | null) => {
       setSearchParams(
@@ -216,45 +205,35 @@ export default function Page() {
     checkCreationPermission();
   }, [fetchApiKeys, checkCreationPermission]);
 
-  const closePanel = useCallback(() => {
-    setNewKey(null);
-    setSearchParam("key", null);
-  }, [setSearchParam]);
+  // The secret is gone for good once its panel closes, also through the back button.
+  const shownKeyId = useRef(openKeyId);
+  useEffect(() => {
+    if (shownKeyId.current !== openKeyId && shownKeyId.current === newKey?.id) setNewKey(null);
+    shownKeyId.current = openKeyId;
+  }, [openKeyId, newKey?.id]);
 
   const handleCreated = (apiKey: ApiKey, created: NewKey | null) => {
     setApiKeys((prev) => [...prev, apiKey]);
     setNewKey(created);
-    setIsCreateOpen(false);
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete("view");
-        next.set("key", apiKey.id);
-        return next;
-      },
-      { replace: true }
-    );
+    // A new key is active, so the list switches to the active keys to show it.
+    panel.open(apiKey.id, { update: (params) => params.delete("view") });
     toast.success(t`API key created successfully`);
   };
 
+  // Throws when the key is not revoked, so the confirmation shows why.
   const handleRevoke = async (apiKeyId: string) => {
     if (!activeTeam?.id) return;
-    try {
-      const res = await client[":teamId"]["api-keys"][":apiKeyId"].$delete({
-        param: { teamId: activeTeam.id, apiKeyId },
+    const response = await client[":teamId"]["api-keys"][":apiKeyId"]
+      .$delete({ param: { teamId: activeTeam.id, apiKeyId } })
+      .catch((error) => {
+        console.error("Error revoking API key:", error);
+        throw new Error(t`Failed to revoke API key`);
       });
-      const json = await res.json();
-      if (json.success) {
-        toast.success(t`API key revoked`);
-        if (openKeyId === apiKeyId) closePanel();
-        fetchApiKeys();
-      } else {
-        toast.error(stringifyActionFailure(json.errors));
-      }
-    } catch (error) {
-      console.error("Error revoking API key:", error);
-      toast.error(t`Failed to revoke API key`);
-    }
+    const json = await response.json();
+    if (!json.success) throw new Error(stringifyActionFailure(json.errors));
+    toast.success(t`API key revoked`);
+    if (openKeyId === apiKeyId) panel.close({ force: true });
+    fetchApiKeys();
   };
 
   const now = new Date();
@@ -267,9 +246,6 @@ export default function Page() {
     [apiKeys, view]
   );
   const openKey = apiKeys.find((key) => key.id === openKeyId) ?? null;
-
-  const formatDate = (date: Date) =>
-    date.toLocaleDateString(language, { day: "numeric", month: "short", year: "numeric" });
 
   const columns: ColumnDef<ApiKey>[] = [
     {
@@ -314,9 +290,11 @@ export default function Page() {
         const expiresAt = row.original.expiresAt;
         if (!expiresAt) return <div className="text-right text-xs text-muted-foreground">{t`never`}</div>;
         return (
-          <div className={cn("text-right text-xs", isExpired(row.original) && "text-warning-foreground")}>
-            {formatDate(expiresAt)}
-          </div>
+          <DateTime
+            value={expiresAt}
+            format="date"
+            className={cn("block text-right text-xs", isExpired(row.original) && "text-warning-foreground")}
+          />
         );
       },
       sortingFn: "datetime",
@@ -351,14 +329,14 @@ export default function Page() {
   // The secret of a key is shown once, in the panel of the key just created.
   const shownNewKey = openKey && newKey?.id === openKey.id ? newKey : null;
 
-  const panel = openKey && (
+  const panelContent = openKey && (
     <ApiKeyPanel
       apiKey={openKey}
       newKey={shownNewKey}
       team={activeTeam ?? undefined}
       config={uiConfig}
       createdBy={user?.email}
-      onClose={closePanel}
+      onClose={() => panel.close()}
       onStored={() => setNewKey(null)}
       onRevoke={() => handleRevoke(openKey.id)}
     />
@@ -376,12 +354,16 @@ export default function Page() {
           {t`Create key`}
         </Button>
       }
-      aside={hasAsideRoom ? panel : null}
+      aside={
+        <EntityPanel panel={panel} dismissible={!shownNewKey}>
+          {panelContent}
+        </EntityPanel>
+      }
     >
       {creationPermission.status === "restricted" && creationPermission.reason === "client_assertion_enabled" ? (
         <Alert variant="default" className="max-w-2xl">
           <AlertCircle />
-          <AlertTitle>{t`API Key Creation Not Available`}</AlertTitle>
+          <AlertTitle>{t`API key creation not available`}</AlertTitle>
           <AlertDescription>
             {t`API key creation in the dashboard is disabled because JWT-based token flow with assertion is enabled for this team. Keys can only be created via the API using a signed JWT assertion. Contact support if you have any questions.`}
           </AlertDescription>
@@ -389,7 +371,7 @@ export default function Page() {
       ) : creationPermission.status === "restricted" && creationPermission.reason === "team_not_found" ? (
         <Alert variant="destructive" className="max-w-2xl">
           <AlertCircle />
-          <AlertTitle>{t`API Key Creation Not Available`}</AlertTitle>
+          <AlertTitle>{t`API key creation not available`}</AlertTitle>
           <AlertDescription>
             {t`The selected team could not be found. Try switching teams or contact support if the problem persists.`}
           </AlertDescription>
@@ -397,7 +379,7 @@ export default function Page() {
       ) : creationPermission.status === "check_failed" ? (
         <Alert variant="destructive" className="max-w-2xl">
           <AlertCircle />
-          <AlertTitle>{t`Could Not Verify API Key Creation`}</AlertTitle>
+          <AlertTitle>{t`Could not verify API key creation`}</AlertTitle>
           <AlertDescription>
             {t`We could not determine whether API key creation is available for this team. Please refresh the page or contact support if the problem persists.`}
           </AlertDescription>
@@ -437,15 +419,7 @@ export default function Page() {
             columns={columns}
             table={table}
             arrangement="edge"
-            rowClassName={(row) =>
-              cn("cursor-pointer", row.original.id === openKeyId && "bg-active hover:bg-active")
-            }
-            rowProps={(row) => ({
-              onClick: (event) => {
-                if (isInteractiveTarget(event.target)) return;
-                setSearchParam("key", row.original.id === openKeyId ? null : row.original.id);
-              },
-            })}
+            rowProps={(row) => panel.rowProps(row.original.id)}
           />
           <DataTablePagination table={table} variant="compact" />
         </>
@@ -474,20 +448,6 @@ export default function Page() {
         teamId={activeTeam?.id}
         onCreated={handleCreated}
       />
-      {!hasAsideRoom && (
-        <Sheet
-          open={Boolean(panel)}
-          onOpenChange={(open) => {
-            // Escape or a tap beside the sheet must not discard a secret that
-            // cannot be shown again; the panel's own button closes it.
-            if (!open && !shownNewKey) closePanel();
-          }}
-        >
-          <SheetContent showCloseButton={false} className="overflow-y-auto">
-            {panel}
-          </SheetContent>
-        </Sheet>
-      )}
     </PageTemplate>
   );
 }
@@ -570,8 +530,8 @@ function ApiKeyPanel({
   onStored: () => void;
   onRevoke: () => Promise<void>;
 }) {
-  const { t, language } = useTranslation();
-  const [isRevoking, setIsRevoking] = useState(false);
+  const { t } = useTranslation();
+  const { format } = useDateFormat();
   const expired = isExpired(apiKey);
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const tryItUrl = `${origin}${config.tryItPath ?? "/api/core/auth/verify"}`;
@@ -579,9 +539,7 @@ function ApiKeyPanel({
     apiKey.type === "jwt"
       ? `curl -H "Authorization: Bearer $TOKEN" \\\n  ${tryItUrl}`
       : `curl -u "$KEY_ID:$SECRET" \\\n  ${tryItUrl}`;
-  const formatDate = (date: Date) =>
-    date.toLocaleDateString(language, { day: "numeric", month: "short", year: "numeric" });
-  const created = newKey ? t`just now` : formatDate(apiKey.createdAt);
+  const created = newKey ? t`just now` : format(apiKey.createdAt, "date");
   const when = createdBy ? t`${created} by ${createdBy}` : created;
 
   const revokeButton = (
@@ -589,15 +547,7 @@ function ApiKeyPanel({
       title={t`Revoke API key`}
       description={t`Requests with "${apiKey.name}" stop working immediately. This cannot be undone.`}
       confirmButtonText={t`Revoke`}
-      isLoading={isRevoking}
-      onConfirm={async () => {
-        setIsRevoking(true);
-        try {
-          await onRevoke();
-        } finally {
-          setIsRevoking(false);
-        }
-      }}
+      onConfirm={onRevoke}
       trigger={
         <Button variant="destructive" size="sm">
           {t`Revoke`}
@@ -632,15 +582,13 @@ function ApiKeyPanel({
       onClose={onClose}
       closeOnEscape={!newKey}
       footer={
-        <>
-          {newKey && (
-            <Button size="sm" onClick={onStored}>
-              {t`I have stored it`}
-            </Button>
-          )}
-          {revokeButton}
-        </>
+        newKey && (
+          <Button size="sm" onClick={onStored}>
+            {t`I have stored it`}
+          </Button>
+        )
       }
+      footerEnd={revokeButton}
     >
       {newKey && (
         <div className="flex flex-col gap-1.5 rounded-lg border border-warning-line bg-warning-soft p-4">
@@ -660,7 +608,7 @@ function ApiKeyPanel({
                 <CredentialField label={t`Secret`} value={newKey.secret} message={t`Secret copied to clipboard`} />
                 {newKey.expiresAt ? (
                   <span className="text-xs text-muted-foreground">
-                    {t`Expires ${newKey.expiresAt.toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })}`}
+                    {t`Expires ${format(newKey.expiresAt, "dateTime")}`}
                   </span>
                 ) : null}
               </>
@@ -668,7 +616,7 @@ function ApiKeyPanel({
               <>
                 <CredentialField label={t`JWT token`} value={newKey.jwt} message={t`JWT token copied to clipboard`} />
                 <span className="text-xs text-muted-foreground">
-                  {t`Expires ${newKey.expiresAt.toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })}`}
+                  {t`Expires ${format(newKey.expiresAt, "dateTime")}`}
                 </span>
               </>
             )}
@@ -686,11 +634,9 @@ function ApiKeyPanel({
             <DetailItem label={t`Type`}>
               {apiKey.type === "jwt" ? t`JWT token` : t`Basic auth`}
             </DetailItem>
-            <DetailItem label={t`Created`}>{formatDate(apiKey.createdAt)}</DetailItem>
+            <DetailItem label={t`Created`}>{format(apiKey.createdAt, "date")}</DetailItem>
             <DetailItem label={t`Expires`}>
-              {apiKey.expiresAt
-                ? apiKey.expiresAt.toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })
-                : t`never`}
+              {apiKey.expiresAt ? format(apiKey.expiresAt, "dateTime") : t`never`}
             </DetailItem>
           </DetailList>
         </DetailSection>
@@ -727,7 +673,6 @@ function CreateKeyDialog({
   // A JWT key always expires; a Basic key only when its creator asks for it
   const [basicKeyExpires, setBasicKeyExpires] = useState(false);
   const hasExpiration = keyType === "jwt" || basicKeyExpires;
-  const [isCreating, setIsCreating] = useState(false);
 
   // The server refuses a key that would last longer, so the form says so first
   const isExpirationTooLong =
@@ -741,145 +686,128 @@ function CreateKeyDialog({
     const num = parseInt(trimmed, 10);
     return !isNaN(num) && num > 0 && num.toString() === trimmed && !isExpirationTooLong;
   };
-  const canSubmit = Boolean(teamId) && Boolean(name.trim()) && isValidExpirationDuration() && !isCreating;
+  const canSubmit = Boolean(teamId) && Boolean(name.trim()) && isValidExpirationDuration();
 
-  const handleCreate = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    if (!teamId || !name.trim()) {
-      toast.error(t`Please enter a valid name for the API key`);
-      return;
+  const reset = () => {
+    setName("");
+    setKeyType("basic");
+    setExpirationDuration("24");
+    setExpirationUnit("hours");
+    setBasicKeyExpires(false);
+  };
+
+  const handleCreate = async () => {
+    if (!teamId) return false;
+    let expiresInSeconds: number | undefined;
+    if (hasExpiration) {
+      const hoursPerUnit = { hours: 1, days: 24 };
+      expiresInSeconds = parseInt(expirationDuration.trim(), 10) * hoursPerUnit[expirationUnit] * 60 * 60;
     }
-    if (hasExpiration && !isValidExpirationDuration()) {
-      toast.error(t`Please enter a valid expiration duration`);
-      return;
+
+    const response = await client[":teamId"]["api-keys"].$post({
+      param: { teamId },
+      json: { name: name.trim(), type: keyType, expiresInSeconds },
+    });
+    const json = await response.json();
+    if (!json.success) {
+      throw new Error(t`Could not create API key: ${stringifyActionFailure(json.errors)}`);
     }
 
-    setIsCreating(true);
-    try {
-      let expiresInSeconds: number | undefined;
-      if (hasExpiration) {
-        const hoursPerUnit = { hours: 1, days: 24 };
-        expiresInSeconds = parseInt(expirationDuration.trim(), 10) * hoursPerUnit[expirationUnit] * 60 * 60;
-      }
-
-      const response = await client[":teamId"]["api-keys"].$post({
-        param: { teamId },
-        json: { name, type: keyType, expiresInSeconds },
-      });
-      const json = await response.json();
-      if (!json.success) {
-        throw new Error(t`Could not create API key: ${stringifyActionFailure(json.errors)}`);
-      }
-
-      const apiKey: ApiKey = {
-        id: json.apiKey.id,
-        name: json.apiKey.name,
-        teamId: json.apiKey.teamId,
-        userId: json.apiKey.userId,
-        secretHash: json.apiKey.secretHash,
-        type: json.apiKey.type,
-        expiresAt: json.apiKey.expiresAt ? new Date(json.apiKey.expiresAt) : null,
-        createdAt: new Date(json.apiKey.createdAt),
-        updatedAt: new Date(json.apiKey.updatedAt),
-      };
-      let created: NewKey | null = null;
-      if (keyType === "basic" && "secret" in json.apiKey) {
-        created = { id: apiKey.id, type: "basic", secret: json.apiKey.secret, expiresAt: apiKey.expiresAt };
-      } else if (keyType === "jwt" && "jwt" in json.apiKey && json.apiKey.expiresAt) {
-        created = { id: apiKey.id, type: "jwt", jwt: json.apiKey.jwt, expiresAt: new Date(json.apiKey.expiresAt) };
-      }
-      setName("");
-      setBasicKeyExpires(false);
-      onCreated(apiKey, created);
-    } catch (error: any) {
-      toast.error(t(error.message));
-    } finally {
-      setIsCreating(false);
+    const apiKey: ApiKey = {
+      id: json.apiKey.id,
+      name: json.apiKey.name,
+      teamId: json.apiKey.teamId,
+      userId: json.apiKey.userId,
+      secretHash: json.apiKey.secretHash,
+      type: json.apiKey.type,
+      expiresAt: json.apiKey.expiresAt ? new Date(json.apiKey.expiresAt) : null,
+      createdAt: new Date(json.apiKey.createdAt),
+      updatedAt: new Date(json.apiKey.updatedAt),
+    };
+    let created: NewKey | null = null;
+    if (keyType === "basic" && "secret" in json.apiKey) {
+      created = { id: apiKey.id, type: "basic", secret: json.apiKey.secret, expiresAt: apiKey.expiresAt };
+    } else if (keyType === "jwt" && "jwt" in json.apiKey && json.apiKey.expiresAt) {
+      created = { id: apiKey.id, type: "jwt", jwt: json.apiKey.jwt, expiresAt: new Date(json.apiKey.expiresAt) };
     }
+    onCreated(apiKey, created);
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <form onSubmit={handleCreate} className="flex flex-col gap-4">
-          <DialogHeader>
-            <DialogTitle>{t`Create API key`}</DialogTitle>
-            <DialogDescription>
-              {t`Give each key a name that says which system uses it. The secret is shown once, right after you create the key.`}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="api-key-name">{t`Name`}</Label>
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      onClosed={reset}
+      size="sm"
+      title={t`Create API key`}
+      description={t`Give each key a name that says which system uses it. The secret is shown once, right after you create the key.`}
+      submitLabel={t`Create key`}
+      canSubmit={canSubmit}
+      onSubmit={handleCreate}
+    >
+      <FormField label={t`Name`} htmlFor="api-key-name">
+        <Input
+          id="api-key-name"
+          autoFocus
+          required
+          autoComplete="off"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </FormField>
+      <FormField label={t`Type`} htmlFor="key-type">
+        <Select value={keyType} onValueChange={(value) => setKeyType(value as "basic" | "jwt")}>
+          <SelectTrigger id="key-type" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="basic">{t`Basic auth`}</SelectItem>
+            <SelectItem value="jwt">{t`JWT token`}</SelectItem>
+          </SelectContent>
+        </Select>
+      </FormField>
+      {keyType === "basic" ? (
+        <div className="flex items-center gap-2">
+          <Checkbox
+            checked={basicKeyExpires}
+            id="basic-key-expires"
+            onCheckedChange={(checked) => setBasicKeyExpires(checked === true)}
+          />
+          <Label htmlFor="basic-key-expires">{t`Let this key expire`}</Label>
+        </div>
+      ) : null}
+      {hasExpiration && (
+        <FormField
+          label={t`Expires after`}
+          htmlFor="expiration-duration"
+          error={isExpirationTooLong ? t`An API key can last at most 100 years.` : undefined}
+        >
+          <div className="flex items-center gap-2">
             <Input
-              id="api-key-name"
-              autoFocus
-              placeholder={t`New API Key Name`}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              id="expiration-duration"
+              type="text"
+              inputMode="numeric"
+              aria-describedby={isExpirationTooLong ? "expiration-duration-error" : undefined}
+              aria-invalid={isExpirationTooLong || undefined}
+              value={expirationDuration}
+              onChange={(e) => setExpirationDuration(e.target.value)}
+              className="max-w-xs"
             />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="key-type">{t`Type`}</Label>
-            <Select value={keyType} onValueChange={(value) => setKeyType(value as "basic" | "jwt")}>
-              <SelectTrigger id="key-type">
+            <Select
+              value={expirationUnit}
+              onValueChange={(value) => setExpirationUnit(value as "hours" | "days")}
+            >
+              <SelectTrigger id="expiration-unit" className="w-[120px]" aria-label={t`Unit`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="basic">{t`Basic Authentication`}</SelectItem>
-                <SelectItem value="jwt">{t`JWT Token`}</SelectItem>
+                <SelectItem value="hours">{t`Hours`}</SelectItem>
+                <SelectItem value="days">{t`Days`}</SelectItem>
               </SelectContent>
             </Select>
           </div>
-          {keyType === "basic" ? (
-            <div className="flex items-center gap-2">
-              <Checkbox
-                checked={basicKeyExpires}
-                id="basic-key-expires"
-                onCheckedChange={(checked) => setBasicKeyExpires(checked === true)}
-              />
-              <Label htmlFor="basic-key-expires">{t`Let this key expire`}</Label>
-            </div>
-          ) : null}
-          {hasExpiration && (
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="expiration-duration">{t`API Key Expiration in`}</Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  id="expiration-duration"
-                  type="text"
-                  value={expirationDuration}
-                  onChange={(e) => setExpirationDuration(e.target.value)}
-                  placeholder="24"
-                  className="max-w-xs"
-                />
-                <Select
-                  value={expirationUnit}
-                  onValueChange={(value) => setExpirationUnit(value as "hours" | "days")}
-                >
-                  <SelectTrigger id="expiration-unit" className="w-[120px]">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="hours">{t`Hours`}</SelectItem>
-                    <SelectItem value="days">{t`Days`}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              {isExpirationTooLong ? (
-                <p className="text-sm text-destructive">{t`An API key can last at most 100 years.`}</p>
-              ) : null}
-            </div>
-          )}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              {t`Cancel`}
-            </Button>
-            <Button type="submit" disabled={!canSubmit}>
-              {isCreating ? t`Creating...` : t`Create key`}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        </FormField>
+      )}
+    </FormDialog>
   );
 }

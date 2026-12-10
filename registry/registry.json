@@ -225,6 +225,7 @@
       ],
       "registryDependencies": [
         "@recommand/theme",
+        "@recommand/use-translation",
         "@recommand/utils"
       ],
       "files": [

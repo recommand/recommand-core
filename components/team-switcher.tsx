@@ -1,32 +1,16 @@
-import type { Auth } from '@core/api/auth';
-import { Button } from '@core/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@core/components/ui/dialog';
-import { Input } from '@core/components/ui/input';
+import { CreateTeamDialog, EditTeamDialog } from '@core/components/team-dialogs';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@core/components/ui/input-group';
 import { Popover, PopoverContent, PopoverTrigger } from '@core/components/ui/popover';
 import { Skeleton } from '@core/components/ui/skeleton';
-import { toast } from '@core/components/ui/sonner';
 import type { Team } from '@core/data/teams';
 import { useTranslation } from '@core/hooks/use-translation';
 import type { MenuItem } from '@core/lib/menu-store';
 import { useUIConfig } from '@core/lib/ui-config-store';
-import { useUserStore } from '@core/lib/user-store';
 import { cn } from '@core/lib/utils';
-import { rc } from '@recommand/lib/client';
-import { stringifyActionFailure } from '@recommand/lib/utils';
 import { Check, ChevronDown, Pencil, Plus, Search } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-
-const client = rc<Auth>('core');
 
 type TeamMeta = (team: Team, place: 'sidebar' | 'panel') => ReactNode;
 
@@ -79,107 +63,27 @@ export function TeamSwitcher({
 }) {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isCreateTeamDialogOpen, setIsCreateTeamDialogOpen] = useState(false);
-  const [newTeamName, setNewTeamName] = useState('');
-  const [isCreating, setIsCreating] = useState(false);
   const [isEditTeamDialogOpen, setIsEditTeamDialogOpen] = useState(false);
-  const [editTeamName, setEditTeamName] = useState('');
   const [editingTeam, setEditingTeam] = useState<Team | null>(null);
-  const [isUpdating, setIsUpdating] = useState(false);
-  const fetchTeams = useUserStore((x) => x.fetchTeams);
-  const fetchUser = useUserStore((x) => x.fetchUser);
   const [searchQuery, setSearchQuery] = useState('');
   const { t } = useTranslation();
   // A line under each team's name, such as its environment, set by the app
   // through the `team-switcher.meta` UI config. `place` says whether it is
   // drawn in the sidebar or in the panel.
   const teamMeta = useUIConfig<TeamMeta | null>('team-switcher.meta', null);
-
-  const handleCreateTeam = async () => {
-    if (!newTeamName.trim()) {
-      toast.error(t`Please enter a team name`);
-      return;
-    }
-
-    setIsCreating(true);
-    try {
-      const response = await client.auth.teams.$post({
-        json: {
-          name: newTeamName,
-        },
-      });
-      const json = await response.json();
-
-      if (json.success) {
-        const newTeam = {
-          ...json.data,
-          createdAt: new Date(json.data.createdAt),
-          updatedAt: new Date(json.data.updatedAt || json.data.createdAt),
-        };
-        // The whole user, not only the teams: the new team's permissions come with it.
-        await fetchUser();
-        setActiveTeam(newTeam);
-        setIsCreateTeamDialogOpen(false);
-        setNewTeamName('');
-        toast.success(t`Team created successfully`);
-      } else {
-        throw new Error(stringifyActionFailure(json.errors));
-      }
-    } catch (error) {
-      console.error('Error creating team:', error);
-      toast.error(t`Failed to create team`);
-    } finally {
-      setIsCreating(false);
-    }
+  // A dialog opened from the panel opens once the panel has closed, so the
+  // panel handing the focus back to its trigger cannot take it from the dialog.
+  const afterCloseRef = useRef<(() => void) | null>(null);
+  const closeThen = (action: () => void) => {
+    afterCloseRef.current = action;
+    setIsDropdownOpen(false);
   };
 
   const handleEditTeam = (team: Team) => {
-    setEditingTeam(team);
-    setEditTeamName(team.name);
-    setIsEditTeamDialogOpen(true);
-    setIsDropdownOpen(false); // Close dropdown when opening edit dialog
-  };
-
-  const handleUpdateTeam = async () => {
-    if (!editTeamName.trim() || !editingTeam) {
-      toast.error(t`Please enter a team name`);
-      return;
-    }
-
-    setIsUpdating(true);
-    try {
-      const response = await client.auth.teams[':teamId'].$put({
-        param: { teamId: editingTeam.id },
-        json: {
-          name: editTeamName,
-        },
-      });
-      const json = await response.json();
-
-      if (json.success) {
-        const updatedTeam = {
-          ...json.data,
-          createdAt: new Date(json.data.createdAt),
-          updatedAt: new Date(json.data.updatedAt || json.data.createdAt),
-        };
-        await fetchTeams();
-        if (activeTeam?.id === editingTeam.id) {
-          setActiveTeam(updatedTeam);
-        }
-        setIsEditTeamDialogOpen(false);
-        setEditTeamName('');
-        setEditingTeam(null);
-        toast.success(t`Team name updated successfully`);
-      } else {
-        throw new Error(stringifyActionFailure(json.errors));
-      }
-    } catch (error) {
-      console.error('Error updating team:', error);
-      toast.error(
-        t`Failed to update team name: ${error instanceof Error ? t(error.message) : t`Unknown error`}`,
-      );
-    } finally {
-      setIsUpdating(false);
-    }
+    closeThen(() => {
+      setEditingTeam(team);
+      setIsEditTeamDialogOpen(true);
+    });
   };
 
   const handleSearchChange = (value: string) => {
@@ -217,9 +121,14 @@ export function TeamSwitcher({
         open={isDropdownOpen}
         onOpenChange={(open) => {
           setIsDropdownOpen(open);
-          if (!open) {
-            setSearchQuery('');
-          }
+          if (open) afterCloseRef.current = null;
+          else setSearchQuery('');
+        }}
+        onOpenChangeComplete={(open) => {
+          if (open) return;
+          const action = afterCloseRef.current;
+          afterCloseRef.current = null;
+          action?.();
         }}
       >
         <PopoverTrigger
@@ -264,7 +173,7 @@ export function TeamSwitcher({
 
           {myTeams.length > 0 && (
             <div className="flex flex-col">
-              <PanelLabel>{t`My Teams`}</PanelLabel>
+              <PanelLabel>{t`My teams`}</PanelLabel>
               <div className="flex max-h-75 flex-col gap-0.5 overflow-y-auto">
                 {myTeams.map((team) => (
                   <div key={team.id} className="relative">
@@ -285,7 +194,8 @@ export function TeamSwitcher({
                     </button>
                     <button
                       type="button"
-                      aria-label={t`Edit team name`}
+                      aria-label={t`Edit team`}
+                      title={t`Edit team`}
                       onClick={() => handleEditTeam(team)}
                       className="absolute top-1/2 right-1.5 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-background hover:text-foreground focus-visible:opacity-100 [div:hover>&]:opacity-100"
                     >
@@ -299,7 +209,7 @@ export function TeamSwitcher({
 
           {otherTeams.length > 0 && (
             <div className="flex flex-col border-t pt-1">
-              <PanelLabel>{t`Other Teams`}</PanelLabel>
+              <PanelLabel>{t`Other teams`}</PanelLabel>
               <div className="flex max-h-50 flex-col gap-0.5 overflow-y-auto">
                 {otherTeams.map((team) => (
                   <button
@@ -325,15 +235,12 @@ export function TeamSwitcher({
               <button
                 type="button"
                 className={rowClassName}
-                onClick={() => {
-                  setIsCreateTeamDialogOpen(true);
-                  setIsDropdownOpen(false);
-                }}
+                onClick={() => closeThen(() => setIsCreateTeamDialogOpen(true))}
               >
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-md border">
                   <Plus className="size-4" />
                 </span>
-                {t`Add team`}
+                {t`Create team`}
               </button>
               {menuItems &&
                 Object.values(menuItems)
@@ -361,10 +268,7 @@ export function TeamSwitcher({
                         key={item.id}
                         type="button"
                         className={rowClassName}
-                        onClick={() => {
-                          setIsDropdownOpen(false);
-                          item.onClick?.();
-                        }}
+                        onClick={() => closeThen(() => item.onClick?.())}
                       >
                         {content}
                       </button>
@@ -375,79 +279,12 @@ export function TeamSwitcher({
         </PopoverContent>
       </Popover>
 
-      <Dialog open={isCreateTeamDialogOpen} onOpenChange={setIsCreateTeamDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t`Create a new team`}</DialogTitle>
-            <DialogDescription>{t`Add a new team to collaborate with others.`}</DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Input
-                id="name"
-                placeholder={t`Team name`}
-                value={newTeamName}
-                onChange={(e) => setNewTeamName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    handleCreateTeam();
-                  }
-                }}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsCreateTeamDialogOpen(false)}>
-              {t`Cancel`}
-            </Button>
-            <Button onClick={handleCreateTeam} disabled={isCreating || !newTeamName.trim()}>
-              {isCreating ? t`Creating...` : t`Create team`}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={isEditTeamDialogOpen} onOpenChange={setIsEditTeamDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t`Edit team name`}</DialogTitle>
-            <DialogDescription>{t`Update the name of "${editingTeam?.name}".`}</DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Input
-                id="editName"
-                placeholder={t`Team name`}
-                value={editTeamName}
-                onChange={(e) => setEditTeamName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    handleUpdateTeam();
-                  }
-                }}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setIsEditTeamDialogOpen(false);
-                setEditTeamName('');
-                setEditingTeam(null);
-              }}
-            >
-              {t`Cancel`}
-            </Button>
-            <Button
-              onClick={handleUpdateTeam}
-              disabled={isUpdating || !editTeamName.trim() || editTeamName === editingTeam?.name}
-            >
-              {isUpdating ? t`Updating...` : t`Update team`}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <CreateTeamDialog open={isCreateTeamDialogOpen} onOpenChange={setIsCreateTeamDialogOpen} />
+      <EditTeamDialog
+        team={editingTeam}
+        open={isEditTeamDialogOpen}
+        onOpenChange={setIsEditTeamDialogOpen}
+      />
     </>
   );
 }
