@@ -301,16 +301,6 @@ export default function Page() {
       cell: () => <ScopeTag>{t`all scopes`}</ScopeTag>,
     },
     {
-      id: "lastUsed",
-      header: () => <div className="text-right">{t`Last used`}</div>,
-      enableSorting: false,
-      cell: () => (
-        <div className="text-right text-xs text-muted-foreground" title={t`Key use is not recorded yet`}>
-          —
-        </div>
-      ),
-    },
-    {
       accessorKey: "expiresAt",
       header: ({ column }) => (
         <div className="flex justify-end">
@@ -338,7 +328,12 @@ export default function Page() {
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     globalFilterFn: matchesNameOrId,
-    onGlobalFilterChange: setGlobalFilter,
+    // The page index does not reset by itself (`autoResetPageIndex` is off, as
+    // the page lives in the URL), so a search starts again on the first page.
+    onGlobalFilterChange: (updater) => {
+      setGlobalFilter(updater);
+      onPaginationChange({ pageIndex: 0, pageSize: paginationState.pageSize });
+    },
     onSortingChange: onSortingChange,
     onPaginationChange: onPaginationChange,
     autoResetPageIndex: false,
@@ -350,10 +345,13 @@ export default function Page() {
     },
   });
 
+  // The secret of a key is shown once, in the panel of the key just created.
+  const shownNewKey = openKey && newKey?.id === openKey.id ? newKey : null;
+
   const panel = openKey && (
     <ApiKeyPanel
       apiKey={openKey}
-      newKey={newKey?.id === openKey.id ? newKey : null}
+      newKey={shownNewKey}
       team={activeTeam ?? undefined}
       config={uiConfig}
       createdBy={user?.email}
@@ -474,7 +472,14 @@ export default function Page() {
         onCreated={handleCreated}
       />
       {!hasAsideRoom && (
-        <Sheet open={Boolean(panel)} onOpenChange={(open) => !open && closePanel()}>
+        <Sheet
+          open={Boolean(panel)}
+          onOpenChange={(open) => {
+            // Escape or a tap beside the sheet must not discard a secret that
+            // cannot be shown again; the panel's own button closes it.
+            if (!open && !shownNewKey) closePanel();
+          }}
+        >
           <SheetContent showCloseButton={false} className="overflow-y-auto">
             {panel}
           </SheetContent>
@@ -622,6 +627,7 @@ function ApiKeyPanel({
         </span>
       }
       onClose={onClose}
+      closeOnEscape={!newKey}
       footer={
         <>
           {newKey && (

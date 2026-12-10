@@ -8,12 +8,15 @@ import { type ReactNode, useEffect } from 'react';
  * the content, and the `footer` with its actions kept at the bottom.
  *
  * Escape closes the panel, unless the focus is in a field or a dialog is open.
+ * With `closeOnEscape` off only the button in the head closes it, for content
+ * that cannot be brought back once the panel is gone.
  */
 export function SidePanel({
   eyebrow,
   title,
   subtitle,
   onClose,
+  closeOnEscape = true,
   footer,
   children,
   className,
@@ -22,6 +25,7 @@ export function SidePanel({
   title: ReactNode;
   subtitle?: ReactNode;
   onClose: () => void;
+  closeOnEscape?: boolean;
   footer?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -29,6 +33,7 @@ export function SidePanel({
   const { t } = useTranslation();
 
   useEffect(() => {
+    if (!closeOnEscape) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       const target = event.target as HTMLElement | null;
@@ -38,7 +43,7 @@ export function SidePanel({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [onClose, closeOnEscape]);
 
   return (
     <div className={cn('flex min-h-full flex-col', className)}>
@@ -52,7 +57,7 @@ export function SidePanel({
             aria-label={t`Close`}
             title={t`Close`}
           >
-            Esc
+            {closeOnEscape ? 'Esc' : t`Close`}
           </button>
         </div>
         <h2 className="text-xl font-semibold tracking-tight text-balance">{title}</h2>

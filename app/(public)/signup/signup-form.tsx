@@ -10,6 +10,7 @@ import { rc } from "@recommand/lib/client";
 import type { Auth } from "api/auth";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import { useTranslation } from "@core/hooks/use-translation";
+import { preferredLanguageHeaders } from "@core/lib/preferred-language";
 import { Checkbox } from "../../../components/ui/checkbox";
 import { useLegalDocuments } from "@core/hooks/use-legal-documents";
 import { usePublicSignupEnabled } from "@core/hooks/use-manifest";
@@ -68,9 +69,10 @@ export default function SignupForm({
   const handleResendConfirmation = async () => {
     setIsResending(true);
     try {
-      const res = await client.auth["resend-confirmation"].$post({
-        json: { email },
-      });
+      const res = await client.auth["resend-confirmation"].$post(
+        { json: { email } },
+        { headers: preferredLanguageHeaders() }
+      );
       const data = await res.json();
 
       if (data.success) {

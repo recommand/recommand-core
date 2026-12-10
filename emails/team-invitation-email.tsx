@@ -64,8 +64,8 @@ export const TeamInvitationEmail = ({
 TeamInvitationEmail.PreviewProps = {
   firstName: "Lien",
   teamName: "Noordhaven Logistics",
-  invitedBy: "els@noordhaven.eu",
-  email: "lien@noordhaven.eu",
+  invitedBy: "els@example.com",
+  email: "lien@example.com",
   resetPasswordLink: `${baseUrl}/reset-password/sample-token`,
 } as TeamInvitationEmailProps;
 

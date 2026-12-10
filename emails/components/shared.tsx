@@ -121,7 +121,7 @@ interface EmailLayoutProps {
  * the card, usually a status, a heading, a paragraph, details and an action.
  */
 export function EmailLayout({ preview, children, reason, header = 'default', t = fallbackT }: EmailLayoutProps) {
-  const { name, website } = identity;
+  const { name, website, supportEmail } = identity;
   const headerImage =
     header === 'billing'
       ? (identity.emailBillingHeaderImageUrl ?? identity.emailHeaderImageUrl)
@@ -147,7 +147,19 @@ export function EmailLayout({ preview, children, reason, header = 'default', t =
                 src={absoluteUrl(headerImage)}
                 alt={name}
                 width={CARD_WIDTH}
-                style={{ display: 'block', width: '100%', height: 'auto', backgroundColor: colors.accent }}
+                // The colours and text styles are for mail clients that block
+                // images: they show the alt text on the accent ground instead.
+                style={{
+                  display: 'block',
+                  width: '100%',
+                  height: 'auto',
+                  backgroundColor: colors.accent,
+                  color: colors.accentForeground,
+                  fontSize: '18px',
+                  lineHeight: '64px',
+                  fontWeight: 600,
+                  textAlign: 'center',
+                }}
               />
             ) : (
               <Section style={{ padding: `32px ${INSET}px 0` }}>
@@ -166,11 +178,19 @@ export function EmailLayout({ preview, children, reason, header = 'default', t =
               <Column style={{ ...text.caption, color: colors.muted }}>
                 {identity.emailTagline ? `${name} · ${t(identity.emailTagline)}` : name}
               </Column>
-              {website && (
-                <Column align="right" style={{ ...text.caption }}>
-                  <Link href={website} style={{ color: colors.muted, textDecoration: 'none' }}>
-                    {website.replace(/^https?:\/\//, '').replace(/\/$/, '')}
-                  </Link>
+              {(website || supportEmail) && (
+                <Column align="right" style={{ ...text.caption, color: colors.muted }}>
+                  {website && (
+                    <Link href={website} style={{ color: colors.muted, textDecoration: 'none' }}>
+                      {website.replace(/^https?:\/\//, '').replace(/\/$/, '')}
+                    </Link>
+                  )}
+                  {website && supportEmail && ' · '}
+                  {supportEmail && (
+                    <Link href={`mailto:${supportEmail}`} style={{ color: colors.muted, textDecoration: 'none' }}>
+                      {supportEmail}
+                    </Link>
+                  )}
                 </Column>
               )}
             </Row>
