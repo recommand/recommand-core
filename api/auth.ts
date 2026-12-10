@@ -484,10 +484,13 @@ const confirmEmail = server.post(
         metadata: { changedFields: ["emailVerified", "emailVerificationToken", "emailVerificationExpires"] },
       });
 
-      // Create default team after email verification
-      await createTeam(user.id, {
-        name: "My Team",
-      });
+      // Create default team after email verification. The user names it in
+      // the first onboarding step.
+      await createTeam(
+        user.id,
+        { name: "My Team" },
+        { askForName: true }
+      );
 
       // Create session for the user
       await createSession(c, { id: user.id, isAdmin: false });
