@@ -1,0 +1,1 @@
+CREATE INDEX "rule_action_deliveries_action_created_idx" ON "rule_action_deliveries" USING btree ("rule_id","action_index","created_at");
