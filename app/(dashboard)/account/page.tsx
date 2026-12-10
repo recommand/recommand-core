@@ -227,7 +227,7 @@ function ApiAccessCard() {
   return (
     <Section title={t`API access`} description={t`How your integrations authenticate`}>
       <p className="text-sm text-foreground/80">
-        {t`API keys belong to a team and reach everything in it. Keys you created stop working when you leave the team, so give integrations keys of their own.`}
+        {t`API keys belong to a team and hold only the permissions they are given. Keys you created stop working when you leave the team, so give integrations keys of their own.`}
       </p>
       <div className="flex flex-wrap items-center justify-between gap-2">
         {summary && <span className="text-sm">{summary}</span>}
