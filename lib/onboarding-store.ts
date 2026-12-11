@@ -2,12 +2,23 @@ import { create } from "zustand";
 import { useMemo } from "react";
 import { useUserStore } from "./user-store";
 import { useUIConfig } from "./ui-config-store";
+import type { ActiveTeamIsPlayground } from "@core/lib/onboarding-step-filters";
+import {
+  applicableOnboardingSteps,
+  awaitsPlaygroundAnswer,
+  isOnboardingStepCompleted,
+} from "@core/lib/onboarding-step-filters";
 
 /**
  * Whether the active team is a test team, such as a playground, set by the
- * package that knows. Steps marked `skipInPlayground` are then left out.
+ * package that knows as an `ActiveTeamIsPlayground`. Steps marked
+ * `skipInPlayground` are then left out, and also while it is `unknown`.
+ * Without a package that sets it, no team is a playground.
  */
 export const ACTIVE_TEAM_IS_PLAYGROUND_UI_CONFIG = "core.activeTeamIsPlayground";
+
+const useActiveTeamIsPlayground = () =>
+  useUIConfig<ActiveTeamIsPlayground>(ACTIVE_TEAM_IS_PLAYGROUND_UI_CONFIG, false);
 
 export interface OnboardingStep {
   id: string;
@@ -64,15 +75,8 @@ const useOnboardingStore = create<OnboardingStore>((set, get) => ({
 
 export const useOnboardingSteps = (): OnboardingStep[] => {
   const steps = useOnboardingStore((state) => state.steps);
-  const isPlayground = useUIConfig<boolean>(ACTIVE_TEAM_IS_PLAYGROUND_UI_CONFIG, false);
-  // Stable sort: equal (or absent) order preserves registration order.
-  return useMemo(
-    () =>
-      steps
-        .filter((step) => !(isPlayground && step.skipInPlayground))
-        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
-    [steps, isPlayground]
-  );
+  const isPlayground = useActiveTeamIsPlayground();
+  return useMemo(() => applicableOnboardingSteps(steps, isPlayground), [steps, isPlayground]);
 };
 
 export const useOnboardingActions = (): {
@@ -93,23 +97,24 @@ export const useUncompletedOnboardingSteps = (): OnboardingStep[] => {
   const onboardingSteps = useOnboardingSteps();
   const {completedOnboardingSteps, activeTeam} = useUserStore();
 
-  return useMemo(() => {
-    return onboardingSteps.filter(
-      (step) =>
-        !completedOnboardingSteps.some((completedStep) => {
-          if (step.id !== completedStep.stepId) {
-            return false;
-          }
+  return useMemo(
+    () => onboardingSteps.filter((step) => !isOnboardingStepCompleted(step, completedOnboardingSteps, activeTeam?.id)),
+    [onboardingSteps, completedOnboardingSteps, activeTeam]
+  );
+};
 
-          if (step.scope === "team") {
-            // For team steps, we need to check if the teamId is not null and if it matches the active team
-            return completedStep.teamId !== null && completedStep.teamId === activeTeam?.id;
-          }
+/**
+ * Whether the dashboard waits for the active team's playground answer, as a
+ * step left out of a playground is still to do and may come first: without
+ * waiting, the dashboard would show for a moment before that step.
+ */
+export const useAwaitsPlaygroundAnswer = (): boolean => {
+  const steps = useOnboardingStore((state) => state.steps);
+  const isPlayground = useActiveTeamIsPlayground();
+  const activeTeamId = useUserStore((state) => state.activeTeam?.id);
+  const completedOnboardingSteps = useUserStore((state) => state.completedOnboardingSteps);
 
-          return true;
-        })
-    );
-  }, [onboardingSteps, completedOnboardingSteps, activeTeam]);
+  return awaitsPlaygroundAnswer(steps, isPlayground, completedOnboardingSteps, activeTeamId);
 };
 
 /**
