@@ -260,6 +260,13 @@
       "when": 1796989044617,
       "tag": "20261211113724_principal_global_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796999255099,
+      "tag": "20261211142735_grant_core_admin_to_admin_keys",
+      "breakpoints": true
     }
   ]
 }
