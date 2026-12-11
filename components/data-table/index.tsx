@@ -10,7 +10,10 @@ import {
 import { useTranslation } from '@core/hooks/use-translation';
 import { cn } from '@core/lib/utils';
 import { type ColumnDef, flexRender, type Table as TanstackTable } from '@tanstack/react-table';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { type RowShortcut, TableKeyboardHelp, useTableKeyboard } from './keyboard';
+
+export type { RowShortcut } from './keyboard';
 
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
@@ -43,6 +46,12 @@ interface DataTableProps<TData, TValue> {
    *   cancels.
    */
   arrangement?: 'contained' | 'gutter' | 'edge';
+  /**
+   * Moves through the rows with the keyboard, for the main list of a page:
+   * ↑/↓ or k/j, Enter, o, x, / and ?, plus the page's own `shortcuts` for the
+   * current row. Only one list on a page should take the keys.
+   */
+  keyboardNavigation?: boolean | { shortcuts?: RowShortcut<TData>[] };
 }
 
 const arrangementClasses = {
@@ -64,7 +73,18 @@ export function DataTable<TData, TValue>({
   rowClassName,
   rowProps,
   arrangement = 'contained',
+  keyboardNavigation = false,
 }: DataTableProps<TData, TValue>) {
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  const [isKeyboardHelpOpen, setIsKeyboardHelpOpen] = useState(false);
+  const shortcuts = (typeof keyboardNavigation === 'object' && keyboardNavigation.shortcuts) || [];
+  useTableKeyboard({
+    enabled: Boolean(keyboardNavigation),
+    bodyRef,
+    table,
+    shortcuts,
+    onShowHelp: () => setIsKeyboardHelpOpen(true),
+  });
   const [globalFilter, setGlobalFilter] = useState('');
   const isGlobalFilterEnabled = enableGlobalFilter && table.getState().globalFilter !== undefined;
   const { t } = useTranslation();
@@ -125,7 +145,7 @@ export function DataTable<TData, TValue>({
               </TableRow>
             ))}
           </TableHeader>
-          <TableBody>
+          <TableBody ref={bodyRef}>
             {table.getRowModel().rows?.length ? (
               <>
                 {topSummaryRow}
@@ -137,12 +157,15 @@ export function DataTable<TData, TValue>({
                     <React.Fragment key={row.id}>
                       <TableRow
                         {...resolvedRowProps}
+                        data-row-id={keyboardNavigation ? row.id : undefined}
                         tabIndex={resolvedRowProps?.tabIndex ?? (isClickable ? 0 : undefined)}
                         onKeyDown={(event) => {
                           resolvedRowProps?.onKeyDown?.(event);
                           if (!isClickable || event.defaultPrevented) return;
                           if (event.target !== event.currentTarget) return;
                           if (event.key !== 'Enter' && event.key !== ' ') return;
+                          // Shift+Enter opens the row's page instead
+                          if (event.shiftKey) return;
                           event.preventDefault();
                           event.currentTarget.click();
                         }}
@@ -183,6 +206,14 @@ export function DataTable<TData, TValue>({
           </TableBody>
         </Table>
       </div>
+      {keyboardNavigation && (
+        <TableKeyboardHelp
+          open={isKeyboardHelpOpen}
+          onOpenChange={setIsKeyboardHelpOpen}
+          shortcuts={shortcuts}
+          canSelect={table.options.enableRowSelection !== false && table.getAllLeafColumns().some((column) => column.id === 'select')}
+        />
+      )}
     </div>
   );
 }

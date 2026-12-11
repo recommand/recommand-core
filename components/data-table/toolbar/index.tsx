@@ -56,6 +56,7 @@ export function DataTableToolbar<TData>({
       <div className="flex flex-1 flex-wrap items-center gap-2">
         {searchColumn && !enableGlobalSearch && (
           <Input
+            data-table-search=""
             placeholder={resolvedSearchPlaceholder}
             value={(table.getColumn(searchColumn as string)?.getFilterValue() as string) ?? ''}
             onChange={(event) =>
@@ -66,6 +67,7 @@ export function DataTableToolbar<TData>({
         )}
         {enableGlobalSearch && (
           <Input
+            data-table-search=""
             placeholder={resolvedSearchPlaceholder}
             value={throttleGlobalSearch ? throttledGlobalSearch.inputValue : globalFilter}
             onChange={(event) => {
