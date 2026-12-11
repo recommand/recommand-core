@@ -158,6 +158,10 @@ describe('fetchClientMetadataDocument', () => {
   });
 });
 
+// One value more than a list at registration takes, the first one supported
+const tooMany = (value: string) => Array.from({ length: 21 }, (_, index) => (index === 0 ? value : `${value}-${index}`));
+const uriOfLength = (length: number) => 'https://client.example/'.padEnd(length, 'x');
+
 describe('clientMetadataSchema', () => {
   test('defaults a registration to the authorization code flow without a secret', () => {
     expect(clientMetadataSchema.parse({ redirect_uris: ['https://client.example/cb'] })).toEqual({
@@ -183,6 +187,29 @@ describe('clientMetadataSchema', () => {
     const metadata = clientMetadataSchema.parse({ redirect_uris: ['https://client.example/cb'], response_types: ['code', 'id_token'] });
     expect(metadata.response_types).toEqual(['code']);
     expect(clientMetadataSchema.safeParse({ redirect_uris: ['https://client.example/cb'], response_types: ['id_token'] }).success).toBe(false);
+  });
+  test.each([
+    ['too many grant types', { grant_types: tooMany('authorization_code') }],
+    ['too many response types', { response_types: tooMany('code') }],
+    ['too many redirect URIs', { redirect_uris: tooMany('https://client.example/cb') }],
+    ['too many authentication methods', { token_endpoint_auth_methods_supported: tooMany('none') }],
+    ['a grant type that is too long', { grant_types: ['authorization_code', 'x'.repeat(256)] }],
+    ['a response type that is too long', { response_types: ['code', 'x'.repeat(256)] }],
+    ['an authentication method that is too long', { token_endpoint_auth_method: 'x'.repeat(256) }],
+    ['a client URI that is too long', { client_uri: uriOfLength(2_049) }],
+    ['a logo URI that is too long', { logo_uri: uriOfLength(2_049) }],
+    ['a redirect URI that is too long', { redirect_uris: [uriOfLength(2_049)] }],
+  ])('refuses %s', (_, metadata) => {
+    expect(clientMetadataSchema.safeParse({ redirect_uris: ['https://client.example/cb'], ...metadata }).success).toBe(false);
+  });
+  test('accepts lists and values at the limit', () => {
+    const atTheLimit = Array.from({ length: 20 }, (_, index) => (index === 0 ? 'authorization_code' : 'x'.repeat(255)));
+    expect(clientMetadataSchema.parse({ grant_types: atTheLimit, redirect_uris: ['https://client.example/cb'] }).grant_types).toEqual([
+      'authorization_code',
+    ]);
+    expect(
+      clientMetadataSchema.parse({ client_uri: uriOfLength(2_048), logo_uri: uriOfLength(2_048), redirect_uris: [uriOfLength(2_048)] })
+    ).toMatchObject({ client_uri: uriOfLength(2_048), logo_uri: uriOfLength(2_048), redirect_uris: [uriOfLength(2_048)] });
   });
   test('accepts a client that supports none among its authentication methods, or names none', () => {
     for (const methods of [
