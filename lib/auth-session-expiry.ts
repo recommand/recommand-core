@@ -1,7 +1,53 @@
 /** Set on the login URL when a session ran out, so the login page can say why the user is there. */
 export const SESSION_EXPIRED_REASON = "session-expired";
 
+// Shared by the browser's tabs, so a tab still showing a user who signed out
+// in another one knows the session did not simply run out.
+const SIGNED_OUT_STORAGE_KEY = "recommand-signed-out";
+
 let check: Promise<void> | null = null;
+
+/**
+ * Records that the user signs out on purpose, before the sign-out request is
+ * sent, or forgets it again once someone signs in or the sign-out failed.
+ */
+export const rememberSignOut = (signedOut: boolean) => {
+  try {
+    if (signedOut) {
+      localStorage.setItem(SIGNED_OUT_STORAGE_KEY, "1");
+    } else {
+      localStorage.removeItem(SIGNED_OUT_STORAGE_KEY);
+    }
+  } catch {
+    // Without storage, a sign-out in another tab looks like an expired session.
+  }
+};
+
+const hasSignedOut = () => {
+  try {
+    return localStorage.getItem(SIGNED_OUT_STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Where a page goes once its session ended. After an expiry the login page
+ * says why and leads back to the page; after signing out, the next person to
+ * sign in starts at the dashboard instead of at the previous user's page.
+ */
+export const sessionEndedLoginUrl = (currentPath: string, signedOut: boolean) => {
+  if (signedOut) {
+    return "/login";
+  }
+
+  const params = new URLSearchParams({ reason: SESSION_EXPIRED_REASON });
+  if (currentPath !== "/") {
+    params.set("returnTo", currentPath);
+  }
+
+  return `/login?${params}`;
+};
 
 /**
  * Sends a signed-in user to the login page, and back here afterwards, when a
@@ -12,6 +58,7 @@ let check: Promise<void> | null = null;
  * Requests refused at the same time share that check, and the page is left at
  * most once. A full page load rather than a client-side navigation clears all
  * state of the old session, and lets the browser ask first about unsaved changes.
+ * Returns that check, which settles once it is done, or nothing for no user.
  */
 export function redirectIfSessionExpired(isSignedIn: () => boolean) {
   // Nobody signed in, such as on the login, sign-up or verification pages: a
@@ -34,12 +81,18 @@ export function redirectIfSessionExpired(isSignedIn: () => boolean) {
       return;
     }
 
-    const returnTo = `${location.pathname}${location.search}${location.hash}`;
-    const params = new URLSearchParams({ reason: SESSION_EXPIRED_REASON });
-    if (returnTo !== "/") {
-      params.set("returnTo", returnTo);
+    // The user signed out while the session was checked: signing out leads to
+    // the login page itself.
+    if (!isSignedIn()) {
+      check = null;
+      return;
     }
+
     // `check` stays set, so nothing else redirects while the page unloads.
-    location.assign(`/login?${params}`);
+    location.assign(
+      sessionEndedLoginUrl(`${location.pathname}${location.search}${location.hash}`, hasSignedOut()),
+    );
   })();
+
+  return check;
 }
