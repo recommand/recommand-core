@@ -11,6 +11,8 @@ import type {
 interface StoredPreferences {
   columnFilters: ColumnFiltersState;
   columnVisibility: VisibilityState;
+  /** The page size last chosen for this table, which a link's `limit` overrides. */
+  pageSize?: number;
 }
 
 interface UseDataTableStateOptions {
@@ -43,10 +45,15 @@ export function useDataTableState(options: UseDataTableStateOptions) {
     }
   }, [storageKey]);
 
+  const [pageSize, setPageSize] = useState<number>(() => {
+    const stored = loadPreferences().pageSize;
+    return typeof stored === "number" && stored > 0 ? stored : defaultLimit;
+  });
+
   // URL-based pagination
   const page = parseInt(searchParams.get("page") || "1", 10);
   const limit = parseInt(
-    searchParams.get("limit") || String(defaultLimit),
+    searchParams.get("limit") || String(pageSize),
     10
   );
 
@@ -87,16 +94,13 @@ export function useDataTableState(options: UseDataTableStateOptions) {
 
   const setLimit = useCallback(
     (newLimit: number) => {
+      setPageSize(newLimit);
       updateSearchParams((params) => {
-        if (newLimit === defaultLimit) {
-          params.delete("limit");
-        } else {
-          params.set("limit", String(newLimit));
-        }
+        params.delete("limit");
         params.delete("page"); // Reset to page 1 when limit changes
       });
     },
-    [updateSearchParams, defaultLimit]
+    [updateSearchParams]
   );
 
   // URL-based sorting (supports multiple columns: sort=col1.asc,col2.desc)
@@ -173,12 +177,13 @@ export function useDataTableState(options: UseDataTableStateOptions) {
         JSON.stringify({
           columnFilters,
           columnVisibility,
+          ...(pageSize !== defaultLimit ? { pageSize } : {}),
         })
       );
     } catch {
       // Ignore storage errors
     }
-  }, [storageKey, columnFilters, columnVisibility]);
+  }, [storageKey, columnFilters, columnVisibility, pageSize, defaultLimit]);
 
   // TanStack Table compatible pagination state
   const paginationState: PaginationState = useMemo(
