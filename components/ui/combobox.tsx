@@ -122,18 +122,18 @@ export function Combobox({
                   ]}
                   onSelect={() => handleSelect(option.value)}
                 >
-                  <Check
-                    className={cn(
-                      "mr-2 h-4 w-4",
-                      value === option.value ? "opacity-100" : "opacity-0",
-                    )}
-                  />
                   <span className="flex-1 truncate">{option.label}</span>
                   {option.count !== undefined && (
                     <span className="ml-2 text-xs text-muted-foreground">
                       ({option.count.toLocaleString(language)})
                     </span>
                   )}
+                  <Check
+                    className={cn(
+                      "ml-2 h-4 w-4 shrink-0",
+                      value === option.value ? "opacity-100" : "opacity-0",
+                    )}
+                  />
                 </CommandItem>
               ))}
             </CommandGroup>

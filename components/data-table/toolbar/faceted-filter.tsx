@@ -101,16 +101,7 @@ export function DataTableFacetedFilter<TData, TValue>({
                       column?.setFilterValue(filterValues.length ? filterValues : undefined);
                     }}
                   >
-                    {single ? (
-                      <div
-                        className={cn(
-                          'mr-2 flex size-4 items-center justify-center rounded-full border border-primary',
-                          !isSelected && 'opacity-50',
-                        )}
-                      >
-                        {isSelected && <div className="size-2 rounded-full bg-primary" />}
-                      </div>
-                    ) : (
+                    {single ? null : (
                       <div
                         className={cn(
                           'mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary',
@@ -128,6 +119,11 @@ export function DataTableFacetedFilter<TData, TValue>({
                       <span className="ml-auto flex h-4 w-4 items-center justify-center font-mono text-xs">
                         {facets.get(option.value)}
                       </span>
+                    )}
+                    {single && (
+                      <CheckIcon
+                        className={cn('h-4 w-4 shrink-0', !facets?.get(option.value) && 'ml-auto', !isSelected && 'invisible')}
+                      />
                     )}
                   </CommandItem>
                 );
