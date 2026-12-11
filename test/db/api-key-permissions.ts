@@ -453,6 +453,7 @@ const TEAM_ROUTE_PERMISSIONS: Record<string, string> = {
   "GET /:teamId/rules": "core.rules.read",
   "GET /:teamId/rules/:id": "core.rules.read",
   "GET /:teamId/rules/:id/deliveries": "core.rules.read",
+  "GET /:teamId/rules/webhook-health": "core.rules.read",
   "GET /auth/teams/:teamId/members": "core.members.read",
   "GET /auth/teams/:teamId/members/:userId/permissions": "core.team.manage",
   "GET /auth/teams/:teamId/members/:userId/permissions/:permissionId": "core.team.manage",
