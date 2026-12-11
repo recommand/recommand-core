@@ -203,6 +203,7 @@ export function useDataTableState(options: UseDataTableStateOptions) {
       const next = typeof updater === "function" ? updater(current) : updater;
 
       const nextLocal = next.filter((filter) => !urlFilterIds.includes(filter.id));
+      const isLocalChanged = JSON.stringify(nextLocal) !== JSON.stringify(localColumnFiltersRef.current);
       localColumnFiltersRef.current = nextLocal;
       setLocalColumnFiltersState(nextLocal);
 
@@ -212,7 +213,12 @@ export function useDataTableState(options: UseDataTableStateOptions) {
         if (!urlFilterIds.includes(filter.id)) continue;
         for (const value of filterValues(filter.value)) nextParams.append(filter.id, value);
       }
-      if (urlFilterSignature(nextParams, urlFilterIds) === urlFilterSignature(currentParams, urlFilterIds)) return;
+      const isUrlChanged =
+        urlFilterSignature(nextParams, urlFilterIds) !== urlFilterSignature(currentParams, urlFilterIds);
+      if (!isUrlChanged && !isLocalChanged) {
+        return;
+      }
+
       updateSearchParams((params) => {
         for (const id of urlFilterIds) params.delete(id);
         for (const id of urlFilterIds) for (const value of nextParams.getAll(id)) params.append(id, value);
