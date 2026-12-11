@@ -29,6 +29,13 @@ interface DataTableToolbarProps<TData> {
   throttleGlobalSearch?: boolean;
   searchPlaceholder?: string;
   filterColumns?: FilterConfig<TData>[];
+  /**
+   * Whether the page's own filters, such as a view in `filterColumns`, narrow
+   * the list, so Reset shows; `onReset` then clears them along with the
+   * table's.
+   */
+  isFiltered?: boolean;
+  onReset?: () => void;
 }
 
 export function DataTableToolbar<TData>({
@@ -38,6 +45,8 @@ export function DataTableToolbar<TData>({
   throttleGlobalSearch = false,
   searchPlaceholder,
   filterColumns,
+  isFiltered: isFilteredByPage = false,
+  onReset,
 }: DataTableToolbarProps<TData>) {
   const { t } = useTranslation();
   const resolvedSearchPlaceholder = searchPlaceholder ?? t`Search...`;
@@ -49,7 +58,9 @@ export function DataTableToolbar<TData>({
   });
 
   const isFiltered =
-    table.getState().columnFilters.length > 0 || Boolean(table.getState().globalFilter);
+    isFilteredByPage ||
+    table.getState().columnFilters.length > 0 ||
+    Boolean(table.getState().globalFilter);
 
   return (
     <div className="flex items-start justify-between gap-2">
@@ -110,14 +121,12 @@ export function DataTableToolbar<TData>({
             onClick={() => {
               table.resetColumnFilters();
               if (enableGlobalSearch) {
-                if (throttleGlobalSearch) {
-                  throttledGlobalSearch.clear();
-                  return;
-                }
-                table.setGlobalFilter('');
+                if (throttleGlobalSearch) throttledGlobalSearch.clear();
+                else table.setGlobalFilter('');
               } else if (searchColumn) {
                 table.getColumn(searchColumn as string)?.setFilterValue('');
               }
+              onReset?.();
             }}
             className="px-2 lg:px-3"
           >

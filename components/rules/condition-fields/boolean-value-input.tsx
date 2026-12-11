@@ -40,7 +40,7 @@ export function BooleanValueInput({
         <SelectTrigger className="w-full">
           <SelectValue placeholder={t`Select values`} />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent alignItemWithTrigger={false}>
           <SelectItem value="true">{t`True`}</SelectItem>
           <SelectItem value="false">{t`False`}</SelectItem>
           <SelectItem value="true,false">{t`True or false`}</SelectItem>
@@ -59,7 +59,7 @@ export function BooleanValueInput({
       <SelectTrigger className="w-full">
         <SelectValue placeholder={t`Select value`} />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent alignItemWithTrigger={false}>
         <SelectItem value="true">{t`True`}</SelectItem>
         <SelectItem value="false">{t`False`}</SelectItem>
       </SelectContent>

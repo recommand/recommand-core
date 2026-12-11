@@ -1,5 +1,7 @@
+import { appFetch } from "@recommand/lib/client";
+
 export async function requestJson(path: string, init?: RequestInit) {
-  const response = await fetch(`/api/core${path}`, {
+  const response = await appFetch(`/api/core${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",

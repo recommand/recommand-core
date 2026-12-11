@@ -95,7 +95,7 @@ export function PageTemplate({
       >
         <div className="flex min-w-0 items-center gap-2">
           <SidebarTrigger className="-ml-2 md:hidden" />
-          <Breadcrumb className="min-w-0">
+          <Breadcrumb className="min-w-0 overflow-hidden">
             <BreadcrumbList className="flex-nowrap text-foreground">
               {environment && (
                 <>
@@ -124,10 +124,7 @@ export function PageTemplate({
                     )}
                   </UIBreadcrumbItem>
                   {breadcrumbs.length > 0 && (
-                    // On a phone the page's title is in its head; the top bar keeps the environment.
-                    <BreadcrumbSeparator className="hidden px-0.5 text-environment-muted sm:inline-flex">
-                      /
-                    </BreadcrumbSeparator>
+                    <BreadcrumbSeparator className="px-0.5 text-environment-muted">/</BreadcrumbSeparator>
                   )}
                 </>
               )}
@@ -138,15 +135,17 @@ export function PageTemplate({
                   <Fragment key={index}>
                     <UIBreadcrumbItem
                       className={cn(
-                        !isLast && 'hidden shrink-0 md:inline-flex',
-                        isLast && 'min-w-0',
-                        isLast && environment && 'hidden sm:inline-flex',
+                        // The pages above are capped, so the current page
+                        // always keeps room for its name.
+                        !isLast && 'hidden max-w-40 shrink-0 md:inline-flex',
+                        isLast && 'min-w-12',
                       )}
                     >
                       {item.href && !isLast ? (
                         <BreadcrumbLink
                           render={<Link to={item.href} />}
-                          className="underline-offset-4 hover:underline"
+                          className="truncate underline-offset-4 hover:underline"
+                          title={item.label}
                         >
                           {item.label}
                         </BreadcrumbLink>

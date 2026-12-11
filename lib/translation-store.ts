@@ -62,13 +62,19 @@ export const useTranslationStore = create<TranslationState>((set, get) => ({
         t: createT(cached),
       });
     } else {
-      set({ language });
+      // Not loaded until this language's texts are in: the texts shown until
+      // then are still the previous language's, so a caller that waits for
+      // this call, such as to confirm a change of language, gets the new ones.
+      set({ language, isLoaded: false });
     }
 
     const promise = (async () => {
       try {
         const response = await fetch(`/api/core/translations/${language}`);
         const data = await response.json();
+
+        // Another language was asked for in the meantime: its texts win.
+        if (get().language !== language) return;
 
         if (data.success && data.translations) {
           const map = new Map<string, string>(
@@ -80,10 +86,12 @@ export const useTranslationStore = create<TranslationState>((set, get) => ({
             t: createT(map),
           });
           setCachedTranslations(language, map);
+        } else if (!get().isLoaded) {
+          set({ translations: new Map(), isLoaded: true, t: fallbackT });
         }
       } catch (error) {
         console.error("Failed to load translations:", error);
-        if (!get().isLoaded) {
+        if (get().language === language && !get().isLoaded) {
           set({
             translations: new Map(),
             isLoaded: true,
@@ -91,8 +99,10 @@ export const useTranslationStore = create<TranslationState>((set, get) => ({
           });
         }
       } finally {
-        loadingPromise = null;
-        loadingLanguage = null;
+        if (loadingLanguage === language) {
+          loadingPromise = null;
+          loadingLanguage = null;
+        }
       }
     })();
 

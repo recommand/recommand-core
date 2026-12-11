@@ -26,7 +26,8 @@ export function DataTableViewOptions<TData>({ table }: DataTableViewOptionsProps
         <Settings2 />
         {t`Columns`}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-[150px]">
+      {/* As wide as the longest column name, as a select's list is */}
+      <DropdownMenuContent align="end" className="w-max max-w-(--available-width)">
         <DropdownMenuLabel>{t`Toggle columns`}</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {table
@@ -41,11 +42,10 @@ export function DataTableViewOptions<TData>({ table }: DataTableViewOptionsProps
             return (
               <DropdownMenuCheckboxItem
                 key={column.id}
-                className="capitalize"
                 checked={column.getIsVisible()}
                 onCheckedChange={(value) => column.toggleVisibility(!!value)}
               >
-                <span className="truncate">{displayName}</span>
+                <span className="min-w-0 truncate">{displayName}</span>
               </DropdownMenuCheckboxItem>
             );
           })}

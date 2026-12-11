@@ -1,4 +1,5 @@
 import { Input } from '@core/components/ui/input';
+import { Skeleton } from '@core/components/ui/skeleton';
 import {
   Table,
   TableBody,
@@ -52,7 +53,11 @@ interface DataTableProps<TData, TValue> {
    * current row. Only one list on a page should take the keys.
    */
   keyboardNavigation?: boolean | { shortcuts?: RowShortcut<TData>[] };
+  /** Shows placeholder rows while the list loads, in place of "No results". */
+  isLoading?: boolean;
 }
+
+const LOADING_ROWS = 5;
 
 const arrangementClasses = {
   contained: 'overflow-hidden rounded-xl border',
@@ -74,16 +79,23 @@ export function DataTable<TData, TValue>({
   rowProps,
   arrangement = 'contained',
   keyboardNavigation = false,
+  isLoading = false,
 }: DataTableProps<TData, TValue>) {
   const bodyRef = useRef<HTMLTableSectionElement>(null);
   const [isKeyboardHelpOpen, setIsKeyboardHelpOpen] = useState(false);
+  // o opens a row's page through its first link, so the overview only
+  // offers it when the rows have one.
+  const [hasFullPage, setHasFullPage] = useState(false);
   const shortcuts = (typeof keyboardNavigation === 'object' && keyboardNavigation.shortcuts) || [];
   useTableKeyboard({
     enabled: Boolean(keyboardNavigation),
     bodyRef,
     table,
     shortcuts,
-    onShowHelp: () => setIsKeyboardHelpOpen(true),
+    onShowHelp: () => {
+      setHasFullPage(bodyRef.current?.querySelector(':scope > tr[data-row-id] a[href]') != null);
+      setIsKeyboardHelpOpen(true);
+    },
   });
   const [globalFilter, setGlobalFilter] = useState('');
   const isGlobalFilterEnabled = enableGlobalFilter && table.getState().globalFilter !== undefined;
@@ -145,8 +157,19 @@ export function DataTable<TData, TValue>({
               </TableRow>
             ))}
           </TableHeader>
-          <TableBody ref={bodyRef}>
-            {table.getRowModel().rows?.length ? (
+          <TableBody ref={bodyRef} aria-busy={isLoading || undefined}>
+            {isLoading ? (
+              Array.from({ length: LOADING_ROWS }, (_, index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: placeholders without identity.
+                <TableRow key={index} className="hover:bg-transparent">
+                  {table.getVisibleLeafColumns().map((column) => (
+                    <TableCell key={column.id} style={getColumnStyle(column)}>
+                      <Skeleton className="h-4 w-full max-w-40" />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            ) : table.getRowModel().rows?.length ? (
               <>
                 {topSummaryRow}
                 {table.getRowModel().rows.map((row) => {
@@ -212,6 +235,7 @@ export function DataTable<TData, TValue>({
           onOpenChange={setIsKeyboardHelpOpen}
           shortcuts={shortcuts}
           canSelect={table.options.enableRowSelection !== false && table.getAllLeafColumns().some((column) => column.id === 'select')}
+          hasFullPage={hasFullPage}
         />
       )}
     </div>

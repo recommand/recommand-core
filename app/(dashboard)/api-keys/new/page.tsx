@@ -61,9 +61,10 @@ export default function NewApiKeyPage() {
     parseInt(expirationDuration.trim(), 10) * (expirationUnit === "days" ? 86_400 : 3_600);
   // The server refuses a key that would last longer, so the form says so first
   const isExpirationTooLong = hasExpiration && expiresInSeconds > MAX_API_KEY_EXPIRES_IN_SECONDS;
-  const isValidExpiration =
-    !hasExpiration ||
-    (/^\d+$/.test(expirationDuration.trim()) && parseInt(expirationDuration.trim(), 10) > 0 && !isExpirationTooLong);
+  // A whole number of at least 1; the form says so rather than only disable Create key
+  const isExpirationNotAWholeNumber =
+    hasExpiration && !(/^\d+$/.test(expirationDuration.trim()) && parseInt(expirationDuration.trim(), 10) > 0);
+  const isValidExpiration = !hasExpiration || (!isExpirationNotAWholeNumber && !isExpirationTooLong);
 
   const selectedIds = permissionIds ?? defaultKeyPermissionIds(available.permissions);
   const listedPermissions = available.permissions.filter((permission) => permission.id !== MANAGE_TEAM_PERMISSION);
@@ -247,13 +248,21 @@ export default function NewApiKeyPage() {
 
               {hasExpiration ? (
                 <FormField
-                  error={isExpirationTooLong ? t`An API key can last at most 100 years.` : undefined}
+                  error={
+                    isExpirationNotAWholeNumber
+                      ? expirationUnit === "days"
+                        ? t`Enter a whole number of days from 1.`
+                        : t`Enter a whole number of hours from 1.`
+                      : isExpirationTooLong
+                        ? t`An API key can last at most 100 years.`
+                        : undefined
+                  }
                   htmlFor="expiration-duration"
                   label={t`Expires after`}
                 >
                   <div className="flex items-center gap-2">
                     <Input
-                      aria-invalid={isExpirationTooLong || undefined}
+                      aria-invalid={isExpirationNotAWholeNumber || isExpirationTooLong || undefined}
                       id="expiration-duration"
                       inputMode="numeric"
                       onChange={(event) => setExpirationDuration(event.target.value)}
@@ -342,8 +351,11 @@ export default function NewApiKeyPage() {
 
           <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-4 border-t bg-background py-4">
             <p className="max-w-sm text-xs text-muted-foreground">
+              {/* Counted as above the list, with managing the team said apart */}
               {available.status === "loaded"
-                ? t`The key gets ${selectedIds.length} of ${available.permissions.length} permissions. You can change them later.`
+                ? managesTeam
+                  ? t`The key gets ${listedSelectedIds.length} of ${listedPermissions.length} permissions and can manage the team. You can change them later.`
+                  : t`The key gets ${listedSelectedIds.length} of ${listedPermissions.length} permissions. You can change them later.`
                 : null}
             </p>
 

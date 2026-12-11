@@ -1,5 +1,5 @@
 import { useSearchParams } from "react-router-dom";
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import type {
   ColumnFiltersState,
   VisibilityState,
@@ -9,7 +9,6 @@ import type {
 } from "@tanstack/react-table";
 
 interface StoredPreferences {
-  columnFilters: ColumnFiltersState;
   columnVisibility: VisibilityState;
   /** The page size last chosen for this table, which a link's `limit` overrides. */
   pageSize?: number;
@@ -20,7 +19,36 @@ interface UseDataTableStateOptions {
   defaultLimit?: number;
   defaultSorting?: SortingState;
   defaultColumnVisibility?: VisibilityState;
+  /** The column filters a list starts with, for filters that are not kept in the URL. */
   defaultColumnFilters?: ColumnFiltersState;
+  /**
+   * The column filters kept in the URL, by column ID, so a filtered list can be
+   * shared, reloaded and reached again with the back button. Each chosen value
+   * is a parameter of its own, such as `?status=failed` or
+   * `?companyId=c_1&companyId=c_2`, and the filter's value is the list of them.
+   * Other column filters last as long as the page.
+   */
+  urlFilters?: readonly string[];
+}
+
+const NO_URL_FILTERS: readonly string[] = [];
+
+/** The filters in the URL, in the same form for equal parameters, so it can key a memo. */
+function urlFilterSignature(params: URLSearchParams, ids: readonly string[]) {
+  return JSON.stringify(ids.map((id) => [id, params.getAll(id)]));
+}
+
+function parseUrlFilters(signature: string): ColumnFiltersState {
+  return (JSON.parse(signature) as [string, string[]][])
+    .filter(([, values]) => values.length > 0)
+    .map(([id, values]) => ({ id, value: values }));
+}
+
+/** A filter's value as the URL keeps it: a list of strings, empty when nothing is chosen. */
+function filterValues(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map(String);
+  if (value === undefined || value === null || value === "") return [];
+  return [String(value)];
 }
 
 export function useDataTableState(options: UseDataTableStateOptions) {
@@ -30,9 +58,19 @@ export function useDataTableState(options: UseDataTableStateOptions) {
     defaultSorting = [],
     defaultColumnVisibility = {},
     defaultColumnFilters = [],
+    urlFilters = NO_URL_FILTERS,
   } = options;
 
   const [searchParams, setSearchParams] = useSearchParams();
+  // React Router gives a new setter whenever the URL changes. Keeping one
+  // here lets the setters below stay the same, so effects that depend on
+  // them, such as a page's fetch, do not run again when a panel opens.
+  const setSearchParamsRef = useRef(setSearchParams);
+  setSearchParamsRef.current = setSearchParams;
+  // Callers often pass a new array on each render.
+  const urlFilterKey = urlFilters.join("\n");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the IDs, not the array.
+  const urlFilterIds = useMemo(() => [...urlFilters], [urlFilterKey]);
   const storageKey = `datatable-${tableId}`;
 
   // Load preferences from localStorage (only on initial mount)
@@ -64,7 +102,7 @@ export function useDataTableState(options: UseDataTableStateOptions) {
   // synchronously, so every update here starts from it.
   const updateSearchParams = useCallback(
     (update: (params: URLSearchParams) => void) => {
-      setSearchParams(
+      setSearchParamsRef.current(
         (prev) => {
           const params =
             typeof window === "undefined"
@@ -76,7 +114,7 @@ export function useDataTableState(options: UseDataTableStateOptions) {
         { replace: true }
       );
     },
-    [setSearchParams]
+    []
   );
 
   const setPage = useCallback(
@@ -139,9 +177,50 @@ export function useDataTableState(options: UseDataTableStateOptions) {
     [updateSearchParams, sortingState]
   );
 
-  // localStorage-based preferences
-  const [columnFilters, setColumnFiltersState] = useState<ColumnFiltersState>(
-    () => loadPreferences().columnFilters ?? defaultColumnFilters
+  // Column filters: those in `urlFilters` live in the URL, the rest in memory
+  const signature = urlFilterSignature(searchParams, urlFilterIds);
+  const urlColumnFilters = useMemo(() => parseUrlFilters(signature), [signature]);
+  const [localColumnFilters, setLocalColumnFiltersState] = useState<ColumnFiltersState>(() =>
+    defaultColumnFilters.filter((filter) => !urlFilterIds.includes(filter.id))
+  );
+  const localColumnFiltersRef = useRef(localColumnFilters);
+  const columnFilters = useMemo(
+    () => [...urlColumnFilters, ...localColumnFilters],
+    [urlColumnFilters, localColumnFilters]
+  );
+
+  // From the current URL rather than the rendered one, as with the other
+  // parameters, so two changes in one event both count.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `searchParams` is only a fallback outside the browser.
+  const setColumnFilters = useCallback(
+    (updater: Updater<ColumnFiltersState>) => {
+      const currentParams =
+        typeof window === "undefined" ? searchParams : new URLSearchParams(window.location.search);
+      const current = [
+        ...parseUrlFilters(urlFilterSignature(currentParams, urlFilterIds)),
+        ...localColumnFiltersRef.current,
+      ];
+      const next = typeof updater === "function" ? updater(current) : updater;
+
+      const nextLocal = next.filter((filter) => !urlFilterIds.includes(filter.id));
+      localColumnFiltersRef.current = nextLocal;
+      setLocalColumnFiltersState(nextLocal);
+
+      const nextParams = new URLSearchParams(currentParams);
+      for (const id of urlFilterIds) nextParams.delete(id);
+      for (const filter of next) {
+        if (!urlFilterIds.includes(filter.id)) continue;
+        for (const value of filterValues(filter.value)) nextParams.append(filter.id, value);
+      }
+      if (urlFilterSignature(nextParams, urlFilterIds) === urlFilterSignature(currentParams, urlFilterIds)) return;
+      updateSearchParams((params) => {
+        for (const id of urlFilterIds) params.delete(id);
+        for (const id of urlFilterIds) for (const value of nextParams.getAll(id)) params.append(id, value);
+        // Another set of results starts on its first page
+        params.delete("page");
+      });
+    },
+    [urlFilterIds, updateSearchParams]
   );
 
   const [columnVisibility, setColumnVisibilityState] =
@@ -149,16 +228,6 @@ export function useDataTableState(options: UseDataTableStateOptions) {
       ...defaultColumnVisibility,
       ...loadPreferences().columnVisibility,
     }));
-
-  // Wrap setters to handle TanStack's Updater type
-  const setColumnFilters = useCallback(
-    (updater: Updater<ColumnFiltersState>) => {
-      setColumnFiltersState((prev) =>
-        typeof updater === "function" ? updater(prev) : updater
-      );
-    },
-    []
-  );
 
   const setColumnVisibility = useCallback(
     (updater: Updater<VisibilityState>) => {
@@ -175,7 +244,6 @@ export function useDataTableState(options: UseDataTableStateOptions) {
       localStorage.setItem(
         storageKey,
         JSON.stringify({
-          columnFilters,
           columnVisibility,
           ...(pageSize !== defaultLimit ? { pageSize } : {}),
         })
@@ -183,7 +251,7 @@ export function useDataTableState(options: UseDataTableStateOptions) {
     } catch {
       // Ignore storage errors
     }
-  }, [storageKey, columnFilters, columnVisibility, pageSize, defaultLimit]);
+  }, [storageKey, columnVisibility, pageSize, defaultLimit]);
 
   // TanStack Table compatible pagination state
   const paginationState: PaginationState = useMemo(
@@ -224,11 +292,16 @@ export function useDataTableState(options: UseDataTableStateOptions) {
     sortingState,
     onSortingChange,
 
-    // Preferences (localStorage-based)
+    // Column filters (URL-based for `urlFilters`, otherwise in memory)
     columnFilters,
     setColumnFilters,
+
+    // Preferences (localStorage-based)
     columnVisibility,
     setColumnVisibility,
+
+    /** Changes other parameters from the current URL, without a history entry. */
+    updateSearchParams,
 
     // TanStack Table helpers
     paginationState,

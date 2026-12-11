@@ -143,6 +143,7 @@ export default function Page() {
   const columns: ColumnDef<ApiKeyWithPermissions>[] = [
     {
       accessorKey: "name",
+      meta: { label: t`Key` },
       header: ({ column }) => <ColumnHeader column={column} title={t`Key`} />,
       cell: ({ row }) => (
         <div className="flex min-w-0 flex-col gap-0.5">
@@ -167,6 +168,17 @@ export default function Page() {
       accessorKey: "createdAt",
       sortingFn: "datetime",
       enableHiding: false,
+    },
+    {
+      accessorKey: "type",
+      meta: { label: t`Type` },
+      header: t`Type`,
+      enableSorting: false,
+      cell: ({ row }) => (
+        <span className="text-sm whitespace-nowrap">
+          {row.original.type === "jwt" ? t`JWT token` : t`Basic auth`}
+        </span>
+      ),
     },
     {
       id: "team",
@@ -201,6 +213,7 @@ export default function Page() {
     },
     {
       accessorKey: "expiresAt",
+      meta: { label: t`Expires` },
       header: ({ column }) => (
         <div className="flex justify-end">
           <ColumnHeader column={column} title={t`Expires`} />

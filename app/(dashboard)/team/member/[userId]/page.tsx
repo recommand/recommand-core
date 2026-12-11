@@ -4,6 +4,7 @@ import {
   PermissionGroups,
   type GroupedPermission,
 } from "@core/components/permissions/permission-groups";
+import { ConfirmDialog } from "@core/components/confirm-dialog";
 import { PageTemplate } from "@core/components/page-template";
 import { PermissionSaveBar } from "@core/components/permissions/save-bar";
 import { rc } from "@recommand/lib/client";
@@ -13,8 +14,9 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "@core/components/ui/sonner";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import { useActiveTeam, useUser } from "@core/hooks/user";
+import { useUserStore } from "@core/lib/user-store";
 import { Copy } from "lucide-react";
-import { useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { Button } from "@core/components/ui/button";
 import { Checkbox } from "@core/components/ui/checkbox";
 import { Spinner } from "@core/components/ui/spinner";
@@ -41,6 +43,12 @@ export default function UserPermissionsPage() {
   const isAdmin = user?.isAdmin ?? false;
   const { t } = useTranslation();
   const { format } = useDateFormat();
+  const navigate = useNavigate();
+  // Someone editing their own permissions is asked first before losing any
+  const isSelf = Boolean(user?.id) && user?.id === userId;
+  const [isConfirmingOwnRemoval, setIsConfirmingOwnRemoval] = useState(false);
+  // What the confirmation names, kept as it was asked while the page reloads behind it
+  const [ownRemoval, setOwnRemoval] = useState({ names: "", managesTeam: false });
 
   const [teamPermissions, setTeamPermissions] = useState<GroupedPermission[]>([]);
   const [globalPermissions, setGlobalPermissions] = useState<GroupedPermission[]>([]);
@@ -138,7 +146,10 @@ export default function UserPermissionsPage() {
   const grantedGlobal = selectedGlobalIds.filter((id) => !savedGlobalIds.includes(id));
   const revokedGlobal = savedGlobalIds.filter((id) => !selectedGlobalIds.includes(id));
   const isDirty = !sameIds(savedIds, selectedIds) || !sameIds(savedGlobalIds, selectedGlobalIds);
-  const { prompt } = useUnsavedChanges(isDirty);
+  const { prompt, runUnguarded } = useUnsavedChanges(isDirty);
+  const removesOwnPermissions = isSelf && (revoked.length > 0 || revokedGlobal.length > 0);
+  // Administrators keep every permission, so only others lose the way back here
+  const removesOwnTeamManagement = isSelf && !isAdmin && revoked.includes(TEAM_MANAGE_PERMISSION);
 
   const discard = () => {
     setSelectedIds(savedIds);
@@ -195,6 +206,16 @@ export default function UserPermissionsPage() {
         toast.success(t`Permissions updated`);
       }
 
+      if (isSelf) {
+        // The rest of the app shows what the user can do from what it loaded at sign-in
+        await useUserStore.getState().fetchUser().catch(() => undefined);
+        if (!failure && removesOwnTeamManagement) {
+          // This page is no longer theirs to open
+          runUnguarded(() => navigate("/team"));
+          return;
+        }
+      }
+
       await fetchData();
     } finally {
       setIsSaving(false);
@@ -221,6 +242,19 @@ export default function UserPermissionsPage() {
   return (
     <PageTemplate breadcrumbs={breadcrumbs} title={email ? t`What ${email} can do` : t`Member permissions`}>
       {prompt}
+
+      <ConfirmDialog
+        confirmButtonText={t`Remove my permissions`}
+        description={
+          ownRemoval.managesTeam
+            ? t`You lose ${ownRemoval.names}. Without managing the team you can no longer change permissions in it. That includes your own. Only someone else who manages the team can give them back.`
+            : t`You lose ${ownRemoval.names} right away. You can give them back on this page.`
+        }
+        onConfirm={save}
+        onOpenChange={setIsConfirmingOwnRemoval}
+        open={isConfirmingOwnRemoval}
+        title={t`Remove your own permissions?`}
+      />
 
       <dl className="flex flex-col gap-1.5 pb-4">
         {email ? (
@@ -289,7 +323,17 @@ export default function UserPermissionsPage() {
             added={[...granted, ...grantedGlobal].map(nameOf)}
             disabled={isSaving}
             onDiscard={discard}
-            onSave={save}
+            onSave={
+              removesOwnPermissions
+                ? async () => {
+                    setOwnRemoval({
+                      names: [...revoked, ...revokedGlobal].map(nameOf).join(", "),
+                      managesTeam: removesOwnTeamManagement,
+                    });
+                    setIsConfirmingOwnRemoval(true);
+                  }
+                : save
+            }
             removed={[...revoked, ...revokedGlobal].map(nameOf)}
           />
         </div>

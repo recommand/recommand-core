@@ -1,8 +1,8 @@
 import { Checkbox } from "@core/components/ui/checkbox";
-import { Combobox } from "@core/components/ui/combobox";
 import { Label } from "@core/components/ui/label";
 import { useId } from "react";
 import { useTranslation } from "@core/hooks/use-translation";
+import { OptionSelect } from "./option-select";
 import type { ConditionValueInputProps } from "./types";
 
 export function PickerValueInput({
@@ -60,14 +60,13 @@ export function PickerValueInput({
   }
 
   return (
-    <Combobox
+    <OptionSelect
       aria-label={field.label}
-      value={typeof value === "string" ? value : undefined}
-      onValueChange={onChange}
+      value={scalarValue ?? undefined}
       options={options}
+      onChange={onChange}
       placeholder={t`Select ${field.label.toLowerCase()}`}
       searchPlaceholder={t`Search ${field.label.toLowerCase()}...`}
-      emptyText={t`No options found.`}
     />
   );
 }

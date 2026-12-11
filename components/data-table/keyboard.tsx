@@ -32,7 +32,9 @@ function isPopupOpen() {
  * - / goes to the search field, and ? shows these keys.
  *
  * Keys are left alone while the focus is in a field or a dialog or menu is
- * open, and with a modifier other than Shift.
+ * open, and with a modifier other than Shift. With the focus on a control
+ * inside a row, such as its menu button, ↑ and ↓ still go to the next or
+ * previous row itself.
  */
 export function useTableKeyboard<TData>({
   enabled,
@@ -53,7 +55,10 @@ export function useTableKeyboard<TData>({
 
   useEffect(() => {
     if (!enabled) return;
-    const onKeyDown = (event: KeyboardEvent) => {
+    // Keys go to the list after the focused element had its turn, except with
+    // the focus on a control inside a row: ↑ and ↓ then go to the list first,
+    // as a menu button would otherwise open its menu on ↓.
+    const onKeyDown = (event: KeyboardEvent, phase: 'capture' | 'bubble') => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
       if (isTypingTarget(event.target) || isDialogOpen() || isPopupOpen()) return;
       const body = bodyRef.current;
@@ -63,13 +68,21 @@ export function useTableKeyboard<TData>({
       const active = document.activeElement;
       const openIndex = rows.findIndex((row) => row.getAttribute('aria-current') === 'true');
       const focusIndex = rows.findIndex((row) => active !== null && row.contains(active));
+      const isOnControlInRow = focusIndex !== -1 && active !== rows[focusIndex];
+      const isMove = ['ArrowDown', 'ArrowUp', 'j', 'k'].includes(event.key);
+      if ((phase === 'capture') !== (isOnControlInRow && isMove)) return;
       const index = focusIndex !== -1 ? focusIndex : openIndex;
       const current = index === -1 ? null : rows[index];
       const { table, shortcuts, onShowHelp } = latest.current;
 
       const moveTo = (target: HTMLElement | undefined) => {
         event.preventDefault();
+        // So a control in the row, such as a menu button, does not act on it too
+        if (phase === 'capture') event.stopPropagation();
         if (!target) return;
+        // A row that cannot be clicked has no place in the tab order, but can
+        // still take the focus
+        if (!target.hasAttribute('tabindex')) target.tabIndex = -1;
         // With a panel open it shows the next row, as a click does; otherwise
         // the focus moves, and Enter opens the row
         if (openIndex !== -1) target.click();
@@ -121,8 +134,14 @@ export function useTableKeyboard<TData>({
       event.preventDefault();
       shortcut.run(table.getRow(rowId));
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    const onCapture = (event: KeyboardEvent) => onKeyDown(event, 'capture');
+    const onBubble = (event: KeyboardEvent) => onKeyDown(event, 'bubble');
+    window.addEventListener('keydown', onCapture, { capture: true });
+    window.addEventListener('keydown', onBubble);
+    return () => {
+      window.removeEventListener('keydown', onCapture, { capture: true });
+      window.removeEventListener('keydown', onBubble);
+    };
   }, [enabled, bodyRef]);
 }
 
@@ -132,18 +151,21 @@ export function TableKeyboardHelp<TData>({
   onOpenChange,
   shortcuts,
   canSelect,
+  hasFullPage,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   shortcuts: RowShortcut<TData>[];
   canSelect: boolean;
+  /** Whether rows link to a page of their own, which o opens. */
+  hasFullPage: boolean;
 }) {
   const { t } = useTranslation();
   const entries: { keys: string[][]; label: string }[] = [
     { keys: [['↑'], ['↓']], label: t`Previous or next row` },
     { keys: [['k'], ['j']], label: t`Previous or next row` },
     { keys: [['Enter']], label: t`Open the row` },
-    { keys: [['o'], ['Shift', 'Enter']], label: t`Open the full page` },
+    ...(hasFullPage ? [{ keys: [['o'], ['Shift', 'Enter']], label: t`Open the full page` }] : []),
     { keys: [['Esc']], label: t`Close the panel` },
     ...(canSelect ? [{ keys: [['x']], label: t`Select the row` }] : []),
     ...shortcuts.map((shortcut) => ({ keys: [[shortcut.key]], label: shortcut.label })),

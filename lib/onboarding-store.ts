@@ -1,6 +1,13 @@
 import { create } from "zustand";
 import { useMemo } from "react";
 import { useUserStore } from "./user-store";
+import { useUIConfig } from "./ui-config-store";
+
+/**
+ * Whether the active team is a test team, such as a playground, set by the
+ * package that knows. Steps marked `skipInPlayground` are then left out.
+ */
+export const ACTIVE_TEAM_IS_PLAYGROUND_UI_CONFIG = "core.activeTeamIsPlayground";
 
 export interface OnboardingStep {
   id: string;
@@ -17,6 +24,8 @@ export interface OnboardingStep {
   // How the step appears, once done, in the checklist on the overview that
   // follows sign-up. Without it the step shows there under its own title.
   checklist?: OnboardingChecklistEntry;
+  // Left out of the steps for a playground team, where it does not apply, such as billing.
+  skipInPlayground?: boolean;
   render: ({ onComplete }: { onComplete: () => Promise<void> }) => React.ReactNode;
 }
 
@@ -55,10 +64,14 @@ const useOnboardingStore = create<OnboardingStore>((set, get) => ({
 
 export const useOnboardingSteps = (): OnboardingStep[] => {
   const steps = useOnboardingStore((state) => state.steps);
+  const isPlayground = useUIConfig<boolean>(ACTIVE_TEAM_IS_PLAYGROUND_UI_CONFIG, false);
   // Stable sort: equal (or absent) order preserves registration order.
   return useMemo(
-    () => [...steps].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
-    [steps]
+    () =>
+      steps
+        .filter((step) => !(isPlayground && step.skipInPlayground))
+        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
+    [steps, isPlayground]
   );
 };
 
