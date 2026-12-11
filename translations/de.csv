@@ -236,8 +236,6 @@ Türkçe,Türkisch
 한국어,Koreanisch
 中文,Chinesisch
 日本語,Japanisch
-Delete this team,Dieses Team löschen
-Are you sure you want to delete the team "{0}"? Its setup has not been finished yet. This action cannot be undone.,Möchten Sie das Team „{0}“ wirklich löschen? Seine Einrichtung ist noch nicht abgeschlossen. Diese Aktion kann nicht rückgängig gemacht werden.
 Log in,Anmelden
 Enter your email below to log in to your account.,Geben Sie unten Ihre E-Mail-Adresse ein, um sich bei Ihrem Konto anzumelden.
 Enter your email below to create your account.,Geben Sie unten Ihre E-Mail-Adresse ein, um Ihr Konto zu erstellen.
@@ -530,3 +528,16 @@ Loses {0}.,Verliert {0}.
 Discard,Verwerfen
 Save 1 change,1 Änderung speichern
 Save {0} changes,{0} Änderungen speichern
+Separate billing\, companies and keys,Eigene Abrechnung\, Unternehmen und Schlüssel
+New team · {0} steps,Neues Team · {0} Schritte
+Name your new team,Benennen Sie Ihr neues Team
+A team has its own companies\, API keys\, members and billing. You stay a member of {0}.,Ein Team hat eigene Unternehmen\, API-Schlüssel\, Mitglieder und Abrechnung. Sie bleiben Mitglied von {0}.
+A team has its own companies\, API keys\, members and billing.,Ein Team hat eigene Unternehmen\, API-Schlüssel\, Mitglieder und Abrechnung.
+Usually the name of the business unit or client. You can change it later in team settings.,Meist der Name des Geschäftsbereichs oder Kunden. Sie können ihn später in den Teameinstellungen ändern.
+Failed to create the team,Team konnte nicht erstellt werden
+Stop setting up {0}?,Einrichtung von {0} abbrechen?
+Delete the team\, or keep it and finish its setup later from the team switcher. Either way you go back to {0}.,Löschen Sie das Team\, oder behalten Sie es und schließen Sie die Einrichtung später über die Teamauswahl ab. In beiden Fällen kehren Sie zu {0} zurück.
+Delete the team\, or keep it and finish its setup later from the team switcher.,Löschen Sie das Team\, oder behalten Sie es und schließen Sie die Einrichtung später über die Teamauswahl ab.
+Continue setup,Einrichtung fortsetzen
+Keep for later,Für später behalten
+Rows,Zeilen

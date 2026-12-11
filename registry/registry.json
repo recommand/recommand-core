@@ -405,6 +405,23 @@
       ]
     },
     {
+      "name": "hover-card",
+      "type": "registry:ui",
+      "dependencies": [
+        "@base-ui/react@^1.9.0"
+      ],
+      "registryDependencies": [
+        "@recommand/theme",
+        "@recommand/utils"
+      ],
+      "files": [
+        {
+          "path": "ui/hover-card.tsx",
+          "type": "registry:ui"
+        }
+      ]
+    },
+    {
       "name": "input-group",
       "type": "registry:ui",
       "dependencies": [
