@@ -368,7 +368,7 @@ describe("the MCP endpoint", () => {
       count("echo", "tool_error", "invalid_input"),
       count("echo", "tool_error", "not_found"),
       count("echo", "tool_error"),
-      count("broken", "-32603"),
+      count("echo", "-32603"),
     ];
     const before = counts();
     const authorization = await basic(["test.read", "test.write"]);
@@ -378,7 +378,9 @@ describe("the MCP endpoint", () => {
     await callTool(authorization, "echo", {});
     await callTool(authorization, "echo", { text: "missing" });
     await callTool(authorization, "echo", { text: "uncoded" });
-    await message(authorization, "tools/call", { arguments: {}, name: "broken" });
+    await pool.query("UPDATE users SET is_admin = true WHERE id = 'member'");
+    // PostgreSQL can't store a NUL character, so the permission check fails and the call fails outright
+    await message(authorization, "tools/call", { arguments: { teamId: "one\u0000", text: "hi" }, name: "echo" });
     await message(authorization, "tools/call", { arguments: {}, name: "missing" });
 
     expect(counts()).toEqual(before.map((value) => value + 1));
