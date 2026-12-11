@@ -157,7 +157,7 @@ export default function Page() {
             display={shortenId(row.original.id)}
             label={t`Copy key ID`}
             message={t`Key ID copied to clipboard`}
-            className="self-start text-muted-foreground"
+            className="self-start text-xs text-muted-foreground"
           />
         </div>
       ),
@@ -208,12 +208,12 @@ export default function Page() {
       ),
       cell: ({ row }) => {
         const expiresAt = row.original.expiresAt;
-        if (!expiresAt) return <div className="text-right text-xs text-muted-foreground">{t`never`}</div>;
+        if (!expiresAt) return <div className="text-right text-sm text-muted-foreground">{t`never`}</div>;
         return (
           <DateTime
             value={expiresAt}
             format="date"
-            className={cn("block text-right text-xs", isExpired(row.original) && "text-warning-foreground")}
+            className={cn("block text-right text-sm", isExpired(row.original) && "text-warning-foreground")}
           />
         );
       },
