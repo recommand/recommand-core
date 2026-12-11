@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
 import {
   redirectIfSessionExpired,
   rememberSignOut,
@@ -31,6 +31,7 @@ describe('redirectIfSessionExpired', () => {
   let stored = new Map<string, string>();
 
   beforeEach(() => {
+    jest.useFakeTimers();
     assigned = [];
     stored = new Map();
     globalThis.fetch = Object.assign(async () => new Response(null, { status: 401 }), {
@@ -56,6 +57,9 @@ describe('redirectIfSessionExpired', () => {
   });
 
   afterEach(() => {
+    // Lets a check that left the page settle, so the next test starts afresh.
+    jest.runAllTimers();
+    jest.useRealTimers();
     globalThis.fetch = originals.fetch;
     globalThis.localStorage = originals.localStorage;
     globalThis.location = originals.location;
@@ -75,5 +79,22 @@ describe('redirectIfSessionExpired', () => {
     await redirectIfSessionExpired(() => true);
 
     expect(assigned).toEqual(['/login']);
+  });
+
+  test('redirects once for requests refused at the same time', async () => {
+    await Promise.all([redirectIfSessionExpired(() => true), redirectIfSessionExpired(() => true)]);
+
+    expect(assigned).toEqual(['/login?reason=session-expired&returnTo=%2Fdocuments%3Fdocument%3Ddoc_1']);
+  });
+
+  test('redirects again when the user stayed on the page', async () => {
+    await redirectIfSessionExpired(() => true);
+    jest.advanceTimersByTime(1_000);
+    await redirectIfSessionExpired(() => true);
+
+    expect(assigned).toEqual([
+      '/login?reason=session-expired&returnTo=%2Fdocuments%3Fdocument%3Ddoc_1',
+      '/login?reason=session-expired&returnTo=%2Fdocuments%3Fdocument%3Ddoc_1',
+    ]);
   });
 });
