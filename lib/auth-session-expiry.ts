@@ -5,6 +5,10 @@ export const SESSION_EXPIRED_REASON = "session-expired";
 // in another one knows the session did not simply run out.
 const SIGNED_OUT_STORAGE_KEY = "recommand-signed-out";
 
+// Long enough for the page to unload after leaving it. A page still there by
+// then was kept, such as when the user chose to stay over unsaved changes.
+const STAYED_AFTER_REDIRECT_MS = 1_000;
+
 let check: Promise<void> | null = null;
 
 /**
@@ -56,7 +60,7 @@ export const sessionEndedLoginUrl = (currentPath: string, signedOut: boolean) =>
  * A 401 can also mean something else while the session is fine, such as a team
  * the user is no longer a member of, so the session itself is checked first.
  * Requests refused at the same time share that check, and the page is left at
- * most once. A full page load rather than a client-side navigation clears all
+ * most once, unless the user chose to stay on it. A full page load rather than a client-side navigation clears all
  * state of the old session, and lets the browser ask first about unsaved changes.
  * Returns that check, which settles once it is done, or nothing for no user.
  */
@@ -88,10 +92,14 @@ export function redirectIfSessionExpired(isSignedIn: () => boolean) {
       return;
     }
 
-    // `check` stays set, so nothing else redirects while the page unloads.
+    // `check` stays set, so nothing else redirects while the page unloads. If
+    // the page stays, a later refused request may try again.
     location.assign(
       sessionEndedLoginUrl(`${location.pathname}${location.search}${location.hash}`, hasSignedOut()),
     );
+    setTimeout(() => {
+      check = null;
+    }, STAYED_AFTER_REDIRECT_MS);
   })();
 
   return check;
