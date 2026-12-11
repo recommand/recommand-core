@@ -120,6 +120,15 @@ export function describeErrorResponse(
   };
 }
 
+// Optional, since an operation can refuse for other reasons too, such as a team
+// without access to its documents, and those answers carry no `code`
+export const insufficientPermissionBody = z.object({
+  code: z.literal("insufficient_permission").optional().openapi({
+    description:
+      "Set when the credential lacks the permission the operation requires; the message names it. Other `403` responses of the operation come without it.",
+  }),
+});
+
 const inputDetail = z
   .object({
     message: z.string(),

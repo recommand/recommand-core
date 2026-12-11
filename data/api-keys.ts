@@ -1,4 +1,4 @@
-import { apiKeys, principalPermissions, teams, users } from "@core/db/schema";
+import { apiKeys, principalGlobalPermissions, principalPermissions, teams, users } from "@core/db/schema";
 import { db } from "@recommand/db";
 import { and, eq, inArray, lte } from "drizzle-orm";
 import bcrypt from "bcrypt";
@@ -7,9 +7,12 @@ import { sign } from "@core/lib/jwt";
 import type { Permission } from "@core/lib/permissions";
 import { getRegisteredPermission } from "@core/lib/permissions";
 import { ulid } from "ulid";
-import { listOwnerTeamPermissionIds } from "./permissions";
+import type { PermissionReader } from "./permissions";
+import { listOwnerGlobalPermissionIds, listOwnerTeamPermissionIds } from "./permissions";
 import type { PermissionWriter } from "./principal-permissions";
 import {
+  listPrincipalGlobalPermissionIds,
+  listPrincipalGlobalPermissionsForIds,
   listPrincipalPermissionIds,
   listPrincipalPermissionsForIds,
   setPrincipalPermissions,
@@ -23,15 +26,14 @@ export async function getApiKeys(userId: string, teamId: string): Promise<ApiKey
         .select()
         .from(apiKeys)
         .where(and(eq(apiKeys.userId, userId), eq(apiKeys.teamId, teamId)));
-    const permissionsByKey = await listPrincipalPermissionsForIds(
-        "api_key",
-        rows.map((row) => row.id),
-        teamId
-    );
+    const [permissionsByKey, globalPermissionsByKey] = await Promise.all([
+        listPrincipalPermissionsForIds("api_key", rows.map((row) => row.id), teamId),
+        listPrincipalGlobalPermissionsForIds("api_key", rows.map((row) => row.id)),
+    ]);
 
     return rows.map((row) => ({
         ...row,
-        permissionIds: permissionsByKey.get(row.id) ?? [],
+        permissionIds: [...(permissionsByKey.get(row.id) ?? []), ...(globalPermissionsByKey.get(row.id) ?? [])],
     }));
 }
 
@@ -96,7 +98,7 @@ export const setApiKeyPermissions = async (input: {
         return null;
     }
 
-    const previousPermissionIds = await listPrincipalPermissionIds("api_key", apiKey.id, tx);
+    const previousPermissionIds = await getApiKeyPermissionIds(apiKey.id, tx);
     const permissionIds = await setPrincipalPermissions({
         actorApiKeyId: input.actorApiKeyId,
         actorUserId: input.actorUserId,
@@ -110,15 +112,21 @@ export const setApiKeyPermissions = async (input: {
     return { ...apiKey, permissionIds, previousPermissionIds };
 });
 
-/** The team permissions a user can put on their own key: what they hold, and no more than the key they act with. */
+/**
+ * The team and global permissions a user can put on their own key: what they hold, and no more than
+ * the key they act with.
+ */
 export const getAvailableApiKeyPermissions = async (userId: string, teamId: string, actorApiKeyId?: string): Promise<Permission[]> => {
-    const ownerIds = await listOwnerTeamPermissionIds(userId, teamId);
-    const actorKeyIds = actorApiKeyId ? new Set(await listPrincipalPermissionIds("api_key", actorApiKeyId)) : null;
+    const [teamIds, globalIds, actorKeyIds] = await Promise.all([
+        listOwnerTeamPermissionIds(userId, teamId),
+        listOwnerGlobalPermissionIds(userId),
+        actorApiKeyId ? getApiKeyPermissionIds(actorApiKeyId).then((ids) => new Set(ids)) : null,
+    ]);
 
-    return ownerIds
+    return [...teamIds, ...globalIds]
         .filter((id) => !actorKeyIds || actorKeyIds.has(id))
         .map((id) => getRegisteredPermission(id))
-        .filter((permission): permission is Permission => permission?.scope === "team")
+        .filter((permission): permission is Permission => !!permission)
         .toSorted((a, b) => a.id.localeCompare(b.id));
 };
 
@@ -127,18 +135,26 @@ export const getAvailableApiKeyPermissions = async (userId: string, teamId: stri
  * entries keep pointing at them. Returns how many keys had permissions.
  */
 export const deleteExpiredApiKeyPermissions = async () => {
-    const deleted = await db
-        .delete(principalPermissions)
-        .where(and(
-            eq(principalPermissions.principalType, "api_key"),
-            inArray(principalPermissions.principalId, db.select({ id: apiKeys.id }).from(apiKeys).where(lte(apiKeys.expiresAt, new Date())))
-        ))
-        .returning({ principalId: principalPermissions.principalId });
+    const expiredKeyIds = db.select({ id: apiKeys.id }).from(apiKeys).where(lte(apiKeys.expiresAt, new Date()));
+    const [deleted, deletedGlobal] = await Promise.all([
+        db
+            .delete(principalPermissions)
+            .where(and(eq(principalPermissions.principalType, "api_key"), inArray(principalPermissions.principalId, expiredKeyIds)))
+            .returning({ principalId: principalPermissions.principalId }),
+        db
+            .delete(principalGlobalPermissions)
+            .where(and(eq(principalGlobalPermissions.principalType, "api_key"), inArray(principalGlobalPermissions.principalId, expiredKeyIds)))
+            .returning({ principalId: principalGlobalPermissions.principalId }),
+    ]);
 
-    return new Set(deleted.map((row) => row.principalId)).size;
+    return new Set([...deleted, ...deletedGlobal].map((row) => row.principalId)).size;
 };
 
-export const getApiKeyPermissionIds = async (apiKeyId: string) => listPrincipalPermissionIds("api_key", apiKeyId);
+/** A key's team permissions, in its own team, and its global permissions. */
+export const getApiKeyPermissionIds = async (apiKeyId: string, reader: PermissionReader = db) => [
+    ...(await listPrincipalPermissionIds("api_key", apiKeyId, reader)),
+    ...(await listPrincipalGlobalPermissionIds("api_key", apiKeyId, reader)),
+];
 
 export async function createApiKey({
     user,
@@ -296,6 +312,9 @@ export const deleteApiKey = async (userId: string, teamId: string, apiKeyId: str
         await tx
             .delete(principalPermissions)
             .where(and(eq(principalPermissions.principalType, "api_key"), eq(principalPermissions.principalId, apiKeyId)));
+        await tx
+            .delete(principalGlobalPermissions)
+            .where(and(eq(principalGlobalPermissions.principalType, "api_key"), eq(principalGlobalPermissions.principalId, apiKeyId)));
     }
 
     return deleted;

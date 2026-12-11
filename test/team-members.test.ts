@@ -9,6 +9,7 @@ sqlite.exec('CREATE TABLE teams (id TEXT)');
 sqlite.exec('CREATE TABLE users (id TEXT, email_verified INTEGER, is_admin INTEGER)');
 sqlite.exec('CREATE TABLE api_keys (id TEXT, team_id TEXT, user_id TEXT)');
 sqlite.exec('CREATE TABLE principal_permissions (principal_type TEXT, principal_id TEXT, team_id TEXT, permission_id TEXT)');
+sqlite.exec('CREATE TABLE principal_global_permissions (principal_type TEXT, principal_id TEXT, permission_id TEXT)');
 // Removing a member also removes the team from their OAuth grants
 sqlite.exec('CREATE TABLE oauth_grants (id TEXT, user_id TEXT)');
 const members = [
@@ -59,10 +60,11 @@ beforeEach(() => {
       sqlite.prepare(`INSERT INTO ${table} (team_id, user_id) VALUES (?, ?)`).run(team, user);
     });
   });
-  sqlite.exec('DELETE FROM api_keys; DELETE FROM principal_permissions');
+  sqlite.exec('DELETE FROM api_keys; DELETE FROM principal_permissions; DELETE FROM principal_global_permissions');
   members.forEach(([team, user]) => {
     sqlite.prepare('INSERT INTO api_keys VALUES (?, ?, ?)').run(`key_${team}_${user}`, team, user);
     sqlite.prepare("INSERT INTO principal_permissions VALUES ('api_key', ?, ?, 'test.read')").run(`key_${team}_${user}`, team);
+    sqlite.prepare("INSERT INTO principal_global_permissions VALUES ('api_key', ?, 'test.global')").run(`key_${team}_${user}`);
   });
 });
 test("removal deletes only the member's keys, their grants and permissions in the selected team", async () => {
@@ -75,16 +77,18 @@ test("removal deletes only the member's keys, their grants and permissions in th
       ['two', 'alice'],
     ]);
   });
-  expect(sqlite.prepare('SELECT principal_id FROM principal_permissions ORDER BY principal_id').values()).toEqual([
-    ['key_one_bob'],
-    ['key_two_alice'],
-  ]);
+  ['principal_global_permissions', 'principal_permissions'].forEach((table) => {
+    expect(sqlite.prepare(`SELECT principal_id FROM ${table} ORDER BY principal_id`).values()).toEqual([
+      ['key_one_bob'],
+      ['key_two_alice'],
+    ]);
+  });
   expect(emitted).toHaveBeenCalledTimes(1);
 });
 test('failed removal rolls back credential deletion and does not emit success', async () => {
   failDeletion = true;
   await expect(removeTeamMember('one', 'alice')).rejects.toThrow();
-  ['team_members', 'api_keys', 'user_permissions', 'principal_permissions'].forEach((table) => {
+  ['team_members', 'api_keys', 'user_permissions', 'principal_permissions', 'principal_global_permissions'].forEach((table) => {
     expect(sqlite.prepare(`SELECT COUNT(*) FROM ${table}`).values()[0]).toEqual([3]);
   });
   expect(emitted).not.toHaveBeenCalled();
