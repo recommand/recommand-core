@@ -6,7 +6,14 @@ import {
 import { useTranslation } from '@core/hooks/use-translation';
 import { cn } from '@core/lib/utils';
 import { ChevronRight } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { createContext, useContext, useRef, type ReactNode } from 'react';
+
+/**
+ * Inside it, a `FormField` that showed an error keeps that line's space once the
+ * error is fixed, so the fields below do not move while the user works through
+ * a list of problems. A form that reports all of its problems at once uses it.
+ */
+export const KeepFieldErrorSpace = createContext(false);
 
 /**
  * The look of a field's label, and of the small headings of a detail view: the
@@ -64,6 +71,10 @@ export function FormField({
   children: ReactNode;
   className?: string;
 }) {
+  const keepErrorSpace = useContext(KeepFieldErrorSpace);
+  const hadError = useRef(false);
+  if (error) hadError.current = true;
+
   return (
     <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
       <FormLabel htmlFor={htmlFor} optional={optional}>
@@ -75,10 +86,17 @@ export function FormField({
           {help}
         </p>
       )}
-      {error && (
+      {error ? (
         <p id={htmlFor && `${htmlFor}-error`} role="alert" className="text-xs text-destructive">
           {error}
         </p>
+      ) : (
+        keepErrorSpace &&
+        hadError.current && (
+          <p aria-hidden className="invisible text-xs">
+            &nbsp;
+          </p>
+        )
       )}
     </div>
   );

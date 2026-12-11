@@ -1,3 +1,4 @@
+import { initials } from '@core/lib/initials';
 import { Avatar, AvatarFallback, AvatarImage } from '@core/components/ui/avatar';
 import {
   DropdownMenu,
@@ -47,7 +48,7 @@ export function NavUser({
             <Avatar className="size-8">
               <AvatarImage src={user.avatar} alt={user.name} />
               <AvatarFallback className="bg-sidebar-accent text-xs text-sidebar-accent-foreground">
-                {user.name.slice(0, 2).toUpperCase()}
+                {initials(user.email)}
               </AvatarFallback>
             </Avatar>
             <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
@@ -70,7 +71,7 @@ export function NavUser({
                 <Avatar className="size-8">
                   <AvatarImage src={user.avatar} alt={user.name} />
                   <AvatarFallback className="text-xs">
-                    {user.name.slice(0, 2).toUpperCase()}
+                    {initials(user.email)}
                   </AvatarFallback>
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">

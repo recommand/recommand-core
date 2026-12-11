@@ -202,7 +202,7 @@ export default function Page() {
             <span className="truncate text-sm">{summarizePermissions(available.permissions, heldIds)}</span>
 
             <span className="text-xs text-muted-foreground">
-              {t`${heldIds.length} of ${available.permissions.length}`}
+              {t`${heldIds.filter((id) => id !== MANAGE_TEAM_PERMISSION).length} of ${available.permissions.filter((permission) => permission.id !== MANAGE_TEAM_PERMISSION).length}`}
               {heldIds.includes(MANAGE_TEAM_PERMISSION) ? (
                 <span className="text-warning-foreground"> · {t`manages the team`}</span>
               ) : null}

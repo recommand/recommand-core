@@ -1,3 +1,4 @@
+import { initials } from "@core/lib/initials";
 import { PageTemplate } from "@core/components/page-template";
 import { StatusLabel } from "@core/components/ui/status-pixel";
 import { appFetch, rc } from "@recommand/lib/client";
@@ -41,14 +42,6 @@ const languagesClient = rc<Languages>("core");
 type Language = { code: string; name: string };
 
 const EMPTY_UI_CONFIG: SettingsUIConfig = {};
-
-function initials(value: string) {
-  const words = value
-    .split(/[\s@._-]+/)
-    .filter(Boolean)
-    .slice(0, 2);
-  return words.map((word) => word[0]).join("").toUpperCase() || "?";
-}
 
 function Card({ children, className }: { children: ReactNode; className?: string }) {
   return <section className={cn("flex flex-col gap-3 rounded-lg border bg-background p-5", className)}>{children}</section>;

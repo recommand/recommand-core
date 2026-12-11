@@ -1,3 +1,4 @@
+import { initials } from "@core/lib/initials";
 import { useState, useEffect, useCallback, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { PageTemplate } from "@core/components/page-template";
@@ -34,14 +35,6 @@ const apiKeysClient = rc<ApiKeys>("core");
 
 type Language = { code: string; name: string };
 type TeamMeta = (team: Team, place: "sidebar" | "panel") => ReactNode;
-
-function initials(value: string) {
-  const words = value
-    .split(/[\s@._-]+/)
-    .filter(Boolean)
-    .slice(0, 2);
-  return words.map((word) => word[0]).join("").toUpperCase() || "?";
-}
 
 export default function AccountPage() {
   const { t, language } = useTranslation();
