@@ -2,6 +2,7 @@ import { disconnectApp, listConnectedApps } from "@core/data/oauth-grants";
 import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
 import { audit } from "@core/lib/audit";
 import { requireAuth } from "@core/lib/auth-middleware";
+import { permissionDelegationSchema } from "./responses";
 import { getDelegablePermission } from "@core/lib/permissions";
 import { withTranslation } from "@core/lib/translation-middleware";
 import { Server } from "@recommand/lib/api";
@@ -23,7 +24,7 @@ const connectedAppClientSchema = z
 
 const connectedAppPermissionSchema = z
   .object({
-    delegation: z.enum(["all", "opt_in"]).openapi({ description: "`opt_in` permissions are only granted when the user ticks them." }),
+    delegation: permissionDelegationSchema,
     id: z.string(),
     name: z.string(),
     resource: z.string().nullable(),

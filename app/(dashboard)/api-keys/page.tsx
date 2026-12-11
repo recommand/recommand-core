@@ -169,6 +169,10 @@ export default function Page() {
       header: t`Permissions`,
       enableSorting: false,
       cell: ({ row }) => {
+        // Until the permissions there are to hold have loaded, every key would read as holding none of them
+        if (available.permissions.length === 0) {
+          return <span className="text-muted-foreground">—</span>;
+        }
         const heldIds = heldKeyPermissionIds(row.original, available.permissions);
 
         return (
@@ -438,10 +442,14 @@ function ApiKeyPanel({
           </Link>
         }
       >
-        <PermissionOverview
-          permissions={availablePermissions}
-          selectedIds={heldKeyPermissionIds(apiKey, availablePermissions)}
-        />
+        {availablePermissions.length > 0 ? (
+          <PermissionOverview
+            permissions={availablePermissions}
+            selectedIds={heldKeyPermissionIds(apiKey, availablePermissions)}
+          />
+        ) : (
+          <p className="text-sm text-muted-foreground">—</p>
+        )}
       </DetailSection>
     </SidePanel>
   );

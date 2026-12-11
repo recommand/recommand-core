@@ -10,6 +10,7 @@ import type { AuthorizationRequest } from "@core/lib/oauth/authorization-request
 import { buildRedirect, parseAuthorizationRequest } from "@core/lib/oauth/authorization-request";
 import { isLoopbackRedirectUri } from "@core/lib/oauth/redirect-uri";
 import { apiResource, mcpResource } from "@core/lib/oauth/resource";
+import { permissionDelegationSchema } from "./responses";
 import { getDelegablePermission } from "@core/lib/permissions";
 import { rateLimit, withRateLimitHeaders } from "@core/lib/rate-limit";
 import { withTranslation } from "@core/lib/translation-middleware";
@@ -49,7 +50,7 @@ const consentClientSchema = z
 
 const consentPermissionSchema = z
   .object({
-    delegation: z.enum(["all", "opt_in"]).openapi({ description: "`opt_in` permissions start unticked." }),
+    delegation: permissionDelegationSchema,
     description: z.string().nullable(),
     id: z.string(),
     name: z.string(),

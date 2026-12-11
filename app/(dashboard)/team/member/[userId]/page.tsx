@@ -25,6 +25,8 @@ import type { ReactNode } from "react";
 
 const permissionsClient = rc<Permissions>("core");
 const teamMembersClient = rc<TeamMembers>("core");
+/** The permission the routes that grant and revoke permissions require. */
+const TEAM_MANAGE_PERMISSION = "core.team.manage";
 
 type Member = { email: string; joinedAt: string };
 
@@ -157,18 +159,20 @@ export default function UserPermissionsPage() {
     setIsSaving(true);
 
     try {
-      // Each permission is its own grant, so a failure leaves the others saved; the page then shows what was saved
+      // Each permission is its own grant, so a failure leaves the others saved; the page then shows what was saved.
+      // Managing the team is what lets these requests through, so taking it away goes last: removed earlier, it
+      // would refuse the requests after it when someone edits their own permissions.
+      const revokeTeamPermission = (permissionId: string) =>
+        permissionsClient["auth"]["teams"][":teamId"]["members"][":userId"]["permissions"][":permissionId"]
+          .$delete({ param: { teamId: activeTeam.id, userId, permissionId } })
+          .then(succeed);
       const results = await Promise.allSettled([
         ...granted.map((permissionId) =>
           permissionsClient["auth"]["teams"][":teamId"]["members"][":userId"]["permissions"]
             .$post({ param: { teamId: activeTeam.id, userId }, json: { permissionId } })
             .then(succeed)
         ),
-        ...revoked.map((permissionId) =>
-          permissionsClient["auth"]["teams"][":teamId"]["members"][":userId"]["permissions"][":permissionId"]
-            .$delete({ param: { teamId: activeTeam.id, userId, permissionId } })
-            .then(succeed)
-        ),
+        ...revoked.filter((permissionId) => permissionId !== TEAM_MANAGE_PERMISSION).map(revokeTeamPermission),
         ...grantedGlobal.map((permissionId) =>
           permissionsClient["auth"]["users"][":userId"]["permissions"]["global"]
             .$post({ param: { userId }, json: { permissionId } })
@@ -180,6 +184,9 @@ export default function UserPermissionsPage() {
             .then(succeed)
         ),
       ]);
+      if (revoked.includes(TEAM_MANAGE_PERMISSION)) {
+        results.push(...(await Promise.allSettled([revokeTeamPermission(TEAM_MANAGE_PERMISSION)])));
+      }
       const failure = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
       if (failure) {
         console.error("Error updating permissions:", failure.reason);
