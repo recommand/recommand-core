@@ -1,6 +1,6 @@
 import { PageTemplate } from "@core/components/page-template";
 import { StatusLabel } from "@core/components/ui/status-pixel";
-import { rc } from "@recommand/lib/client";
+import { appFetch, rc } from "@recommand/lib/client";
 import type { TeamMembers } from "api/team-members";
 import type { Auth } from "api/auth";
 import type { TeamLogo } from "api/team-logo";
@@ -25,6 +25,7 @@ import { SettingsTabs } from "@core/components/settings-tabs";
 import { EditTeamDialog } from "@core/components/team-dialogs";
 import { useNavigate, Link } from "react-router";
 import { useUserStore } from "@core/lib/user-store";
+import { leaveTeam } from "@core/lib/recent-teams";
 import { useTranslation } from "@core/hooks/use-translation";
 import { useUIConfig } from "@core/lib/ui-config-store";
 import { SETTINGS_UI_CONFIG, type SettingsUIConfig } from "@core/lib/settings-ui-config";
@@ -193,8 +194,8 @@ function TeamTab({
       throw new Error(stringifyActionFailure(json.errors).trim() || t`Failed to remove team member`);
     }
     if (userId === currentUserId) {
-      // Leaving the team: it is no longer yours to show.
-      useUserStore.getState().removeTeam(activeTeam.id);
+      // Leaving the team: it is no longer yours to show, so the team used before it is.
+      leaveTeam(activeTeam.id);
       try {
         await fetchTeams();
       } catch {
@@ -216,7 +217,8 @@ function TeamTab({
     const json = await response.json();
     if (!json.success) throw new Error(t(stringifyActionFailure(json.errors)));
     toast.success(t`Team deleted successfully`);
-    useUserStore.getState().removeTeam(activeTeam.id);
+    // Back to the team used before it, such as the one a playground was made from
+    leaveTeam(activeTeam.id);
     navigate("/");
   };
 
@@ -413,7 +415,7 @@ function TeamTab({
         </Section>
 
         {canManageTeam && (
-          <div className="flex items-center justify-between gap-3 rounded-lg border border-destructive-soft px-4 py-3">
+          <div className="flex items-center justify-between gap-3 rounded-lg border bg-background px-4 py-3">
             <div className="flex flex-col gap-0.5">
               <span className="text-sm font-semibold text-destructive">{t`Delete team`}</span>
               <span className="text-xs text-muted-foreground">
@@ -462,7 +464,7 @@ function TeamLogoRow({ canManageTeam, onChanged }: { canManageTeam: boolean; onC
     try {
       const formData = new FormData();
       formData.append("logo", file);
-      const response = await fetch(`/api/core/auth/teams/${activeTeam.id}/logo`, { method: "POST", body: formData });
+      const response = await appFetch(`/api/core/auth/teams/${activeTeam.id}/logo`, { method: "POST", body: formData });
       const json = await response.json();
       if (!json.success) throw new Error(stringifyActionFailure(json.errors));
       await onChanged();

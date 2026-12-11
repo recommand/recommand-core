@@ -1,11 +1,12 @@
 import { create } from "zustand";
-import { rc } from "@recommand/lib/client";
+import { onUnauthorized, rc } from "@recommand/lib/client";
 import type { Auth } from "@core/api/auth";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import type { UserWithoutPassword } from "@core/data/users";
 import type { Team } from "@core/data/teams";
 import type { CompletedOnboardingStep } from "@core/data/onboarding";
 import { preferredLanguageHeaders } from "@core/lib/preferred-language";
+import { redirectIfSessionExpired } from "@core/lib/auth-session-expiry";
 
 type MinimalCompletedOnboardingStep = Pick<
   CompletedOnboardingStep,
@@ -308,3 +309,7 @@ export const useUserStore = create<UserState>((set, get) => ({
     });
   },
 }));
+
+// A request refused for lack of a session while a user is signed in means the
+// session expired or was revoked: send them to sign in again.
+onUnauthorized(() => redirectIfSessionExpired(() => useUserStore.getState().user !== null));

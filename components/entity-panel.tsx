@@ -50,6 +50,13 @@ export interface EntityPanelOptions {
   dirtyPrompt?: UnsavedChangesPrompt;
   /** The item's own page. Below `lg`, opening an item goes there instead of to a drawer. */
   fullPageHref?: (id: string) => string;
+  /**
+   * The IDs of the rows the list shows once its search and filters apply, or
+   * null while it loads. When the open item is no longer among them, the
+   * panel closes, unless it has unsaved changes. IDs that are not rows, such
+   * as `new` for a form to create one, can be listed to keep them open.
+   */
+  visibleIds?: readonly string[] | null;
 }
 
 export interface EntityPanelRowProps extends HTMLAttributes<HTMLElement> {
@@ -110,6 +117,7 @@ export function useEntityPanel({
   isDirty = false,
   dirtyPrompt,
   fullPageHref,
+  visibleIds = null,
 }: EntityPanelOptions): EntityPanelController {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
@@ -220,14 +228,38 @@ export function useEntityPanel({
     if (openId === null) pushedMarker.current = null;
   }, [openId]);
 
-  // Back to the row the panel was opened from, once the panel is gone.
+  // A search or filter that leaves the open item out of the list closes its
+  // panel, which would otherwise show an item the list no longer has. The
+  // entry is replaced rather than stepped back from, as the list's own state
+  // may have changed since.
+  const isHidden = visibleIds !== null && openId !== null && !visibleIds.includes(openId);
+  const closingHidden = useRef<string | null>(null);
+  useEffect(() => {
+    if (!isHidden || openId === null || isDirty || isPromptingRef.current) return;
+    if (closingHidden.current === openId) return;
+    closingHidden.current = openId;
+    runUnguarded(() => setOpenId(null, 'replace'));
+  }, [isHidden, openId, isDirty, runUnguarded, setOpenId]);
+  useEffect(() => {
+    if (openId === null) closingHidden.current = null;
+  }, [openId]);
+
+  // Back to the row the panel was opened from, once the panel is gone. The
+  // list may still be showing what it loads, so a row not there yet is looked
+  // for once more after the next paint.
   useEffect(() => {
     const request = focusRequest.current;
     if (openId !== null || request?.target !== 'row') return;
     focusRequest.current = null;
-    document
-      .querySelector<HTMLElement>(rowSelector(param, request.id))
-      ?.focus({ preventScroll: true });
+    const focusRow = () => {
+      const row = document.querySelector<HTMLElement>(rowSelector(param, request.id));
+      if (!row) return false;
+      row.focus({ preventScroll: true });
+      return true;
+    };
+    if (focusRow()) return;
+    const frame = requestAnimationFrame(() => focusRow());
+    return () => cancelAnimationFrame(frame);
   }, [openId, param]);
 
   return {
@@ -245,16 +277,26 @@ export function useEntityPanel({
   };
 }
 
+/** Where the focus goes when the panel opens: a marked element, else the title. */
+function initialFocusTarget(container: HTMLElement | null) {
+  return (
+    container?.querySelector<HTMLElement>('[data-panel-initial-focus]') ??
+    container?.querySelector<HTMLElement>('[data-panel-title]') ??
+    null
+  );
+}
+
 /**
  * The host of a list's side panel, given as `PageTemplate`'s `aside`. On
  * large screens it shows its content beside the list; below `lg` in a drawer
  * as wide as the aside. Pass the content, usually a `SidePanel`, while an
  * item is open, and nothing otherwise.
  *
- * Opening an item moves the focus to the panel's title, and closing it moves
- * the focus back to the item's row. With `dismissible` off, the drawer does
- * not close on Escape or a click beside it, for content that cannot be
- * brought back once the panel is gone.
+ * Opening an item moves the focus to the panel's title, or to the element
+ * marked `data-panel-initial-focus`, such as the first field of a form to
+ * create one; closing it moves the focus back to the item's row. With
+ * `dismissible` off, the drawer does not close on Escape or a click beside
+ * it, for content that cannot be brought back once the panel is gone.
  */
 export function EntityPanel({
   panel,
@@ -271,10 +313,10 @@ export function EntityPanel({
 
   useLayoutEffect(() => {
     if (!panel.isLargeScreen || !hasContent || focusRequest.current?.target !== 'title') return;
-    const title = containerRef.current?.querySelector<HTMLElement>('[data-panel-title]');
-    if (!title) return;
+    const target = initialFocusTarget(containerRef.current);
+    if (!target) return;
     focusRequest.current = null;
-    title.focus({ preventScroll: true });
+    target.focus({ preventScroll: true });
   });
 
   if (panel.isLargeScreen) {
@@ -301,7 +343,7 @@ export function EntityPanel({
           className="gap-0 overflow-y-auto p-0 data-[side=right]:w-full data-[side=right]:sm:w-drawer"
           initialFocus={() => {
             focusRequest.current = null;
-            return containerRef.current?.querySelector<HTMLElement>('[data-panel-title]') ?? true;
+            return initialFocusTarget(containerRef.current) ?? true;
           }}
         >
           <div ref={containerRef} className="contents" data-entity-panel={panel.param}>

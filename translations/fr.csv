@@ -578,3 +578,11 @@ Give another active member the Manage team permission first\, so someone can sti
 Wait a minute before requesting another confirmation email.,Attendez une minute avant de demander un nouvel e-mail de confirmation.
 Resend available in {0}s,Renvoi possible dans {0} s
 Send a new confirmation link,Envoyer un nouveau lien de confirmation
+Your session expired. Sign in again to continue.,Votre session a expiré. Reconnectez-vous pour continuer.
+Remove my permissions,Retirer mes autorisations
+Remove your own permissions?,Retirer vos propres autorisations ?
+You lose {0}. Without managing the team you can no longer change permissions in it. That includes your own. Only someone else who manages the team can give them back.,Vous perdez {0}. Sans gérer l'équipe vous ne pouvez plus y modifier les autorisations. Les vôtres non plus. Seule une autre personne qui gère l'équipe peut vous les rendre.
+You lose {0} right away. You can give them back on this page.,Vous perdez {0} immédiatement. Vous pouvez les rendre sur cette page.
+Enter a whole number of days from 1.,Saisissez un nombre entier de jours à partir de 1.
+Enter a whole number of hours from 1.,Saisissez un nombre entier d'heures à partir de 1.
+The key gets {0} of {1} permissions and can manage the team. You can change them later.,La clé reçoit {0} autorisations sur {1} et peut gérer l'équipe. Vous pourrez les modifier plus tard.

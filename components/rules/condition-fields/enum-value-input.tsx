@@ -1,24 +1,15 @@
 import { Checkbox } from "@core/components/ui/checkbox";
 import { Label } from "@core/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@core/components/ui/select";
 import { useId } from "react";
 import { useTranslation } from "@core/hooks/use-translation";
+import { OptionSelect } from "./option-select";
 import type { ConditionValueInputProps } from "./types";
 
 export function EnumValueInput({
   field,
   operator,
   value,
-  selectId,
-  openSelectId,
   onChange,
-  onOpenSelectChange,
 }: ConditionValueInputProps) {
   const { t } = useTranslation();
   const inputIdPrefix = useId();
@@ -57,22 +48,12 @@ export function EnumValueInput({
   }
 
   return (
-    <Select
+    <OptionSelect
+      aria-label={field.label}
       value={typeof value === "string" ? value : undefined}
-      onValueChange={onChange}
-      open={openSelectId === selectId}
-      onOpenChange={(open) => onOpenSelectChange?.(selectId ?? field.path, open)}
-    >
-      <SelectTrigger className="w-full">
-        <SelectValue placeholder={t`Select value`} />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      options={options}
+      onChange={onChange}
+      placeholder={t`Select value`}
+    />
   );
 }

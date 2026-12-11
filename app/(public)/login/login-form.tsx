@@ -10,6 +10,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { toLocalPath } from "@core/lib/return-to";
 import { useTranslation } from "@core/hooks/use-translation";
 import { usePublicSignupEnabled } from "@core/hooks/use-manifest";
+import { SESSION_EXPIRED_REASON } from "@core/lib/auth-session-expiry";
 
 export function LoginForm({
   className,
@@ -46,6 +47,11 @@ export function LoginForm({
           {t`Enter your email below to log in to your account.`}
         </p>
       </div>
+      {searchParams.get("reason") === SESSION_EXPIRED_REASON && (
+        <p role="status" className="rounded-lg bg-muted px-4 py-3 text-sm">
+          {t`Your session expired. Sign in again to continue.`}
+        </p>
+      )}
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         <div className="grid gap-2">
           <Label htmlFor="email">{t`Email`}</Label>

@@ -578,3 +578,11 @@ Give another active member the Manage team permission first\, so someone can sti
 Wait a minute before requesting another confirmation email.,Wacht een minuut voordat je een nieuwe bevestigingsmail aanvraagt.
 Resend available in {0}s,Opnieuw verzenden over {0}s
 Send a new confirmation link,Nieuwe bevestigingslink sturen
+Your session expired. Sign in again to continue.,Je sessie is verlopen. Log opnieuw in om verder te gaan.
+Remove my permissions,Mijn machtigingen verwijderen
+Remove your own permissions?,Je eigen machtigingen verwijderen?
+You lose {0}. Without managing the team you can no longer change permissions in it. That includes your own. Only someone else who manages the team can give them back.,Je verliest {0}. Zonder het team te beheren kun je er geen machtigingen meer wijzigen. Ook je eigen niet. Alleen iemand anders die het team beheert kan ze teruggeven.
+You lose {0} right away. You can give them back on this page.,Je verliest {0} meteen. Je kunt ze op deze pagina teruggeven.
+Enter a whole number of days from 1.,Vul een geheel aantal dagen in vanaf 1.
+Enter a whole number of hours from 1.,Vul een geheel aantal uren in vanaf 1.
+The key gets {0} of {1} permissions and can manage the team. You can change them later.,De sleutel krijgt {0} van {1} machtigingen en kan het team beheren. Je kunt ze later wijzigen.

@@ -224,5 +224,12 @@ export function TryItBlock({ type, config }: { type: ApiKeyWithPermissions["type
   const code =
     type === "jwt" ? `curl -H "Authorization: Bearer $TOKEN" \\\n  ${url}` : `curl -u "$KEY_ID:$SECRET" \\\n  ${url}`;
 
-  return <CodeBlock code={code} copyable />;
+  // Wraps rather than run past a narrow panel; the URL breaks only where it has to
+  return (
+    <CodeBlock
+      className="min-w-0 [&_pre]:pr-10 [&_pre]:whitespace-pre-wrap [&_pre]:[overflow-wrap:anywhere]"
+      code={code}
+      copyable
+    />
+  );
 }

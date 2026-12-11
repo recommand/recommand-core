@@ -148,7 +148,8 @@ export function TeamSwitcher({
             <span className="truncate text-sm text-sidebar-accent-foreground">
               {activeTeam.name}
             </span>
-            {teamMeta && <span className="truncate">{teamMeta(activeTeam, 'sidebar')}</span>}
+            {/* Wraps rather than cut off: in some languages the line is longer than the sidebar is wide. */}
+            {teamMeta && <span className="min-w-0 break-words">{teamMeta(activeTeam, 'sidebar')}</span>}
           </div>
           <ChevronDown className="size-4 shrink-0 text-sidebar-muted-foreground group-data-[collapsible=icon]:hidden" />
         </PopoverTrigger>
@@ -187,7 +188,7 @@ export function TeamSwitcher({
                       <TeamTile team={team} />
                       <div className="grid min-w-0 flex-1">
                         <span className="truncate">{team.name}</span>
-                        {teamMeta && <span className="truncate">{teamMeta(team, 'panel')}</span>}
+                        {teamMeta && <span className="min-w-0 break-words">{teamMeta(team, 'panel')}</span>}
                       </div>
                       {team.id === activeTeam.id && (
                         <Check className="mr-8 size-4 text-foreground" />

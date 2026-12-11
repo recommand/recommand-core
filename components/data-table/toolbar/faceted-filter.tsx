@@ -16,6 +16,7 @@ import { cn } from '@core/lib/utils';
 import type { Column } from '@tanstack/react-table';
 import { CheckIcon, ChevronDownIcon } from 'lucide-react';
 import type * as React from 'react';
+import { useState } from 'react';
 
 interface DataTableFacetedFilterProps<TData, TValue> {
   column?: Column<TData, TValue>;
@@ -25,7 +26,10 @@ interface DataTableFacetedFilterProps<TData, TValue> {
     value: string;
     icon?: React.ComponentType<{ className?: string }>;
   }[];
-  /** The options exclude each other: choosing one replaces the one chosen before. */
+  /**
+   * The options exclude each other: choosing one replaces the one chosen
+   * before and closes the list, and choosing the chosen one again clears it.
+   */
   single?: boolean;
 }
 
@@ -38,9 +42,10 @@ export function DataTableFacetedFilter<TData, TValue>({
   const { t } = useTranslation();
   const facets = column?.getFacetedUniqueValues();
   const selectedValues = new Set(column?.getFilterValue() as string[]);
+  const [open, setOpen] = useState(false);
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         render={
           <Button
@@ -90,6 +95,7 @@ export function DataTableFacetedFilter<TData, TValue>({
                     onSelect={() => {
                       if (single) {
                         column?.setFilterValue(isSelected ? undefined : [option.value]);
+                        setOpen(false);
                         return;
                       }
                       if (isSelected) {
@@ -129,7 +135,8 @@ export function DataTableFacetedFilter<TData, TValue>({
                 );
               })}
             </CommandGroup>
-            {selectedValues.size > 0 && (
+            {/* A single choice is cleared by choosing it again */}
+            {!single && selectedValues.size > 0 && (
               <>
                 <CommandSeparator />
                 <CommandGroup>

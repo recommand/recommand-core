@@ -237,7 +237,7 @@ export default function ApiKeyPage() {
           />
         </div>
 
-        <div className="flex flex-col gap-8">
+        <div className="flex min-w-0 flex-col gap-8">
           {canGiveManageTeam ? (
             <section aria-labelledby="key-manage-team" className="flex flex-col gap-2.5">
               <div className="flex flex-col gap-0.5">

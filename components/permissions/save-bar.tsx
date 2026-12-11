@@ -41,7 +41,16 @@ export const PermissionSaveBar: FunctionComponent<Props> = ({ added, removed, di
         </Button>
 
         <AsyncButton disabled={changeCount === 0} onClick={onSave} size="lg">
-          {changeCount === 0 ? t`Save` : changeCount === 1 ? t`Save 1 change` : t`Save ${changeCount} changes`}
+          {/* As wide as its longest label from the start, so Discard next to
+              it stays where it is while the count of changes grows. */}
+          <span className="grid justify-items-center">
+            <span className="col-start-1 row-start-1">
+              {changeCount === 0 ? t`Save` : changeCount === 1 ? t`Save 1 change` : t`Save ${changeCount} changes`}
+            </span>
+            <span aria-hidden className="invisible col-start-1 row-start-1">
+              {t`Save ${88} changes`}
+            </span>
+          </span>
         </AsyncButton>
       </div>
     </div>

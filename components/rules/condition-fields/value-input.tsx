@@ -29,7 +29,7 @@ export function ConditionValueRenderer(props: ConditionValueInputProps) {
         <SelectTrigger className="w-full">
           <SelectValue />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent alignItemWithTrigger={false}>
           <SelectItem value="true">{t`Exists`}</SelectItem>
           <SelectItem value="false">{t`Does not exist`}</SelectItem>
         </SelectContent>
