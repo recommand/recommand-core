@@ -88,7 +88,7 @@ export default function Page() {
   const available = useAvailableKeyPermissions(activeTeam?.id);
   const creationPermission = useCreationPermission(activeTeam?.id);
   const summarizePermissions = usePermissionSummary();
-  const panel = useEntityPanel({ param: "key" });
+  const panel = useEntityPanel({ param: "key", fullPageHref: (id) => `/api-keys/${id}` });
 
   // Links such as the onboarding's ask for the form to create a key, which has its own page
   useEffect(() => {
@@ -145,7 +145,12 @@ export default function Page() {
       header: ({ column }) => <ColumnHeader column={column} title={t`Key`} />,
       cell: ({ row }) => (
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-sm font-medium">{row.original.name || t`N/A`}</span>
+          <Link
+            to={`/api-keys/${row.original.id}`}
+            className="truncate rounded-sm text-sm font-medium outline-none hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {row.original.name || t`N/A`}
+          </Link>
           <span className="font-mono text-xs text-muted-foreground" title={row.original.id}>
             {shortenId(row.original.id)}
           </span>
