@@ -26,7 +26,7 @@ export function CopyIdCell({
     <button
       type="button"
       className={cn(
-        "inline-flex max-w-full items-center gap-1.5 rounded-sm font-mono text-xs text-foreground/80 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+        "inline-flex max-w-full items-center gap-1.5 rounded-sm font-mono text-sm text-foreground/80 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
         className,
       )}
       onClick={(event) => {

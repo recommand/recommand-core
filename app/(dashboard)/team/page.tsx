@@ -287,7 +287,7 @@ function TeamTab({
         <DateTime
           value={row.original.createdAt}
           format="date"
-          className="block text-right text-xs text-foreground/80"
+          className="block text-right text-sm text-foreground/80"
         />
       ),
     },
