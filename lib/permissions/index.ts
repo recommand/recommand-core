@@ -90,6 +90,17 @@ registerPermission({
   scope: "team",
 });
 
+registerPermission({
+  // Admin access must stay with the admin's own credentials
+  delegation: "never",
+  description: "Administer users and global permissions",
+  hasAdminPrerequisite: true,
+  id: "core.admin",
+  name: "Administration",
+  prerequisiteActorPermissionIds: [],
+  scope: "global",
+});
+
 // Every member could use these routes before they required a permission, so every member gets them
 [
   // An app could create a key of its own and keep access after it's disconnected

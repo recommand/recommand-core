@@ -1,3 +1,4 @@
+import { actionFailure } from "@recommand/lib/utils";
 import { zodResolver } from "@recommand/lib/zod-validator";
 import z from "zod";
 import "zod-openapi/extend";
@@ -127,6 +128,12 @@ export const insufficientPermissionBody = z.object({
     description:
       "Set when the credential lacks the permission the operation requires; the message names it. Other `403` responses of the operation come without it.",
   }),
+});
+
+/** The failure envelope for a credential that lacks a permission, with a code clients can act on. */
+export const insufficientPermission = (permissionId: string) => ({
+  ...actionFailure(`This operation needs the ${permissionId} permission.`),
+  code: "insufficient_permission" as const,
 });
 
 const inputDetail = z
