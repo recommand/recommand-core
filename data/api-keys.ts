@@ -1,6 +1,6 @@
 import { apiKeys, principalPermissions, teams, users } from "@core/db/schema";
 import { db } from "@recommand/db";
-import { and, eq, inArray, lte } from "drizzle-orm";
+import { and, eq, getTableColumns, inArray, lte } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import { addSeconds } from "date-fns";
 import { sign } from "@core/lib/jwt";
@@ -16,11 +16,15 @@ import {
 } from "./principal-permissions";
 
 export type ApiKey = typeof apiKeys.$inferSelect;
-export type ApiKeyWithPermissions = ApiKey & { permissionIds: string[] };
+/** An API key as clients see it: without the hash of its secret. */
+export type PublicApiKey = Omit<ApiKey, "secretHash">;
+export type ApiKeyWithPermissions = PublicApiKey & { permissionIds: string[] };
+
+const { secretHash: _secretHash, ...publicApiKeyColumns } = getTableColumns(apiKeys);
 
 export async function getApiKeys(userId: string, teamId: string): Promise<ApiKeyWithPermissions[]> {
     const rows = await db
-        .select()
+        .select(publicApiKeyColumns)
         .from(apiKeys)
         .where(and(eq(apiKeys.userId, userId), eq(apiKeys.teamId, teamId)));
     const permissionsByKey = await listPrincipalPermissionsForIds(
@@ -196,7 +200,7 @@ export async function createBasicApiKey(
         const res = await tx
             .insert(apiKeys)
             .values({ expiresAt, name, secretHash, teamId, type: "basic", userId })
-            .returning();
+            .returning(publicApiKeyColumns);
 
         const attached = await attachApiKeyPermissions({
             actorApiKeyId,
@@ -241,7 +245,7 @@ export async function createJwtApiKey({user, teamId, expiresInSeconds, expiratio
         const res = await tx
             .insert(apiKeys)
             .values({ id, userId: user.id, teamId, name, type: "jwt", secretHash: "", expiresAt: expires })
-            .returning();
+            .returning(publicApiKeyColumns);
         const attached = await attachApiKeyPermissions({
             actorApiKeyId,
             apiKeyId: res[0].id,
