@@ -24,6 +24,9 @@ export interface MenuItemAction {
 export interface MenuItem {
   id: string; // E.g. "main.parent" or "main.invoice", where "main" indicates the main menu
   title: string;
+  // A line under the title, where the item is drawn with one, such as the
+  // team switcher's actions.
+  description?: string;
   icon?: LucideIcon;
   onClick?: () => void;
   href?: string;

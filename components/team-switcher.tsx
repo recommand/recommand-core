@@ -1,10 +1,11 @@
-import { CreateTeamDialog, EditTeamDialog } from '@core/components/team-dialogs';
+import { EditTeamDialog } from '@core/components/team-dialogs';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@core/components/ui/input-group';
 import { Popover, PopoverContent, PopoverTrigger } from '@core/components/ui/popover';
 import { Skeleton } from '@core/components/ui/skeleton';
 import type { Team } from '@core/data/teams';
 import { useTranslation } from '@core/hooks/use-translation';
 import type { MenuItem } from '@core/lib/menu-store';
+import { useStartNewTeam } from '@core/lib/new-team-store';
 import { useUIConfig } from '@core/lib/ui-config-store';
 import { cn } from '@core/lib/utils';
 import { Check, ChevronDown, Pencil, Plus, Search } from 'lucide-react';
@@ -62,11 +63,11 @@ export function TeamSwitcher({
   menuItems: Record<string, MenuItem[]>;
 }) {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [isCreateTeamDialogOpen, setIsCreateTeamDialogOpen] = useState(false);
   const [isEditTeamDialogOpen, setIsEditTeamDialogOpen] = useState(false);
   const [editingTeam, setEditingTeam] = useState<Team | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const { t } = useTranslation();
+  const startNewTeam = useStartNewTeam();
   // A line under each team's name, such as its environment, set by the app
   // through the `team-switcher.meta` UI config. `place` says whether it is
   // drawn in the sidebar or in the panel.
@@ -235,12 +236,21 @@ export function TeamSwitcher({
               <button
                 type="button"
                 className={rowClassName}
-                onClick={() => closeThen(() => setIsCreateTeamDialogOpen(true))}
+                onClick={() => {
+                  // The new team is set up on a page of its own, which opens
+                  // once the panel has closed.
+                  closeThen(() => startNewTeam(activeTeam.id));
+                }}
               >
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-md border">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-dashed">
                   <Plus className="size-4" />
                 </span>
-                {t`Create team`}
+                <span className="grid min-w-0 flex-1">
+                  <span className="truncate">{t`Create team`}</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {t`Separate billing, companies and keys`}
+                  </span>
+                </span>
               </button>
               {menuItems &&
                 Object.values(menuItems)
@@ -251,7 +261,12 @@ export function TeamSwitcher({
                         <span className="flex size-8 shrink-0 items-center justify-center rounded-md border">
                           {item.icon && <item.icon className="size-4" />}
                         </span>
-                        <span className="truncate">{item.title}</span>
+                        <span className="grid min-w-0 flex-1">
+                          <span className="truncate">{item.title}</span>
+                          {item.description && (
+                            <span className="truncate text-xs text-muted-foreground">{item.description}</span>
+                          )}
+                        </span>
                       </>
                     );
                     return item.href && !item.onClick ? (
@@ -279,7 +294,6 @@ export function TeamSwitcher({
         </PopoverContent>
       </Popover>
 
-      <CreateTeamDialog open={isCreateTeamDialogOpen} onOpenChange={setIsCreateTeamDialogOpen} />
       <EditTeamDialog
         team={editingTeam}
         open={isEditTeamDialogOpen}
