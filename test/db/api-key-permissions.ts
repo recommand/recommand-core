@@ -145,6 +145,29 @@ describe("grant migration", () => {
     expect((await getApiKeyPermissionIds("legacy_admin")).toSorted()).toEqual([...CORE_MEMBER_PERMISSIONS, "core.team.manage"]);
     expect(await hasPrincipalPermission({ apiKeyId: "legacy_admin", ownerIsAdmin: true, ownerUserId: "admin", teamId: "one", type: "api_key" }, "two", "core.team.manage")).toBe(true);
   });
+  test("leaves out expired keys and keys filled before it, drops the rows of deleted keys, and runs over its own objects again", async () => {
+    await pool.query("TRUNCATE users, teams, principal_permissions CASCADE");
+    await seed();
+    await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('admin', 'one', 'test.read')");
+    await pool.query(`INSERT INTO api_keys (id, name, user_id, team_id, type, secret_hash, expires_at) VALUES
+      ('admin_key', 'Admin key', 'admin', 'one', 'basic', 'unused', NULL),
+      ('expired_key', 'Expired key', 'owner', 'one', 'jwt', '', now() AT TIME ZONE 'UTC' - interval '1 minute'),
+      ('filled_key', 'Filled key', 'owner', 'one', 'basic', 'unused', NULL),
+      ('valid_key', 'Valid key', 'owner', 'one', 'jwt', '', now() AT TIME ZONE 'UTC' + interval '1 minute')`);
+    // A key deleted after it was filled left its rows behind
+    await pool.query(`INSERT INTO principal_permissions (principal_type, principal_id, team_id, permission_id) VALUES
+      ('api_key', 'deleted_key', 'one', 'test.read'), ('api_key', 'filled_key', 'one', 'test.read')`);
+    await pool.query(await readFile(migration, "utf8"));
+
+    const { rows } = await pool.query(`SELECT principal_id, array_agg(permission_id ORDER BY permission_id COLLATE "C") AS permission_ids
+      FROM principal_permissions GROUP BY principal_id ORDER BY principal_id`);
+    expect(rows).toEqual([
+      // The owner's rows don't hide what an admin's key gets
+      { permission_ids: [...CORE_MEMBER_PERMISSIONS, "core.team.manage", "test.read"], principal_id: "admin_key" },
+      { permission_ids: ["test.read"], principal_id: "filled_key" },
+      { permission_ids: [...CORE_MEMBER_PERMISSIONS, "core.team.manage", "test.read", "test.write"], principal_id: "valid_key" },
+    ]);
+  });
 });
 
 ["test.read", "test.write", "test.other"].forEach((id) => {
