@@ -92,6 +92,26 @@ export async function removeTeamMember(teamId: string, userId: string) {
   return res;
 }
 
+/**
+ * Whether removing the user would leave the team without an active member who can manage it.
+ * Only members who confirmed their email count, and Recommand admins with support access do not.
+ */
+export async function wouldLeaveTeamWithoutManager(teamId: string, userId: string): Promise<boolean> {
+  const managers = await db
+    .select({ userId: userPermissions.userId })
+    .from(userPermissions)
+    .innerJoin(teamMembers, and(eq(teamMembers.teamId, userPermissions.teamId), eq(teamMembers.userId, userPermissions.userId)))
+    .innerJoin(users, eq(users.id, userPermissions.userId))
+    .where(and(
+      eq(userPermissions.teamId, teamId),
+      eq(userPermissions.permissionId, "core.team.manage"),
+      eq(users.emailVerified, true),
+      eq(users.isAdmin, false),
+    ));
+  const managerIds = managers.map((manager) => manager.userId);
+  return managerIds.includes(userId) && managerIds.length === 1;
+}
+
 export async function isTeamMember(teamId: string, userId: string): Promise<boolean> {
   const result = await db
     .select()

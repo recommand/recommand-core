@@ -572,7 +572,7 @@ function InviteMemberDialog({
       onClosed={() => setEmail("")}
       size="sm"
       title={t`Invite member`}
-      description={t`Someone without an account gets an email to set a password. Members start without permissions; grant them under Manage.`}
+      description={t`Someone without an account gets an email to set a password. New members get every permission except managing the team; change them under Manage.`}
       submitLabel={t`Invite`}
       canSubmit={email.trim() !== ""}
       onSubmit={handleInvite}

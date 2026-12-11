@@ -25,6 +25,19 @@ export function flattenCondition(condition: VersionedCondition | null) {
   return rows;
 }
 
+/** Whether a condition row still needs a value: building the condition would leave it out. */
+export function isIncompleteConditionRow(row: RuleConditionRow) {
+  if (!row.path || !row.operator || row.operator === "exists") {
+    return false;
+  }
+  return (
+    row.value === null ||
+    row.value === undefined ||
+    row.value === "" ||
+    (Array.isArray(row.value) && row.value.length === 0)
+  );
+}
+
 export function buildCondition(rows: RuleConditionRow[]) {
   const match: Record<string, Record<string, unknown>> = {};
 

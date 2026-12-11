@@ -305,7 +305,6 @@ Settings,Paramètres
 Shown on PDFs rendered for this team,Affiché sur les PDF générés pour cette équipe
 Sign out,Se déconnecter
 Sign-in and security,Connexion et sécurité
-Someone without an account gets an email to set a password. Members start without permissions; grant them under Manage.,Une personne sans compte reçoit un e-mail pour définir un mot de passe. Les membres commencent sans permissions ; accordez-les sous Gérer.
 Store the secret in a secret manager or an environment variable\, never in source control.,Enregistrez le secret dans un gestionnaire de secrets ou une variable d'environnement\, jamais dans le gestionnaire de versions.
 Switch,Changer
 Team logo,Logo de l'équipe
@@ -574,3 +573,8 @@ Show these shortcuts,Afficher ces raccourcis
 Keyboard shortcuts,Raccourcis clavier
 In this list while the focus is not in a field.,Dans cette liste tant que le focus n'est pas dans un champ.
 or,ou
+Someone without an account gets an email to set a password. New members get every permission except managing the team; change them under Manage.,Une personne sans compte reçoit un e-mail pour définir un mot de passe. Les nouveaux membres reçoivent toutes les permissions sauf la gestion de l'équipe ; modifiez-les sous Gérer.
+Give another active member the Manage team permission first\, so someone can still manage this team.,Donnez d'abord la permission Gérer l'équipe à un autre membre actif\, afin que quelqu'un puisse encore gérer cette équipe.
+Wait a minute before requesting another confirmation email.,Attendez une minute avant de demander un nouvel e-mail de confirmation.
+Resend available in {0}s,Renvoi possible dans {0} s
+Send a new confirmation link,Envoyer un nouveau lien de confirmation

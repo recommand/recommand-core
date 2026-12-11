@@ -305,7 +305,6 @@ Settings,Instellingen
 Shown on PDFs rendered for this team,Wordt getoond op PDF's die voor dit team worden gegenereerd
 Sign out,Uitloggen
 Sign-in and security,Inloggen en beveiliging
-Someone without an account gets an email to set a password. Members start without permissions; grant them under Manage.,Wie nog geen account heeft\, krijgt een e-mail om een wachtwoord in te stellen. Nieuwe leden hebben nog geen machtigingen; ken ze toe via Beheren.
 Store the secret in a secret manager or an environment variable\, never in source control.,Bewaar de secret in een secret manager of een omgevingsvariabele\, nooit in versiebeheer.
 Switch,Wisselen
 Team logo,Teamlogo
@@ -574,3 +573,8 @@ Show these shortcuts,Deze sneltoetsen tonen
 Keyboard shortcuts,Sneltoetsen
 In this list while the focus is not in a field.,In deze lijst zolang de focus niet in een veld staat.
 or,of
+Someone without an account gets an email to set a password. New members get every permission except managing the team; change them under Manage.,Wie nog geen account heeft\, krijgt een e-mail om een wachtwoord in te stellen. Nieuwe leden krijgen alle machtigingen behalve het team beheren; pas ze aan via Beheren.
+Give another active member the Manage team permission first\, so someone can still manage this team.,Geef eerst een ander actief lid de machtiging Team beheren\, zodat iemand dit team kan blijven beheren.
+Wait a minute before requesting another confirmation email.,Wacht een minuut voordat je een nieuwe bevestigingsmail aanvraagt.
+Resend available in {0}s,Opnieuw verzenden over {0}s
+Send a new confirmation link,Nieuwe bevestigingslink sturen

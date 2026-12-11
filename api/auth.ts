@@ -23,6 +23,8 @@ import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-do
 import { createServerT, resolveSupportedLanguage, toSupportedLanguage } from "@core/lib/translations-server";
 import { audit, hashAuditIdentifier } from "@core/lib/audit";
 import { isPublicSignupEnabled } from "@core/lib/signup";
+import { rateLimit } from "@core/lib/rate-limit";
+import type { Context } from "hono";
 
 const server = new Server();
 
@@ -516,6 +518,15 @@ const confirmEmail = server.post(
   }
 );
 
+const resendConfirmationLimits = [
+  {
+    key: (c: Context) => (c.req.valid as (target: "json") => { email: string })("json").email.toLowerCase().trim(),
+    limit: 1,
+    name: "auth.resend_confirmation.email",
+    windowMs: 60 * 1_000,
+  },
+];
+
 const resendConfirmationEmail = server.post(
   "/auth/resend-confirmation",
   describeRoute({ hide: true, security: [] }),
@@ -526,6 +537,7 @@ const resendConfirmationEmail = server.post(
       email: z.string().email(),
     })
   ),
+  rateLimit(resendConfirmationLimits, (c) => actionFailure(c.get("t")`Wait a minute before requesting another confirmation email.`)),
   async (c) => {
     const t = c.get("t");
     try {
