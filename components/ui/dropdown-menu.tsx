@@ -157,16 +157,18 @@ function DropdownMenuCheckboxItem({
     <MenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
       data-inset={inset}
-      className={cn(itemClasses, 'pr-8', className)}
+      className={cn(itemClasses, 'group/checkbox-item', className)}
       checked={checked}
       {...props}
     >
+      {/* Several can be chosen, so a checkbox, as every multiple choice shows;
+          a single choice shows a check at the right instead */}
       <span
-        className="pointer-events-none absolute right-2 flex items-center justify-center"
+        className="pointer-events-none flex size-4 shrink-0 items-center justify-center rounded-sm border border-primary opacity-50 group-data-checked/checkbox-item:bg-primary group-data-checked/checkbox-item:text-primary-foreground group-data-checked/checkbox-item:opacity-100"
         data-slot="dropdown-menu-checkbox-item-indicator"
       >
         <MenuPrimitive.CheckboxItemIndicator>
-          <CheckIcon />
+          <CheckIcon className="size-3.5" />
         </MenuPrimitive.CheckboxItemIndicator>
       </span>
       {children}

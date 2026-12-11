@@ -561,3 +561,5 @@ Delete the team\, or keep it and finish its setup later from the team switcher.,
 Continue setup,Poursuivre la configuration
 Keep for later,Garder pour plus tard
 Rows,Lignes
+Authorization header,En-tête d'autorisation
+Authorization header copied to clipboard,En-tête d'autorisation copié dans le presse-papiers

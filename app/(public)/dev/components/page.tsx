@@ -174,7 +174,6 @@ import {
   Plus,
   Search,
   Sun,
-  Trash2,
   TriangleAlert,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
@@ -265,9 +264,7 @@ function Buttons() {
         <Button variant="outline">Park</Button>
         <Button variant="secondary">Secondary</Button>
         <Button variant="ghost">Ghost</Button>
-        <Button variant="destructive">
-          <Trash2 /> Revoke
-        </Button>
+        <Button variant="destructive">Revoke</Button>
         <Button variant="destructive-solid">Delete</Button>
         <Button variant="link">
           Read the docs <ArrowRight />
@@ -539,9 +536,7 @@ function Menus() {
               </DropdownMenuCheckboxItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive">
-              <Trash2 /> Delete
-            </DropdownMenuItem>
+            <DropdownMenuItem variant="destructive">Delete</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 

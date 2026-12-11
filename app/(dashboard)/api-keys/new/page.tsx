@@ -148,6 +148,17 @@ export default function NewApiKeyPage() {
               ) : (
                 <CredentialField label={t`JWT token`} value={created.jwt} message={t`JWT token copied to clipboard`} />
               )}
+              <div className="h-px bg-border" />
+              {/* Ready to paste into a client that asks for a header rather than a key ID and secret */}
+              <CredentialField
+                label={t`Authorization header`}
+                value={
+                  created.type === "basic"
+                    ? `Authorization: Basic ${btoa(`${created.id}:${created.secret}`)}`
+                    : `Authorization: Bearer ${created.jwt}`
+                }
+                message={t`Authorization header copied to clipboard`}
+              />
               {created.expiresAt ? (
                 <span className="text-xs text-muted-foreground">{t`Expires ${format(created.expiresAt, "dateTime")}`}</span>
               ) : null}

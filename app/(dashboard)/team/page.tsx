@@ -519,7 +519,7 @@ function TeamLogoRow({ canManageTeam, onChanged }: { canManageTeam: boolean; onC
               confirmButtonText={t`Remove`}
               onConfirm={handleRemove}
               trigger={
-                <Button variant="ghost" size="sm">
+                <Button variant="ghost-destructive" size="sm">
                   {t`Remove`}
                 </Button>
               }
