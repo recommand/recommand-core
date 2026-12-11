@@ -528,6 +528,26 @@ Loses {0}.,Verliert {0}.
 Discard,Verwerfen
 Save 1 change,1 Änderung speichern
 Save {0} changes,{0} Änderungen speichern
+manages the team,verwaltet das Team
+Edit key,Schlüssel bearbeiten
+Leave without the secret?,Ohne das Secret verlassen?
+New key,Neuer Schlüssel
+Such as "ERP production",Zum Beispiel "ERP Produktion"
+{0} of {1}. A key can only receive permissions you have. Give it only what the system that uses it needs.,{0} von {1}. Ein Schlüssel kann nur Berechtigungen erhalten\, die Sie selbst haben. Geben Sie nur\, was das System braucht\, das ihn nutzt.
+A key can only receive permissions you have.,Ein Schlüssel kann nur Berechtigungen erhalten\, die Sie selbst haben.
+The key gets {0} of {1} permissions. You can change them later.,Der Schlüssel erhält {0} von {1} Berechtigungen. Sie können sie später ändern.
+API key,API-Schlüssel
+API key not found,API-Schlüssel nicht gefunden
+It may have been revoked\, or it belongs to another team.,Er wurde vielleicht widerrufen oder gehört zu einem anderen Team.
+Back to API keys,Zurück zu den API-Schlüsseln
+{0} of {1}. This key can only receive permissions its creator has. Nothing changes until you save.,{0} von {1}. Dieser Schlüssel kann nur Berechtigungen erhalten\, die sein Ersteller hat. Erst beim Speichern ändert sich etwas.
+Only managing the team,Nur die Teamverwaltung
+Nothing,Nichts
+Everything,Alles
+Everything but managing the team,Alles außer der Teamverwaltung
+Everything but {0},Alles außer {0}
+\, given,\, erteilt
+\, not given,\, nicht erteilt
 Separate billing\, companies and keys,Eigene Abrechnung\, Unternehmen und Schlüssel
 New team · {0} steps,Neues Team · {0} Schritte
 Name your new team,Benennen Sie Ihr neues Team
