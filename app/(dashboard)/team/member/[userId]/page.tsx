@@ -1,47 +1,36 @@
-import { PermissionChecklist } from "@core/components/api-keys/permission-checklist";
+import {
+  ManageTeamPermission,
+  MANAGE_TEAM_PERMISSION as MANAGE_TEAM,
+  PermissionGroups,
+  type GroupedPermission,
+} from "@core/components/permissions/permission-groups";
 import { PageTemplate } from "@core/components/page-template";
+import { PermissionSaveBar } from "@core/components/permissions/save-bar";
 import { rc } from "@recommand/lib/client";
 import type { Permissions } from "@core/api/permissions";
 import type { TeamMembers } from "@core/api/team-members";
-import { useEffect, useState, useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "@core/components/ui/sonner";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import { useActiveTeam, useUser } from "@core/hooks/user";
-import { Info } from "lucide-react";
+import { Copy } from "lucide-react";
 import { useParams } from "react-router";
-import { Alert, AlertDescription } from "@core/components/ui/alert";
+import { Button } from "@core/components/ui/button";
 import { Checkbox } from "@core/components/ui/checkbox";
-import { Label } from "@core/components/ui/label";
 import { Spinner } from "@core/components/ui/spinner";
-import { Section } from "@core/components/section";
+import { useDateFormat } from "@core/hooks/use-date-format";
 import { useTranslation } from "@core/hooks/use-translation";
+import { useUnsavedChanges } from "@core/hooks/use-unsaved-changes";
+import type { ReactNode } from "react";
 
 const permissionsClient = rc<Permissions>("core");
 const teamMembersClient = rc<TeamMembers>("core");
 
-type PermissionWithGrantable = {
-  id: string;
-  name: string;
-  description?: string;
-  resource?: string;
-};
+type Member = { email: string; joinedAt: string };
 
-type UserPermission = {
-  userId: string;
-  teamId: string;
-  permissionId: string;
-  grantedByUserId: string | null;
-  createdAt: string;
-  updatedAt: string;
-};
+type ActionResult = { success: boolean; errors?: { [key: string]: string[] | undefined } };
 
-type UserGlobalPermission = {
-  userId: string;
-  permissionId: string;
-  grantedByUserId: string | null;
-  createdAt: string;
-  updatedAt: string;
-};
+const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
 
 export default function UserPermissionsPage() {
   const { userId } = useParams<{ userId: string }>();
@@ -49,14 +38,18 @@ export default function UserPermissionsPage() {
   const user = useUser();
   const isAdmin = user?.isAdmin ?? false;
   const { t } = useTranslation();
+  const { format } = useDateFormat();
 
-  const [allPermissions, setAllPermissions] = useState<PermissionWithGrantable[]>([]);
-  const [userPermissions, setUserPermissions] = useState<UserPermission[]>([]);
-  const [allGlobalPermissions, setAllGlobalPermissions] = useState<PermissionWithGrantable[]>([]);
-  const [userGlobalPermissions, setUserGlobalPermissions] = useState<UserGlobalPermission[]>([]);
-  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [teamPermissions, setTeamPermissions] = useState<GroupedPermission[]>([]);
+  const [globalPermissions, setGlobalPermissions] = useState<GroupedPermission[]>([]);
+  // What is saved, and what the page shows until it is saved
+  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [savedGlobalIds, setSavedGlobalIds] = useState<string[]>([]);
+  const [selectedGlobalIds, setSelectedGlobalIds] = useState<string[]>([]);
+  const [member, setMember] = useState<Member | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [pendingPermissions, setPendingPermissions] = useState<Set<string>>(new Set());
+  const [isSaving, setIsSaving] = useState(false);
 
   const fetchData = useCallback(async () => {
     if (!activeTeam?.id || !userId) {
@@ -65,63 +58,57 @@ export default function UserPermissionsPage() {
     }
 
     try {
-      // Fetch all permissions with grantability info, user's permissions, and team members in parallel
-      const [
-        permissionsRes,
-        userPermissionsRes,
-        teamMembersRes,
-        globalPermissionsRes,
-        userGlobalPermissionsRes,
-      ] = await Promise.all([
-        permissionsClient["auth"]["teams"][":teamId"]["permissions"].$get({
-          param: { teamId: activeTeam.id },
-        }),
-        permissionsClient["auth"]["teams"][":teamId"]["members"][":userId"]["permissions"].$get({
-          param: { teamId: activeTeam.id, userId },
-        }),
-        teamMembersClient["auth"]["teams"][":teamId"]["members"].$get({
-          param: { teamId: activeTeam.id },
-        }),
-        isAdmin
-          ? permissionsClient["auth"]["permissions"]["global"].$get()
-          : Promise.resolve(null),
-        isAdmin
-          ? permissionsClient["auth"]["users"][":userId"]["permissions"]["global"].$get({
-              param: { userId },
-            })
-          : Promise.resolve(null),
-      ]);
+      const [permissionsRes, userPermissionsRes, teamMembersRes, globalPermissionsRes, userGlobalPermissionsRes] =
+        await Promise.all([
+          permissionsClient["auth"]["teams"][":teamId"]["permissions"].$get({
+            param: { teamId: activeTeam.id },
+          }),
+          permissionsClient["auth"]["teams"][":teamId"]["members"][":userId"]["permissions"].$get({
+            param: { teamId: activeTeam.id, userId },
+          }),
+          teamMembersClient["auth"]["teams"][":teamId"]["members"].$get({
+            param: { teamId: activeTeam.id },
+          }),
+          isAdmin ? permissionsClient["auth"]["permissions"]["global"].$get() : Promise.resolve(null),
+          isAdmin
+            ? permissionsClient["auth"]["users"][":userId"]["permissions"]["global"].$get({ param: { userId } })
+            : Promise.resolve(null),
+        ]);
 
       const permissionsJson = await permissionsRes.json();
       const userPermissionsJson = await userPermissionsRes.json();
       const teamMembersJson = await teamMembersRes.json();
 
       if (permissionsJson.success && permissionsJson.permissions) {
-        setAllPermissions(permissionsJson.permissions);
+        setTeamPermissions(permissionsJson.permissions.map(toGroupedPermission));
       }
 
       if (userPermissionsJson.success && userPermissionsJson.permissions) {
-        setUserPermissions(userPermissionsJson.permissions);
+        const ids = userPermissionsJson.permissions.map((permission) => permission.permissionId);
+        setSavedIds(ids);
+        setSelectedIds(ids);
       }
 
       if (teamMembersJson.success && teamMembersJson.members) {
-        const member = teamMembersJson.members.find((m) => m.userId === userId);
-        if (member) {
-          setUserEmail(member.user.email);
+        const found = teamMembersJson.members.find((m) => m.userId === userId);
+        if (found) {
+          setMember({ email: found.user.email, joinedAt: String(found.createdAt) });
         }
       }
 
       if (globalPermissionsRes) {
         const globalPermissionsJson = await globalPermissionsRes.json();
         if (globalPermissionsJson.success && globalPermissionsJson.permissions) {
-          setAllGlobalPermissions(globalPermissionsJson.permissions);
+          setGlobalPermissions(globalPermissionsJson.permissions.map(toGroupedPermission));
         }
       }
 
       if (userGlobalPermissionsRes) {
         const userGlobalPermissionsJson = await userGlobalPermissionsRes.json();
         if (userGlobalPermissionsJson.success && userGlobalPermissionsJson.permissions) {
-          setUserGlobalPermissions(userGlobalPermissionsJson.permissions);
+          const ids = userGlobalPermissionsJson.permissions.map((permission) => permission.permissionId);
+          setSavedGlobalIds(ids);
+          setSelectedGlobalIds(ids);
         }
       }
     } catch (error) {
@@ -136,112 +123,82 @@ export default function UserPermissionsPage() {
     fetchData();
   }, [fetchData]);
 
-  const hasPermission = (permissionId: string): boolean => {
-    return userPermissions.some((p) => p.permissionId === permissionId);
+  const listedPermissions = teamPermissions.filter((permission) => permission.id !== MANAGE_TEAM);
+  const canGrantManageTeam = teamPermissions.some((permission) => permission.id === MANAGE_TEAM);
+  const nameOf = (permissionId: string) => {
+    const permission = [...teamPermissions, ...globalPermissions].find((p) => p.id === permissionId);
+
+    return permission ? t(permission.name) : permissionId;
   };
 
-  const hasGlobalPermission = (permissionId: string): boolean => {
-    return userGlobalPermissions.some((p) => p.permissionId === permissionId);
+  const granted = selectedIds.filter((id) => !savedIds.includes(id));
+  const revoked = savedIds.filter((id) => !selectedIds.includes(id));
+  const grantedGlobal = selectedGlobalIds.filter((id) => !savedGlobalIds.includes(id));
+  const revokedGlobal = savedGlobalIds.filter((id) => !selectedGlobalIds.includes(id));
+  const isDirty = !sameIds(savedIds, selectedIds) || !sameIds(savedGlobalIds, selectedGlobalIds);
+  const { prompt } = useUnsavedChanges(isDirty);
+
+  const discard = () => {
+    setSelectedIds(savedIds);
+    setSelectedGlobalIds(savedGlobalIds);
   };
 
-  const handlePermissionsChange = async (permissionIds: string[]) => {
+  const save = async () => {
     if (!activeTeam?.id || !userId) {
       return;
     }
 
-    const current = userPermissions.map((permission) => permission.permissionId);
-    const granted = permissionIds.filter((id) => !current.includes(id));
-    const revoked = current.filter((id) => !permissionIds.includes(id));
-    setPendingPermissions(new Set([...granted, ...revoked]));
-
-    const grant = async (permissionId: string) => {
-      const res = await permissionsClient["auth"]["teams"][":teamId"]["members"][":userId"]["permissions"].$post({
-        param: { teamId: activeTeam.id, userId },
-        json: { permissionId },
-      });
-      const json = await res.json();
+    const succeed = async (response: { json: () => Promise<ActionResult> }) => {
+      const json = await response.json();
       if (!json.success) {
-        throw new Error(stringifyActionFailure(json.errors));
-      }
-
-      if (json.permission) {
-        const permission = json.permission;
-        setUserPermissions((prev) => [...prev, permission]);
+        throw new Error(stringifyActionFailure(json.errors ?? {}));
       }
     };
-    const revoke = async (permissionId: string) => {
-      const res = await permissionsClient["auth"]["teams"][":teamId"]["members"][":userId"]["permissions"][":permissionId"].$delete({
-        param: { teamId: activeTeam.id, userId, permissionId },
-      });
-      const json = await res.json();
-      if (!json.success) {
-        throw new Error(stringifyActionFailure(json.errors));
-      }
-
-      setUserPermissions((prev) => prev.filter((p) => p.permissionId !== permissionId));
-    };
+    setIsSaving(true);
 
     try {
-      await Promise.all([...granted.map(grant), ...revoked.map(revoke)]);
-      toast.success(t`Permissions updated`);
-    } catch (error) {
-      console.error("Error updating permissions:", error);
-      toast.error(error instanceof Error ? t(error.message) : t`Failed to update permission`);
-    } finally {
-      setPendingPermissions(new Set());
-    }
-  };
-
-  const handleGlobalPermissionToggle = async (permissionId: string, currentlyHas: boolean) => {
-    if (!userId) return;
-
-    setPendingPermissions((prev) => new Set([...prev, permissionId]));
-
-    try {
-      if (currentlyHas) {
-        const res = await permissionsClient["auth"]["users"][":userId"]["permissions"]["global"][":permissionId"].$delete({
-          param: { userId, permissionId },
-        });
-        const json = await res.json();
-
-        if (!json.success) {
-          throw new Error(stringifyActionFailure(json.errors));
-        }
-
-        setUserGlobalPermissions((prev) => prev.filter((p) => p.permissionId !== permissionId));
-        toast.success(t`Permission revoked`);
+      // Each permission is its own grant, so a failure leaves the others saved; the page then shows what was saved
+      const results = await Promise.allSettled([
+        ...granted.map((permissionId) =>
+          permissionsClient["auth"]["teams"][":teamId"]["members"][":userId"]["permissions"]
+            .$post({ param: { teamId: activeTeam.id, userId }, json: { permissionId } })
+            .then(succeed)
+        ),
+        ...revoked.map((permissionId) =>
+          permissionsClient["auth"]["teams"][":teamId"]["members"][":userId"]["permissions"][":permissionId"]
+            .$delete({ param: { teamId: activeTeam.id, userId, permissionId } })
+            .then(succeed)
+        ),
+        ...grantedGlobal.map((permissionId) =>
+          permissionsClient["auth"]["users"][":userId"]["permissions"]["global"]
+            .$post({ param: { userId }, json: { permissionId } })
+            .then(succeed)
+        ),
+        ...revokedGlobal.map((permissionId) =>
+          permissionsClient["auth"]["users"][":userId"]["permissions"]["global"][":permissionId"]
+            .$delete({ param: { userId, permissionId } })
+            .then(succeed)
+        ),
+      ]);
+      const failure = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
+      if (failure) {
+        console.error("Error updating permissions:", failure.reason);
+        toast.error(failure.reason instanceof Error ? t(failure.reason.message) : t`Failed to update permission`);
       } else {
-        const res = await permissionsClient["auth"]["users"][":userId"]["permissions"]["global"].$post({
-          param: { userId },
-          json: { permissionId },
-        });
-        const json = await res.json();
-
-        if (!json.success) {
-          throw new Error(stringifyActionFailure(json.errors));
-        }
-
-        if (json.permission) {
-          setUserGlobalPermissions((prev) => [...prev, json.permission]);
-        }
-        toast.success(t`Permission granted`);
+        toast.success(t`Permissions updated`);
       }
-    } catch (error) {
-      console.error("Error toggling global permission:", error);
-      toast.error(error instanceof Error ? t(error.message) : t`Failed to update permission`);
+
+      await fetchData();
     } finally {
-      setPendingPermissions((prev) => {
-        const newSet = new Set(prev);
-        newSet.delete(permissionId);
-        return newSet;
-      });
+      setIsSaving(false);
     }
   };
 
+  const email = member?.email ?? null;
   const breadcrumbs = [
     { label: t`Settings` },
     { label: t`Team`, href: "/team" },
-    { label: t`Member permissions` },
+    { label: email ?? t`Member permissions` },
   ];
 
   if (isLoading) {
@@ -255,101 +212,185 @@ export default function UserPermissionsPage() {
   }
 
   return (
-    <PageTemplate
-      breadcrumbs={breadcrumbs}
-      title={userEmail ? t`Permissions for ${userEmail}` : t`Member permissions`}
-      description={t`What this member may do. Each change is saved right away.`}
-    >
-      <div className="flex flex-col gap-4">
-        <Section
-          title={t`Team permissions`}
-          description={t`Select which permissions this team member should have within ${activeTeam?.name ?? t`this team`}.`}
-        >
-          <div className="flex flex-col gap-4">
-            {hasPermission("core.team.manage") ? (
-              <Alert>
-                <Info />
+    <PageTemplate breadcrumbs={breadcrumbs} title={email ? t`What ${email} can do` : t`Member permissions`}>
+      {prompt}
 
-                <AlertDescription>{t`This member manages the team, so they can give themselves any of these permissions.`}</AlertDescription>
-              </Alert>
-            ) : null}
+      <dl className="flex flex-col gap-1.5 pb-4">
+        {email ? (
+          <MemberFact label={t`Email`}>
+            <span className="font-mono text-xs">{email}</span>
+          </MemberFact>
+        ) : null}
 
-            <PermissionChecklist
-              // A change made while another saves would start from permissions about to change
-              disabled={pendingPermissions.size > 0}
+        {userId ? (
+          <MemberFact label={t`User ID`}>
+            <span className="inline-flex items-center gap-1">
+              <span className="font-mono text-xs">{userId}</span>
+
+              <Button
+                aria-label={t`Copy`}
+                className="text-muted-foreground"
+                onClick={() => {
+                  navigator.clipboard.writeText(userId);
+                  toast.success(t`User ID copied to clipboard`);
+                }}
+                size="icon-sm"
+                title={t`Copy`}
+                variant="ghost"
+              >
+                <Copy className="size-3.5" />
+              </Button>
+            </span>
+          </MemberFact>
+        ) : null}
+
+        {activeTeam ? (
+          <MemberFact label={t`In this team`}>
+            <span className="font-medium">{activeTeam.name}</span>
+            {member ? <span className="text-muted-foreground"> · {t`since ${format(member.joinedAt, "date")}`}</span> : null}
+          </MemberFact>
+        ) : null}
+      </dl>
+
+      <div className="grid items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <section aria-labelledby="member-permissions" className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-0.5">
+              <h2 className="text-base font-title" id="member-permissions">
+                {t`Permissions`}
+              </h2>
+
+              <p className="text-sm text-muted-foreground">
+                {t`${listedPermissions.filter((permission) => selectedIds.includes(permission.id)).length} of ${listedPermissions.length}. Tick a group to give all of it, or open it to choose per permission. Nothing changes until you save.`}
+              </p>
+            </div>
+
+            <PermissionGroups
+              disabled={isSaving}
               idPrefix="member"
-              onChange={handlePermissionsChange}
-              pendingIds={[...pendingPermissions]}
-              permissions={allPermissions}
-              selectedIds={userPermissions.map((permission) => permission.permissionId)}
+              initialIds={savedIds}
+              onChange={(ids) =>
+                // The list leaves managing the team out, so its choice is kept as it is
+                setSelectedIds([...ids, ...selectedIds.filter((id) => id === MANAGE_TEAM)])
+              }
+              permissions={listedPermissions}
+              selectedIds={selectedIds.filter((id) => id !== MANAGE_TEAM)}
             />
-          </div>
-        </Section>
+          </section>
 
-        {isAdmin && (
-          <Section
-            title={t`Global permissions`}
-            description={t`These permissions apply to this user across all teams. Only administrators can manage them.`}
-          >
-            {allGlobalPermissions.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t`No global permissions are available to manage.`}</p>
-            ) : (
-              <PermissionList
-                permissions={allGlobalPermissions}
-                idPrefix="global"
-                isGranted={hasGlobalPermission}
-                pending={pendingPermissions}
-                onToggle={handleGlobalPermissionToggle}
+          <PermissionSaveBar
+            added={[...granted, ...grantedGlobal].map(nameOf)}
+            disabled={isSaving}
+            onDiscard={discard}
+            onSave={save}
+            removed={[...revoked, ...revokedGlobal].map(nameOf)}
+          />
+        </div>
+
+        <div className="flex flex-col gap-8">
+          {canGrantManageTeam ? (
+            <section aria-labelledby="member-manage-team" className="flex flex-col gap-2.5">
+              <div className="flex flex-col gap-0.5">
+                <h2 className="text-base font-title" id="member-manage-team">
+                  {t`Managing the team`}
+                </h2>
+
+                <p className="text-sm text-muted-foreground">
+                  {t`Kept apart from the other permissions, because it reaches further than all of them.`}
+                </p>
+              </div>
+
+              <ManageTeamPermission
+                checked={selectedIds.includes(MANAGE_TEAM)}
+                disabled={isSaving}
+                idPrefix="member"
+                initiallyChecked={savedIds.includes(MANAGE_TEAM)}
+                onChange={(checked) =>
+                  setSelectedIds(
+                    checked
+                      ? [...selectedIds.filter((id) => id !== MANAGE_TEAM), MANAGE_TEAM]
+                      : selectedIds.filter((id) => id !== MANAGE_TEAM)
+                  )
+                }
+                subject="member"
               />
-            )}
-          </Section>
-        )}
+            </section>
+          ) : null}
+
+          {isAdmin && globalPermissions.length > 0 ? (
+            <section aria-labelledby="member-global" className="flex flex-col gap-2.5">
+              <div className="flex flex-col gap-0.5">
+                <h2 className="text-base font-title" id="member-global">
+                  {t`Across all teams`}
+                </h2>
+
+                <p className="text-sm text-muted-foreground">{t`These apply in every team. Only administrators see this section.`}</p>
+              </div>
+
+              <div className="flex flex-col overflow-hidden rounded-lg border">
+                {globalPermissions.map((permission) => {
+                  const id = `global-${permission.id}`;
+                  const checked = selectedGlobalIds.includes(permission.id);
+                  const changed = checked !== savedGlobalIds.includes(permission.id);
+
+                  return (
+                    <div className="flex items-start gap-3 border-b px-4 py-3 last:border-b-0" key={permission.id}>
+                      <div className="flex h-5 items-center">
+                        <Checkbox
+                          checked={checked}
+                          disabled={isSaving}
+                          id={id}
+                          onCheckedChange={() =>
+                            setSelectedGlobalIds(
+                              checked
+                                ? selectedGlobalIds.filter((selected) => selected !== permission.id)
+                                : [...selectedGlobalIds, permission.id]
+                            )
+                          }
+                        />
+                      </div>
+
+                      <label className="flex min-w-0 flex-col gap-0.5 cursor-pointer" htmlFor={id}>
+                        <span className="text-sm font-medium">
+                          {t(permission.name)}
+                          {changed ? (
+                            <span className="font-normal text-warning-foreground"> · {checked ? t`added` : t`removed`}</span>
+                          ) : null}
+                        </span>
+
+                        {permission.description ? (
+                          <span className="text-xs text-muted-foreground">{t(permission.description)}</span>
+                        ) : null}
+                      </label>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
+        </div>
       </div>
     </PageTemplate>
   );
 }
 
-/** Permissions as checkboxes, each saved as soon as it is changed. */
-function PermissionList({
-  permissions,
-  idPrefix,
-  isGranted,
-  pending,
-  onToggle,
-}: {
-  permissions: PermissionWithGrantable[];
-  idPrefix: string;
-  isGranted: (permissionId: string) => boolean;
-  pending: Set<string>;
-  onToggle: (permissionId: string, currentlyHas: boolean) => void;
-}) {
-  const { t } = useTranslation();
+const toGroupedPermission = (permission: {
+  description?: string | null;
+  id: string;
+  name: string;
+  resource?: string | null;
+}): GroupedPermission => ({
+  description: permission.description ?? undefined,
+  id: permission.id,
+  name: permission.name,
+  resource: permission.resource ?? undefined,
+});
+
+function MemberFact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <ul className="flex flex-col divide-y">
-      {permissions.map((permission) => {
-        const has = isGranted(permission.id);
-        const isPending = pending.has(permission.id);
-        const id = `${idPrefix}-${permission.id}`;
-        return (
-          <li key={permission.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
-            <div className="flex size-4 shrink-0 items-center justify-center pt-0.5">
-              {isPending ? (
-                <Spinner className="size-4 text-muted-foreground" aria-label={t`Saving`} />
-              ) : (
-                <Checkbox id={id} checked={has} onCheckedChange={() => onToggle(permission.id, has)} />
-              )}
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <Label htmlFor={id} className="cursor-pointer text-sm font-medium">
-                {t(permission.name)}
-              </Label>
-              {permission.description && (
-                <p className="text-sm text-muted-foreground">{t(permission.description)}</p>
-              )}
-            </div>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="flex items-baseline gap-3 text-sm">
+      <dt className="w-28 shrink-0 text-muted-foreground">{label}</dt>
+      <dd className="min-w-0">{children}</dd>
+    </div>
   );
 }

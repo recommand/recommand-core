@@ -503,3 +503,30 @@ You can disconnect it any time under Account → Connected apps.,Sie können sie
 · for integrations and your own software,· für Integrationen und Ihre eigene Software
 Only in the teams you pick,Nur in den Teams\, die Sie auswählen
 Under Account → Connected apps,Unter Konto → Verbundene Apps
+What {0} can do,Was {0} tun kann
+User ID copied to clipboard,Benutzer-ID in die Zwischenablage kopiert
+In this team,In diesem Team
+since {0},seit {0}
+{0} of {1}. Tick a group to give all of it\, or open it to choose per permission. Nothing changes until you save.,{0} von {1}. Haken Sie eine Gruppe an\, um alles zu vergeben\, oder öffnen Sie sie\, um einzeln zu wählen. Erst beim Speichern ändert sich etwas.
+Managing the team,Teamverwaltung
+Kept apart from the other permissions\, because it reaches further than all of them.,Von den anderen Berechtigungen getrennt\, weil sie weiter reicht als alle zusammen.
+Across all teams,In allen Teams
+These apply in every team. Only administrators see this section.,Diese gelten in jedem Team. Nur Administratoren sehen diesen Bereich.
+added,hinzugefügt
+removed,entfernt
+{0} added,{0} hinzugefügt
+{0} removed,{0} entfernt
+Invite and remove people\, and change anyone's permissions\, including their own,Personen einladen und entfernen und die Berechtigungen aller ändern\, auch die eigenen
+Full control,Volle Kontrolle
+Only for people you'd trust with the whole team,Nur für Personen\, denen Sie das ganze Team anvertrauen
+A team manager can give themselves every permission on this page\, invite accounts of their own and remove you.,Ein Teamverwalter kann sich jede Berechtigung auf dieser Seite selbst geben\, eigene Konten einladen und Sie entfernen.
+Only when a system has to run the team,Nur wenn ein System das Team verwalten muss
+Anyone with this key's secret can invite accounts of their own\, change everyone's permissions and remove you.,Wer das Secret dieses Schlüssels hat\, kann eigene Konten einladen\, die Berechtigungen aller ändern und Sie entfernen.
+Nothing changes until you save.,Erst beim Speichern ändert sich etwas.
+{0} permissions added and {1} removed.,{0} Berechtigungen hinzugefügt und {1} entfernt.
+Gets {0} and loses {1}.,Erhält {0} und verliert {1}.
+Gets {0}.,Erhält {0}.
+Loses {0}.,Verliert {0}.
+Discard,Verwerfen
+Save 1 change,1 Änderung speichern
+Save {0} changes,{0} Änderungen speichern
