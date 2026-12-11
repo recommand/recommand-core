@@ -15,6 +15,17 @@ export const oauthErrorSchema = z
   .openapi({ ref: "OAuthError" });
 
 /**
+ * How a permission is offered on the consent screen: `all` permissions start ticked, `opt_in`
+ * permissions start unticked and are only granted when the user ticks them.
+ */
+export const permissionDelegationSchema = z
+  .enum(["all", "opt_in"])
+  .openapi({
+    description: "`all` permissions start ticked on the consent screen; `opt_in` permissions start unticked and are only granted when the user ticks them.",
+    ref: "OAuthPermissionDelegation",
+  });
+
+/**
  * A response whose body is `schema` as OAuth defines it, without the
  * `success` envelope of the other routes, or a response without a body.
  */
