@@ -501,6 +501,33 @@ You can disconnect it any time under Account → Connected apps.,Vous pouvez la 
 · for integrations and your own software,· pour les intégrations et vos propres logiciels
 Only in the teams you pick,Uniquement dans les équipes que vous choisissez
 Under Account → Connected apps,Dans Compte → Applications connectées
+What {0} can do,Ce que {0} peut faire
+User ID copied to clipboard,ID utilisateur copié dans le presse-papiers
+In this team,Dans cette équipe
+since {0},depuis le {0}
+{0} of {1}. Tick a group to give all of it\, or open it to choose per permission. Nothing changes until you save.,{0} sur {1}. Cochez un groupe pour tout accorder\, ou ouvrez-le pour choisir autorisation par autorisation. Rien ne change avant l'enregistrement.
+Managing the team,Gestion de l'équipe
+Kept apart from the other permissions\, because it reaches further than all of them.,Séparée des autres autorisations\, car elle va plus loin que toutes les autres réunies.
+Across all teams,Dans toutes les équipes
+These apply in every team. Only administrators see this section.,Ils s'appliquent dans chaque équipe. Seuls les administrateurs voient cette section.
+added,ajouté
+removed,retiré
+{0} added,{0} ajouté(s)
+{0} removed,{0} retiré(s)
+Invite and remove people\, and change anyone's permissions\, including their own,Inviter et retirer des personnes\, et modifier les autorisations de chacun\, y compris les siennes
+Full control,Contrôle total
+Only for people you'd trust with the whole team,Uniquement pour les personnes à qui vous confieriez toute l'équipe
+A team manager can give themselves every permission on this page\, invite accounts of their own and remove you.,Un gestionnaire d'équipe peut s'accorder toutes les autorisations de cette page\, inviter ses propres comptes et vous retirer.
+Only when a system has to run the team,Uniquement si un système doit gérer l'équipe
+Anyone with this key's secret can invite accounts of their own\, change everyone's permissions and remove you.,Toute personne disposant du secret de cette clé peut inviter ses propres comptes\, modifier les autorisations de chacun et vous retirer.
+Nothing changes until you save.,Rien ne change avant l'enregistrement.
+{0} permissions added and {1} removed.,{0} autorisations ajoutées et {1} retirées.
+Gets {0} and loses {1}.,Obtient {0} et perd {1}.
+Gets {0}.,Obtient {0}.
+Loses {0}.,Perd {0}.
+Discard,Annuler les modifications
+Save 1 change,Enregistrer 1 modification
+Save {0} changes,Enregistrer {0} modifications
 Separate billing\, companies and keys,Facturation\, entreprises et clés distinctes
 New team · {0} steps,Nouvelle équipe · {0} étapes
 Name your new team,Nommez votre nouvelle équipe

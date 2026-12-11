@@ -501,6 +501,33 @@ You can disconnect it any time under Account → Connected apps.,Je kunt de app 
 · for integrations and your own software,· voor integraties en je eigen software
 Only in the teams you pick,Alleen in de teams die je kiest
 Under Account → Connected apps,Via Account → Gekoppelde apps
+What {0} can do,Wat {0} kan doen
+User ID copied to clipboard,Gebruikers-ID gekopieerd naar klembord
+In this team,In dit team
+since {0},sinds {0}
+{0} of {1}. Tick a group to give all of it\, or open it to choose per permission. Nothing changes until you save.,{0} van {1}. Vink een groep aan om alles te geven\, of open hem om per machtiging te kiezen. Er verandert niets tot je opslaat.
+Managing the team,Het team beheren
+Kept apart from the other permissions\, because it reaches further than all of them.,Apart van de andere machtigingen\, omdat deze verder reikt dan al die machtigingen samen.
+Across all teams,Over alle teams heen
+These apply in every team. Only administrators see this section.,Deze gelden in elk team. Alleen beheerders zien dit deel.
+added,toegevoegd
+removed,verwijderd
+{0} added,{0} toegevoegd
+{0} removed,{0} verwijderd
+Invite and remove people\, and change anyone's permissions\, including their own,Mensen uitnodigen en verwijderen\, en ieders machtigingen wijzigen\, ook de eigen
+Full control,Volledige controle
+Only for people you'd trust with the whole team,Alleen voor mensen die je het hele team toevertrouwt
+A team manager can give themselves every permission on this page\, invite accounts of their own and remove you.,Een teambeheerder kan zichzelf elke machtiging op deze pagina geven\, eigen accounts uitnodigen en jou verwijderen.
+Only when a system has to run the team,Alleen als een systeem het team moet beheren
+Anyone with this key's secret can invite accounts of their own\, change everyone's permissions and remove you.,Iedereen met de secret van deze sleutel kan eigen accounts uitnodigen\, ieders machtigingen wijzigen en jou verwijderen.
+Nothing changes until you save.,Er verandert niets tot je opslaat.
+{0} permissions added and {1} removed.,{0} machtigingen toegevoegd en {1} verwijderd.
+Gets {0} and loses {1}.,Krijgt {0} en verliest {1}.
+Gets {0}.,Krijgt {0}.
+Loses {0}.,Verliest {0}.
+Discard,Verwerpen
+Save 1 change,1 wijziging opslaan
+Save {0} changes,{0} wijzigingen opslaan
 Separate billing\, companies and keys,Eigen facturatie\, bedrijven en sleutels
 New team · {0} steps,Nieuw team · {0} stappen
 Name your new team,Geef je nieuwe team een naam

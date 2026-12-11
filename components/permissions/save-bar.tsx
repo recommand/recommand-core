@@ -1,0 +1,49 @@
+import { AsyncButton } from "@core/components/async-button";
+import { Button } from "@core/components/ui/button";
+import { useTranslation } from "@core/hooks/use-translation";
+import type { FunctionComponent } from "react";
+
+type Props = {
+  /** The names of the permissions the changes add and remove. */
+  added: string[];
+  removed: string[];
+  disabled?: boolean;
+  onDiscard: () => void;
+  onSave: () => Promise<void>;
+};
+
+/**
+ * The bar under a permission list that is saved as a whole: what the changes
+ * do in words, Discard and Save. It sticks to the bottom of the window.
+ */
+export const PermissionSaveBar: FunctionComponent<Props> = ({ added, removed, disabled = false, onDiscard, onSave }) => {
+  const { t } = useTranslation();
+  const changeCount = added.length + removed.length;
+
+  const summary =
+    changeCount === 0
+      ? t`Nothing changes until you save.`
+      : changeCount > 3
+        ? t`${added.length} permissions added and ${removed.length} removed.`
+        : added.length > 0 && removed.length > 0
+          ? t`Gets ${added.join(", ")} and loses ${removed.join(", ")}.`
+          : added.length > 0
+            ? t`Gets ${added.join(", ")}.`
+            : t`Loses ${removed.join(", ")}.`;
+
+  return (
+    <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-4 border-t bg-background py-4">
+      <p className="max-w-sm text-xs text-muted-foreground">{summary}</p>
+
+      <div className="flex shrink-0 gap-2">
+        <Button disabled={changeCount === 0 || disabled} onClick={onDiscard} size="lg" variant="outline">
+          {t`Discard`}
+        </Button>
+
+        <AsyncButton disabled={changeCount === 0} onClick={onSave} size="lg">
+          {changeCount === 0 ? t`Save` : changeCount === 1 ? t`Save 1 change` : t`Save ${changeCount} changes`}
+        </AsyncButton>
+      </div>
+    </div>
+  );
+};
