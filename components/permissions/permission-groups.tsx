@@ -278,13 +278,18 @@ export const PermissionOverview: FunctionComponent<{ permissions: GroupedPermiss
   const resources = [...new Set(permissions.map((permission) => permission.resource ?? ""))].toSorted(
     (a, b) => Number(a === "") - Number(b === "") || resourceName(a).localeCompare(resourceName(b), language)
   );
-  const heldCount = permissions.filter((permission) => selectedIds.includes(permission.id)).length;
+  // Counted like the pages that set them: managing the team is named on its own, not in the count.
+  const countedPermissions = permissions.filter((permission) => permission.id !== MANAGE_TEAM_PERMISSION);
+  const heldCount = countedPermissions.filter((permission) => selectedIds.includes(permission.id)).length;
 
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm">
         <span className="font-medium">{summarize(permissions, selectedIds)}</span>
-        <span className="text-muted-foreground"> · {t`${heldCount} of ${permissions.length}`}</span>
+        <span className="text-muted-foreground"> · {t`${heldCount} of ${countedPermissions.length}`}</span>
+        {selectedIds.includes(MANAGE_TEAM_PERMISSION) && (
+          <span className="text-warning-foreground"> · {t`manages the team`}</span>
+        )}
       </p>
 
       <div className="flex flex-col gap-4">
