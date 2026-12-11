@@ -1,7 +1,7 @@
 import { AppSidebar } from '@core/components/app-sidebar';
 import { SidebarInset, SidebarProvider } from '@core/components/ui/sidebar';
 import { useUser } from '@core/hooks/user';
-import { useUncompletedOnboardingSteps } from '@core/lib/onboarding-store';
+import { useAwaitsPlaygroundAnswer, useUncompletedOnboardingSteps } from '@core/lib/onboarding-store';
 import { useIsNamingNewTeam } from '@core/lib/new-team-store';
 import NewTeamName from '@core/components/onboarding/new-team';
 import { useUIConfig } from '@core/lib/ui-config-store';
@@ -29,6 +29,7 @@ export default function Layout() {
   }, []);
   const user = useUser();
   const onboardingSteps = useUncompletedOnboardingSteps();
+  const awaitsPlaygroundAnswer = useAwaitsPlaygroundAnswer();
   const isNamingNewTeam = useIsNamingNewTeam();
   // One of the theme's sidebar themes, set by the app through the
   // `sidebar.theme` UI config; without it the sidebar takes the theme's default.
@@ -37,6 +38,10 @@ export default function Layout() {
 
   if (user && isNamingNewTeam) {
     return <NewTeamName />;
+  }
+
+  if (user && awaitsPlaygroundAnswer) {
+    return null;
   }
 
   if (user && onboardingSteps.length > 0) {
