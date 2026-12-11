@@ -3,6 +3,7 @@ import {
   userPermissions,
   users,
   teamMembers,
+  teams,
 } from "@core/db/schema";
 import { emitBackendEvent, CORE_BACKEND_EVENTS } from "@core/lib/backend-events";
 import {
@@ -44,8 +45,45 @@ export class NotAuthorizedError extends Error {
   }
 }
 
+export class LastTeamManagerError extends Error {
+  constructor() {
+    super("The team would be left without an active member who can manage it");
+    this.name = "LastTeamManagerError";
+  }
+}
+
 /** Reads with `db`, or with the transaction a caller is in, so it doesn't wait for a second connection. */
 export type PermissionReader = Pick<typeof db, "select">;
+
+/** The permission that lets a member invite others, change permissions and delete the team. */
+const TEAM_MANAGE_PERMISSION = "core.team.manage";
+
+/**
+ * Refuses, with `LastTeamManagerError`, to let the user lose `core.team.manage` in the team
+ * when they are its only active manager: the only member with a confirmed email who holds it.
+ * Recommand admins with support access don't count. Call it inside the transaction that takes
+ * the permission away. It locks the team's row first, so concurrent removals and revocations
+ * in the same team wait for each other and each one counts the managers the previous one left.
+ */
+export const assertTeamKeepsManager = async (tx: PermissionReader, teamId: string, userId: string) => {
+  // `NO KEY UPDATE` still lets rows that reference the team be inserted meanwhile
+  await tx.select({ id: teams.id }).from(teams).where(eq(teams.id, teamId)).for("no key update");
+  const managers = await tx
+    .select({ userId: userPermissions.userId })
+    .from(userPermissions)
+    .innerJoin(teamMembers, and(eq(teamMembers.teamId, userPermissions.teamId), eq(teamMembers.userId, userPermissions.userId)))
+    .innerJoin(users, eq(users.id, userPermissions.userId))
+    .where(and(
+      eq(userPermissions.teamId, teamId),
+      eq(userPermissions.permissionId, TEAM_MANAGE_PERMISSION),
+      eq(users.emailVerified, true),
+      eq(users.isAdmin, false),
+    ));
+  const managerIds = managers.map((manager) => manager.userId);
+  if (managerIds.length === 1 && managerIds[0] === userId) {
+    throw new LastTeamManagerError();
+  }
+};
 
 async function isUserAdmin(userId: string, reader: PermissionReader = db): Promise<boolean> {
   const [user] = await reader
@@ -301,15 +339,21 @@ export async function revokePermission(
     );
   }
 
-  const result = await db
-    .delete(userPermissions)
-    .where(
-      and(
-        eq(userPermissions.userId, userId),
-        eq(userPermissions.teamId, teamId),
-        eq(userPermissions.permissionId, permissionId),
-      ),
-    );
+  const result = await db.transaction(async (tx) => {
+    if (permissionId === TEAM_MANAGE_PERMISSION) {
+      await assertTeamKeepsManager(tx, teamId, userId);
+    }
+
+    return tx
+      .delete(userPermissions)
+      .where(
+        and(
+          eq(userPermissions.userId, userId),
+          eq(userPermissions.teamId, teamId),
+          eq(userPermissions.permissionId, permissionId),
+        ),
+      );
+  });
 
   const wasRevoked = (result.rowCount ?? 0) > 0;
 

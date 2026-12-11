@@ -2,9 +2,11 @@ import { beforeEach, expect, mock, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { drizzle } from 'drizzle-orm/pg-proxy';
 const sqlite = new Database(':memory:');
-['team_members', 'user_permissions'].forEach((table) => {
-  sqlite.exec(`CREATE TABLE ${table} (team_id TEXT, user_id TEXT)`);
-});
+sqlite.exec('CREATE TABLE team_members (team_id TEXT, user_id TEXT)');
+sqlite.exec("CREATE TABLE user_permissions (team_id TEXT, user_id TEXT, permission_id TEXT DEFAULT 'test.read')");
+// Removal first checks that the team keeps a manager
+sqlite.exec('CREATE TABLE teams (id TEXT)');
+sqlite.exec('CREATE TABLE users (id TEXT, email_verified INTEGER, is_admin INTEGER)');
 sqlite.exec('CREATE TABLE api_keys (id TEXT, team_id TEXT, user_id TEXT)');
 sqlite.exec('CREATE TABLE principal_permissions (principal_type TEXT, principal_id TEXT, team_id TEXT, permission_id TEXT)');
 // Removing a member also removes the team from their OAuth grants
@@ -20,7 +22,7 @@ const db = drizzle(async (query, params) => {
     throw new Error('injected failure');
   const values: string[] = [];
   // SQLite has no row locks
-  const statement = query.replace(/ for (update|share)$/, '').replace(/\$(\d+)/g, (_, index) => {
+  const statement = query.replace(/ for (no key update|update|share)$/, '').replace(/\$(\d+)/g, (_, index) => {
     values.push(params[Number(index) - 1]);
     return '?';
   });
@@ -54,7 +56,7 @@ beforeEach(() => {
   ['team_members', 'user_permissions'].forEach((table) => {
     sqlite.exec(`DELETE FROM ${table}`);
     members.forEach(([team, user]) => {
-      sqlite.prepare(`INSERT INTO ${table} VALUES (?, ?)`).run(team, user);
+      sqlite.prepare(`INSERT INTO ${table} (team_id, user_id) VALUES (?, ?)`).run(team, user);
     });
   });
   sqlite.exec('DELETE FROM api_keys; DELETE FROM principal_permissions');
