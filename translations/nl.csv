@@ -530,3 +530,23 @@ Loses {0}.,Verliest {0}.
 Discard,Verwerpen
 Save 1 change,1 wijziging opslaan
 Save {0} changes,{0} wijzigingen opslaan
+manages the team,beheert het team
+Edit key,Sleutel bewerken
+Leave without the secret?,Vertrekken zonder de secret?
+New key,Nieuwe sleutel
+Such as "ERP production",Bijvoorbeeld "ERP productie"
+{0} of {1}. A key can only receive permissions you have. Give it only what the system that uses it needs.,{0} van {1}. Een sleutel kan alleen machtigingen krijgen die je zelf hebt. Geef enkel wat het systeem dat hem gebruikt nodig heeft.
+A key can only receive permissions you have.,Een sleutel kan alleen machtigingen krijgen die je zelf hebt.
+The key gets {0} of {1} permissions. You can change them later.,De sleutel krijgt {0} van {1} machtigingen. Je kunt ze later wijzigen.
+API key,API-sleutel
+API key not found,API-sleutel niet gevonden
+It may have been revoked\, or it belongs to another team.,Misschien is hij ingetrokken\, of hoort hij bij een ander team.
+Back to API keys,Terug naar API-sleutels
+{0} of {1}. This key can only receive permissions its creator has. Nothing changes until you save.,{0} van {1}. Deze sleutel kan alleen machtigingen krijgen die de maker heeft. Er verandert niets tot je opslaat.
+Only managing the team,Alleen het team beheren
+Nothing,Niets
+Everything,Alles
+Everything but managing the team,Alles behalve het team beheren
+Everything but {0},Alles behalve {0}
+\, given,\, gegeven
+\, not given,\, niet gegeven

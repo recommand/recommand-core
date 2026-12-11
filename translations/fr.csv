@@ -530,3 +530,23 @@ Loses {0}.,Perd {0}.
 Discard,Annuler les modifications
 Save 1 change,Enregistrer 1 modification
 Save {0} changes,Enregistrer {0} modifications
+manages the team,gère l'équipe
+Edit key,Modifier la clé
+Leave without the secret?,Quitter sans le secret ?
+New key,Nouvelle clé
+Such as "ERP production",Par exemple "ERP production"
+{0} of {1}. A key can only receive permissions you have. Give it only what the system that uses it needs.,{0} sur {1}. Une clé ne peut recevoir que les autorisations que vous avez. Ne donnez que ce dont le système qui l'utilise a besoin.
+A key can only receive permissions you have.,Une clé ne peut recevoir que les autorisations que vous avez.
+The key gets {0} of {1} permissions. You can change them later.,La clé reçoit {0} autorisations sur {1}. Vous pourrez les modifier plus tard.
+API key,Clé API
+API key not found,Clé API introuvable
+It may have been revoked\, or it belongs to another team.,Elle a peut-être été révoquée\, ou elle appartient à une autre équipe.
+Back to API keys,Retour aux clés API
+{0} of {1}. This key can only receive permissions its creator has. Nothing changes until you save.,{0} sur {1}. Cette clé ne peut recevoir que les autorisations de son créateur. Rien ne change avant l'enregistrement.
+Only managing the team,Uniquement la gestion de l'équipe
+Nothing,Rien
+Everything,Tout
+Everything but managing the team,Tout sauf la gestion de l'équipe
+Everything but {0},Tout sauf {0}
+\, given,\, accordée
+\, not given,\, non accordée

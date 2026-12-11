@@ -3,7 +3,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@core/compo
 import { useTranslation } from "@core/hooks/use-translation";
 import { cn } from "@core/lib/utils";
 import { Alert, AlertDescription, AlertTitle } from "@core/components/ui/alert";
-import { AlertTriangle, ChevronRight } from "lucide-react";
+import { AlertTriangle, Check, ChevronRight, Minus } from "lucide-react";
 import type { FunctionComponent } from "react";
 
 export type GroupedPermission = { description?: string; id: string; name: string; resource?: string };
@@ -215,6 +215,129 @@ export const ManageTeamPermission: FunctionComponent<ManageTeamProps> = ({
           </>
         )}
       </Alert>
+    </div>
+  );
+};
+
+/**
+ * What a set of permissions covers, in a few words for a list: "Everything",
+ * "Everything but Billing", or the groups it reaches, such as "Companies, Documents +3".
+ */
+export const usePermissionSummary = () => {
+  const { language, t } = useTranslation();
+
+  return (allPermissions: GroupedPermission[], selectedIds: string[]) => {
+    // Managing the team is marked on its own wherever a set is summarized, so the words leave it out
+    const managesTeam = selectedIds.includes(MANAGE_TEAM_PERMISSION);
+    const canManageTeam = allPermissions.some((permission) => permission.id === MANAGE_TEAM_PERMISSION);
+    const permissions = allPermissions.filter((permission) => permission.id !== MANAGE_TEAM_PERMISSION);
+    const held = permissions.filter((permission) => selectedIds.includes(permission.id));
+    if (held.length === 0) {
+      return managesTeam ? t`Only managing the team` : t`Nothing`;
+    }
+
+    if (held.length === permissions.length) {
+      return managesTeam || !canManageTeam ? t`Everything` : t`Everything but managing the team`;
+    }
+
+    const resourceName = (resource: string) => (resource ? t(resource) : t`Other`);
+    const resources = [...new Set(permissions.map((permission) => permission.resource ?? ""))];
+    const heldIn = (resource: string) =>
+      permissions.filter((permission) => (permission.resource ?? "") === resource && selectedIds.includes(permission.id)).length;
+    const sizeOf = (resource: string) => permissions.filter((permission) => (permission.resource ?? "") === resource).length;
+    const byName = (a: string, b: string) => resourceName(a).localeCompare(resourceName(b), language);
+    const untouched = resources.filter((resource) => heldIn(resource) === 0).toSorted(byName);
+    const partial = resources.filter((resource) => heldIn(resource) > 0 && heldIn(resource) < sizeOf(resource));
+
+    // Nearly everything reads best as what is left out
+    if (partial.length === 0 && untouched.length <= 2) {
+      return t`Everything but ${untouched.map(resourceName).join(", ")}`;
+    }
+
+    // Groups it fully covers come first, then the ones it reaches in part
+    const reached = resources
+      .filter((resource) => heldIn(resource) > 0)
+      .toSorted((a, b) => Number(partial.includes(a)) - Number(partial.includes(b)) || byName(a, b))
+      .map(resourceName);
+
+    return reached.length > 2 ? `${reached.slice(0, 2).join(", ")} +${reached.length - 2}` : reached.join(", ");
+  };
+};
+
+/**
+ * A set of permissions to read, not to change: a summary, then every group
+ * with each of its permissions, marked as held or not.
+ */
+export const PermissionOverview: FunctionComponent<{ permissions: GroupedPermission[]; selectedIds: string[] }> = ({
+  permissions,
+  selectedIds,
+}) => {
+  const { language, t } = useTranslation();
+  const summarize = usePermissionSummary();
+  const resourceName = (resource: string) => (resource ? t(resource) : t`Other`);
+  const resources = [...new Set(permissions.map((permission) => permission.resource ?? ""))].toSorted(
+    (a, b) => Number(a === "") - Number(b === "") || resourceName(a).localeCompare(resourceName(b), language)
+  );
+  const heldCount = permissions.filter((permission) => selectedIds.includes(permission.id)).length;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm">
+        <span className="font-medium">{summarize(permissions, selectedIds)}</span>
+        <span className="text-muted-foreground"> · {t`${heldCount} of ${permissions.length}`}</span>
+      </p>
+
+      <div className="flex flex-col gap-4">
+        {resources.map((resource) => {
+          const group = permissions
+            .filter((permission) => (permission.resource ?? "") === resource)
+            .toSorted((a, b) => actionRank(a.id) - actionRank(b.id));
+          const held = group.filter((permission) => selectedIds.includes(permission.id)).length;
+          const headingId = `permission-overview-${resource || "other"}`;
+
+          return (
+            <section aria-labelledby={headingId} className="flex flex-col gap-1.5" key={resource}>
+              <div className="flex items-baseline justify-between gap-3">
+                <h3 className="text-sm font-medium" id={headingId}>
+                  {resourceName(resource)}
+                </h3>
+                <span className="text-xs text-muted-foreground">
+                  {held === group.length ? t`All ${group.length}` : t`${held} of ${group.length}`}
+                </span>
+              </div>
+
+              <ul className="flex flex-col gap-1">
+                {group.map((permission) => {
+                  const isHeld = selectedIds.includes(permission.id);
+                  const isManageTeam = permission.id === MANAGE_TEAM_PERMISSION;
+
+                  return (
+                    <li
+                      className={cn(
+                        "flex items-start gap-2 text-sm",
+                        !isHeld && "text-muted-foreground",
+                        isHeld && isManageTeam && "text-warning-foreground"
+                      )}
+                      key={permission.id}
+                      title={permission.description ? t(permission.description) : undefined}
+                    >
+                      {isHeld ? (
+                        <Check aria-hidden className="mt-0.5 size-3.5 shrink-0 text-primary" />
+                      ) : (
+                        <Minus aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                      )}
+                      <span>
+                        {t(permission.name)}
+                        <span className="sr-only">{isHeld ? t`, given` : t`, not given`}</span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 };
