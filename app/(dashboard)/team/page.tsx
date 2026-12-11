@@ -275,9 +275,9 @@ function TeamTab({
       header: t`Status`,
       cell: ({ row }) =>
         row.original.user.emailVerified ? (
-          <StatusLabel tone="positive">{t`Active`}</StatusLabel>
+          <StatusLabel tone="positive" className="text-sm font-normal whitespace-nowrap">{t`Active`}</StatusLabel>
         ) : (
-          <StatusLabel tone="attention" shape="outline">{t`Invited`}</StatusLabel>
+          <StatusLabel tone="attention" shape="outline" className="text-sm font-normal whitespace-nowrap">{t`Invited`}</StatusLabel>
         ),
     },
     {
