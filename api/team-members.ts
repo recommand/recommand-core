@@ -2,7 +2,7 @@ import { zodValidator } from "@recommand/lib/zod-validator";
 import { z } from "zod";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { Server } from "@recommand/lib/api";
-import { getMinimalTeamMembers, addTeamMember, removeTeamMember, getUserByEmail, isTeamMember } from "@core/data/team-members";
+import { getMinimalTeamMembers, addTeamMember, removeTeamMember, getUserByEmail, isTeamMember, wouldLeaveTeamWithoutManager } from "@core/data/team-members";
 import { requireTeamAccess } from "@core/lib/auth-middleware";
 import { withTranslation } from "@core/lib/translation-middleware";
 import { requirePermission } from "@core/lib/permissions/permission-middleware";
@@ -156,10 +156,15 @@ const _removeTeamMember = server.delete(
       userId: z.string(),
     })
   ),
+  withTranslation(),
   async (c) => {
+    const t = c.get("t");
     try {
       const teamId = c.get("team").id;
       const userId = c.req.param("userId");
+      if (await wouldLeaveTeamWithoutManager(teamId, userId)) {
+        return c.json(actionFailure(t`Give another active member the Manage team permission first, so someone can still manage this team.`), 400);
+      }
       await removeTeamMember(teamId, userId);
       await audit(c, {
         action: "revoke_access",

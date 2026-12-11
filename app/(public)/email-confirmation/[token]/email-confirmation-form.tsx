@@ -10,6 +10,9 @@ import { useNavigate } from "react-router-dom";
 import { useUserStore } from "../../../../lib/user-store";
 import { useTranslation } from "@core/hooks/use-translation";
 import { preferredLanguageHeaders } from "@core/lib/preferred-language";
+import { Input } from "../../../../components/ui/input";
+import { Label } from "../../../../components/ui/label";
+import { ResendConfirmationButton } from "@core/components/resend-confirmation-button";
 
 const client = rc<Auth>("core");
 
@@ -23,6 +26,7 @@ export default function EmailConfirmationForm({
   const [isConfirming, setIsConfirming] = useState(false);
   const [isConfirmed, setIsConfirmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resendEmail, setResendEmail] = useState("");
   const navigate = useNavigate();
   const { fetchUser } = useUserStore();
   const { t } = useTranslation();
@@ -113,6 +117,17 @@ export default function EmailConfirmationForm({
           }
         />
         <div className="flex flex-col gap-3">
+          <div className="grid gap-2">
+            <Label htmlFor="resend-email">{t`Email`}</Label>
+            <Input
+              id="resend-email"
+              type="email"
+              placeholder="m@example.com"
+              value={resendEmail}
+              onChange={(event) => setResendEmail(event.target.value)}
+            />
+          </div>
+          <ResendConfirmationButton email={resendEmail.trim()} label={t`Send a new confirmation link`} />
           <Button onClick={() => navigate("/login")} size="lg" className="h-11 w-full">
             {t`Log in`}
           </Button>

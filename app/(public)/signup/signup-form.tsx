@@ -6,17 +6,12 @@ import { type FormEvent, useState } from "react";
 import { toast } from "../../../components/ui/sonner";
 import { cn } from "../../../lib/utils";
 import { useUserStore } from "../../../lib/user-store";
-import { rc } from "@recommand/lib/client";
-import type { Auth } from "api/auth";
-import { stringifyActionFailure } from "@recommand/lib/utils";
 import { useTranslation } from "@core/hooks/use-translation";
-import { preferredLanguageHeaders } from "@core/lib/preferred-language";
 import { Checkbox } from "../../../components/ui/checkbox";
 import { useLegalDocuments } from "@core/hooks/use-legal-documents";
 import { usePublicSignupEnabled } from "@core/hooks/use-manifest";
 import { AuthHeading } from "@core/components/auth-layout";
-
-const client = rc<Auth>("core");
+import { ResendConfirmationButton } from "@core/components/resend-confirmation-button";
 
 export default function SignupForm({
   className,
@@ -26,7 +21,6 @@ export default function SignupForm({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isSignupComplete, setIsSignupComplete] = useState(false);
-  const [isResending, setIsResending] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const { signup } = useUserStore();
   const { t } = useTranslation();
@@ -63,36 +57,6 @@ export default function SignupForm({
             ? t(error.message)
             : t`An unexpected error occurred`,
       });
-    }
-  };
-
-  const handleResendConfirmation = async () => {
-    setIsResending(true);
-    try {
-      const res = await client.auth["resend-confirmation"].$post(
-        { json: { email } },
-        { headers: preferredLanguageHeaders() }
-      );
-      const data = await res.json();
-
-      if (data.success) {
-        toast.success(t`Confirmation email sent!`, {
-          description: t(data.message),
-        });
-      } else {
-        toast.error(t`Failed to resend confirmation`, {
-          description: stringifyActionFailure(data.errors),
-        });
-      }
-    } catch (error) {
-      toast.error(t`Failed to resend confirmation`, {
-        description:
-          error instanceof Error
-            ? t(error.message)
-            : t`An unexpected error occurred`,
-      });
-    } finally {
-      setIsResending(false);
     }
   };
 
@@ -135,15 +99,7 @@ export default function SignupForm({
         <p className="text-sm text-foreground/80">
           {t`Please check your email and click the confirmation link to activate your account.`}
         </p>
-        <Button
-          onClick={handleResendConfirmation}
-          disabled={isResending}
-          variant="outline"
-          size="lg"
-          className="h-11 w-full"
-        >
-          {isResending ? t`Sending...` : t`Resend confirmation email`}
-        </Button>
+        <ResendConfirmationButton email={email} cooldownOnMount />
         {loginLink}
       </div>
     );

@@ -63,6 +63,25 @@ function setStoredActiveTeamId(teamId: string | null): void {
   }
 }
 
+/**
+ * The team to show among the user's own teams: the one already active, else the one
+ * remembered in this browser, else the first. A team the user is no longer a member
+ * of, or one remembered from another user, is never kept, and the remembered id
+ * follows the choice so a stale one does not come back on the next load.
+ */
+function resolveActiveTeam(teams: Team[], current: Team | null): Team | null {
+  const storedTeamId = getStoredActiveTeamId();
+  const resolved =
+    (current && teams.find((team) => team.id === current.id)) ||
+    (storedTeamId && teams.find((team) => team.id === storedTeamId)) ||
+    teams[0] ||
+    null;
+  if (resolved?.id !== storedTeamId) {
+    setStoredActiveTeamId(resolved?.id ?? null);
+  }
+  return resolved;
+}
+
 function transformUserData(data: any): UserWithoutPassword & {
   teams?: Team[];
   completedOnboardingSteps: MinimalCompletedOnboardingStep[];
@@ -109,15 +128,11 @@ export const useUserStore = create<UserState>((set, get) => ({
       const userData = await userRes.json();
       if (userData.success && userData.data) {
         const transformedUser = transformUserData(userData.data);
-        const storedTeamId = getStoredActiveTeamId();
-        const storedTeam = storedTeamId
-          ? transformedUser.teams?.find(team => team.id === storedTeamId)
-          : null;
 
         set({
           user: transformedUser,
           teams: transformedUser.teams,
-          activeTeam: get().activeTeam || storedTeam || transformedUser.teams?.[0] || null,
+          activeTeam: resolveActiveTeam(transformedUser.teams ?? [], get().activeTeam),
           isLoading: false,
           completedOnboardingSteps: transformedUser.completedOnboardingSteps,
           teamPermissions: transformedUser.teamPermissions ?? {},
@@ -246,20 +261,10 @@ export const useUserStore = create<UserState>((set, get) => ({
         createdAt: new Date(team.createdAt),
         updatedAt: new Date(team.updatedAt),
       }));
-      const storedTeamId = getStoredActiveTeamId();
-      const storedTeam = storedTeamId
-        ? transformedTeams.find(team => team.id === storedTeamId)
-        : null;
-
-      const currentActiveTeam = get().activeTeam;
-      const refreshedActiveTeam = currentActiveTeam
-        ? transformedTeams.find(team => team.id === currentActiveTeam.id) ?? currentActiveTeam
-        : storedTeam || transformedTeams[0] || null;
-
       set({
         teams: transformedTeams,
         teamsAreLoaded: true,
-        activeTeam: refreshedActiveTeam,
+        activeTeam: resolveActiveTeam(transformedTeams, get().activeTeam),
       });
     } else {
       set({
@@ -296,10 +301,9 @@ export const useUserStore = create<UserState>((set, get) => ({
   removeTeam: (teamId: string) => {
     set((state) => {
       const newTeams = state.teams.filter((t) => t.id !== teamId);
-      const newActiveTeam = state.activeTeam?.id === teamId ? (newTeams[0] || null) : state.activeTeam;
       return {
         teams: newTeams,
-        activeTeam: newActiveTeam,
+        activeTeam: resolveActiveTeam(newTeams, state.activeTeam),
       };
     });
   },
