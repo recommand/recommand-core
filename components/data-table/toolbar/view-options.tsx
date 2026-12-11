@@ -31,7 +31,11 @@ export function DataTableViewOptions<TData>({ table }: DataTableViewOptionsProps
         <DropdownMenuSeparator />
         {table
           .getAllColumns()
-          .filter((column) => typeof column.accessorFn !== 'undefined' && column.getCanHide())
+          .filter(
+            (column) =>
+              column.getCanHide() &&
+              (typeof column.accessorFn !== 'undefined' || Boolean((column.columnDef.meta as { label?: string })?.label)),
+          )
           .map((column) => {
             const displayName = (column.columnDef.meta as { label?: string })?.label ?? column.id;
             return (
