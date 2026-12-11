@@ -23,8 +23,9 @@ interface UseDataTableStateOptions {
   defaultColumnFilters?: ColumnFiltersState;
   /**
    * The column filters kept in the URL, by column ID, so a filtered list can be
-   * shared, reloaded and reached again with the back button. Each chosen value
-   * is a parameter of its own, such as `?status=failed` or
+   * shared and reloaded. A change replaces the current history entry rather
+   * than adding one, so the back button does not undo it. Each chosen value is
+   * a parameter of its own, such as `?status=failed` or
    * `?companyId=c_1&companyId=c_2`, and the filter's value is the list of them.
    * Other column filters last as long as the page.
    */
