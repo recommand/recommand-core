@@ -1,4 +1,5 @@
 import { removeTeamFromGrants } from "@core/data/oauth-grants";
+import { assertTeamKeepsManager } from "@core/data/permissions";
 import { apiKeys, principalPermissions, teamMembers, userPermissions, users } from "@core/db/schema";
 import { emitBackendEvent, CORE_BACKEND_EVENTS } from "@core/lib/backend-events";
 import { getTeamJoinPermissions } from "@core/lib/permissions";
@@ -61,8 +62,9 @@ export async function addTeamMember(teamId: string, userId: string) {
 
 export async function removeTeamMember(teamId: string, userId: string) {
   const res = await db.transaction(async (tx) => {
-    // Locked first, so an OAuth grant being made for this member either finishes
-    // before the team is taken out of it, or finds the member gone
+    await assertTeamKeepsManager(tx, teamId, userId);
+    // Locked before anything is deleted, so an OAuth grant being made for this member
+    // either finishes before the team is taken out of it, or finds the member gone
     await tx
       .select({ userId: teamMembers.userId })
       .from(teamMembers)
@@ -90,26 +92,6 @@ export async function removeTeamMember(teamId: string, userId: string) {
   });
   await emitBackendEvent(CORE_BACKEND_EVENTS.TEAM_MEMBER_REMOVED, { teamId, userId });
   return res;
-}
-
-/**
- * Whether removing the user would leave the team without an active member who can manage it.
- * Only members who confirmed their email count, and Recommand admins with support access do not.
- */
-export async function wouldLeaveTeamWithoutManager(teamId: string, userId: string): Promise<boolean> {
-  const managers = await db
-    .select({ userId: userPermissions.userId })
-    .from(userPermissions)
-    .innerJoin(teamMembers, and(eq(teamMembers.teamId, userPermissions.teamId), eq(teamMembers.userId, userPermissions.userId)))
-    .innerJoin(users, eq(users.id, userPermissions.userId))
-    .where(and(
-      eq(userPermissions.teamId, teamId),
-      eq(userPermissions.permissionId, "core.team.manage"),
-      eq(users.emailVerified, true),
-      eq(users.isAdmin, false),
-    ));
-  const managerIds = managers.map((manager) => manager.userId);
-  return managerIds.includes(userId) && managerIds.length === 1;
 }
 
 export async function isTeamMember(teamId: string, userId: string): Promise<boolean> {

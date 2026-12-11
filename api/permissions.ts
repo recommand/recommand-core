@@ -13,13 +13,14 @@ import {
   getUserPermissionsForTeam,
   hasPermission,
   InvalidPermissionScopeError,
+  LastTeamManagerError,
   PermissionNotRegisteredError,
   NotAuthorizedError,
   revokeGlobalPermission,
   revokePermission,
 } from "@core/data/permissions";
 import { hasStoredPrincipalPermission } from "@core/data/principal-permissions";
-import { requirePermission } from "@core/lib/permissions/permission-middleware";
+import { lastTeamManagerFailure, lastTeamManagerResponse, requirePermission } from "@core/lib/permissions/permission-middleware";
 import { audit } from "@core/lib/audit";
 import { describeRoute } from "hono-openapi";
 
@@ -203,6 +204,7 @@ const _revokePermission = server.delete(
   "/auth/teams/:teamId/members/:userId/permissions/:permissionId",
   requireTeamAccess(),
   requirePermission("core.team.manage"),
+  describeRoute({ responses: lastTeamManagerResponse }),
   withTranslation(),
   zodValidator(
     "param",
@@ -261,6 +263,19 @@ const _revokePermission = server.delete(
           metadata: { userId },
         });
         return c.json({ ...actionFailure(error.message), code: "insufficient_permission" as const }, 403);
+      }
+      if (error instanceof LastTeamManagerError) {
+        const { userId, permissionId } = c.req.valid("param");
+        await audit(c, {
+          action: "revoke_access",
+          subsystem: "core.permissions",
+          outcome: "denied",
+          objectType: "core.permission",
+          objectId: permissionId,
+          reasonCode: "last_team_manager",
+          metadata: { userId },
+        });
+        return c.json(lastTeamManagerFailure(t`Give another active member the Manage team permission first, so someone can still manage this team.`), 409);
       }
       console.error(error);
       return c.json(actionFailure(t`Internal server error`), 500);

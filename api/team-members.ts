@@ -2,10 +2,11 @@ import { zodValidator } from "@recommand/lib/zod-validator";
 import { z } from "zod";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { Server } from "@recommand/lib/api";
-import { getMinimalTeamMembers, addTeamMember, removeTeamMember, getUserByEmail, isTeamMember, wouldLeaveTeamWithoutManager } from "@core/data/team-members";
+import { LastTeamManagerError } from "@core/data/permissions";
+import { getMinimalTeamMembers, addTeamMember, removeTeamMember, getUserByEmail, isTeamMember } from "@core/data/team-members";
 import { requireTeamAccess } from "@core/lib/auth-middleware";
 import { withTranslation } from "@core/lib/translation-middleware";
-import { requirePermission } from "@core/lib/permissions/permission-middleware";
+import { lastTeamManagerFailure, lastTeamManagerResponse, requirePermission } from "@core/lib/permissions/permission-middleware";
 import { createUserForInvitation } from "@core/data/users";
 import { sendEmail } from "@core/lib/email";
 import { getEmailTemplate } from "@core/emails";
@@ -15,6 +16,7 @@ import { db } from "@recommand/db";
 import { users } from "@core/db/schema";
 import { eq, sql } from "drizzle-orm";
 import { audit, hashAuditIdentifier } from "@core/lib/audit";
+import { describeRoute } from "hono-openapi";
 
 const server = new Server();
 
@@ -149,6 +151,7 @@ const _removeTeamMember = server.delete(
   "/auth/teams/:teamId/members/:userId",
   requireTeamAccess(),
   requirePermission("core.team.manage"),
+  describeRoute({ responses: lastTeamManagerResponse }),
   zodValidator(
     "param",
     z.object({
@@ -162,9 +165,6 @@ const _removeTeamMember = server.delete(
     try {
       const teamId = c.get("team").id;
       const userId = c.req.param("userId");
-      if (await wouldLeaveTeamWithoutManager(teamId, userId)) {
-        return c.json(actionFailure(t`Give another active member the Manage team permission first, so someone can still manage this team.`), 400);
-      }
       await removeTeamMember(teamId, userId);
       await audit(c, {
         action: "revoke_access",
@@ -178,6 +178,19 @@ const _removeTeamMember = server.delete(
       });
       return c.json(actionSuccess());
     } catch (error) {
+      if (error instanceof LastTeamManagerError) {
+        const { userId } = c.req.valid("param");
+        await audit(c, {
+          action: "revoke_access",
+          subsystem: "core.team_members",
+          outcome: "denied",
+          objectType: "core.team_member",
+          objectId: userId,
+          reasonCode: "last_team_manager",
+        });
+        return c.json(lastTeamManagerFailure(t`Give another active member the Manage team permission first, so someone can still manage this team.`), 409);
+      }
+
       return c.json(actionFailure(error as Error), 500);
     }
   }

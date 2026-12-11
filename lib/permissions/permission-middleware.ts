@@ -126,6 +126,28 @@ export const insufficientPermission = (permissionId: string) => ({
   code: "insufficient_permission" as const,
 });
 
+const lastTeamManagerBody = z.object({
+  code: z.literal("last_team_manager").openapi({
+    description: "The member is the team's only active manager.",
+  }),
+});
+
+/**
+ * The `409` of a route that can take `core.team.manage` from a member. It is refused while the
+ * member is the team's only member with a confirmed email who holds it, so the team keeps a manager.
+ */
+export const lastTeamManagerResponse = describeErrorResponse(
+  409,
+  "The member is the team's only member with a confirmed email who holds `core.team.manage`. Give it to another member first.",
+  lastTeamManagerBody
+);
+
+/** The refusal of a change that would leave the team without an active manager. */
+export const lastTeamManagerFailure = (message: string) => ({
+  ...actionFailure(message),
+  code: "last_team_manager" as const,
+});
+
 export function requireGlobalPermission(permissionId: string) {
   return createMiddleware<AuthenticatedUserContext>(async (c, next) => {
     const session = await verifySession(c);
