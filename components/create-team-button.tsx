@@ -1,11 +1,13 @@
-import { CreateTeamDialog } from "@core/components/team-dialogs";
 import { Button } from "@core/components/ui/button";
 import { useTranslation } from "@core/hooks/use-translation";
+import { useStartNewTeam } from "@core/lib/new-team-store";
+import { useUserStore } from "@core/lib/user-store";
 import { Plus } from "lucide-react";
 
 /**
- * Opens the dialog to create a team and switches to it. `variant` and `size`
- * style the button, such as a link in a list of teams.
+ * Starts adding a team: its name, then the steps that set it up, each on a
+ * page of their own. `variant` and `size` style the button, such as a link in
+ * a list of teams.
  */
 export function CreateTeamButton({
   variant,
@@ -15,15 +17,13 @@ export function CreateTeamButton({
   size?: React.ComponentProps<typeof Button>["size"];
 } = {}) {
   const { t } = useTranslation();
+  const startNewTeam = useStartNewTeam();
+  const activeTeamId = useUserStore((state) => state.activeTeam?.id ?? null);
 
   return (
-    <CreateTeamDialog
-      trigger={
-        <Button variant={variant} size={size}>
-          <Plus className="size-4" />
-          {t`Create team`}
-        </Button>
-      }
-    />
+    <Button variant={variant} size={size} onClick={() => startNewTeam(activeTeamId)}>
+      <Plus className="size-4" />
+      {t`Create team`}
+    </Button>
   );
 }

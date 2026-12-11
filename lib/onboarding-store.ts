@@ -17,20 +17,7 @@ export interface OnboardingStep {
   // How the step appears, once done, in the checklist on the overview that
   // follows sign-up. Without it the step shows there under its own title.
   checklist?: OnboardingChecklistEntry;
-  // The step shows the button that deletes the team being set up itself, from
-  // `deleteTeamButton`, instead of below its content.
-  placesDeleteTeamButton?: boolean;
-  render: ({
-    onComplete,
-    deleteTeamButton,
-  }: {
-    onComplete: () => Promise<void>;
-    /**
-     * The button that deletes the team being set up, or null where it is not
-     * offered. Only for a step that sets `placesDeleteTeamButton`.
-     */
-    deleteTeamButton: React.ReactNode;
-  }) => React.ReactNode;
+  render: ({ onComplete }: { onComplete: () => Promise<void> }) => React.ReactNode;
 }
 
 export interface OnboardingChecklistEntry {

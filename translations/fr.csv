@@ -236,8 +236,6 @@ Türkçe,Turc
 한국어,Coréen
 中文,Chinois
 日本語,Japonais
-Delete this team,Supprimer cette équipe
-Are you sure you want to delete the team "{0}"? Its setup has not been finished yet. This action cannot be undone.,Êtes-vous sûr de vouloir supprimer l'équipe « {0} » ? Sa configuration n'est pas encore terminée. Cette action est irréversible.
 Log in,Se connecter
 Enter your email below to log in to your account.,Entrez votre adresse e-mail ci-dessous pour vous connecter.
 Enter your email below to create your account.,Entrez votre e-mail ci-dessous pour créer votre compte.
@@ -503,4 +501,16 @@ You can disconnect it any time under Account → Connected apps.,Vous pouvez la 
 · for integrations and your own software,· pour les intégrations et vos propres logiciels
 Only in the teams you pick,Uniquement dans les équipes que vous choisissez
 Under Account → Connected apps,Dans Compte → Applications connectées
+Separate billing\, companies and keys,Facturation\, entreprises et clés distinctes
+New team · {0} steps,Nouvelle équipe · {0} étapes
+Name your new team,Nommez votre nouvelle équipe
+A team has its own companies\, API keys\, members and billing. You stay a member of {0}.,Une équipe a ses propres entreprises\, clés API\, membres et facturation. Vous restez membre de {0}.
+A team has its own companies\, API keys\, members and billing.,Une équipe a ses propres entreprises\, clés API\, membres et facturation.
+Usually the name of the business unit or client. You can change it later in team settings.,Généralement le nom du département ou du client. Vous pourrez le modifier plus tard dans les paramètres de l'équipe.
+Failed to create the team,Impossible de créer l'équipe
+Stop setting up {0}?,Arrêter la configuration de {0} ?
+Delete the team\, or keep it and finish its setup later from the team switcher. Either way you go back to {0}.,Supprimez l'équipe\, ou conservez-la et terminez sa configuration plus tard depuis le sélecteur d'équipe. Dans les deux cas\, vous revenez à {0}.
+Delete the team\, or keep it and finish its setup later from the team switcher.,Supprimez l'équipe\, ou conservez-la et terminez sa configuration plus tard depuis le sélecteur d'équipe.
+Continue setup,Poursuivre la configuration
+Keep for later,Garder pour plus tard
 Rows,Lignes

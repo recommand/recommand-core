@@ -25,6 +25,8 @@ export function AuthLayout({
   asideContent,
   width = 'narrow',
   showAside = true,
+  steps = 'sign-up',
+  action,
 }: {
   children: ReactNode;
   activeStep?: number;
@@ -34,6 +36,13 @@ export function AuthLayout({
   width?: 'narrow' | 'medium' | 'wide';
   /** Leave out the panel, for pages that are not part of signing up. */
   showAside?: boolean;
+  /**
+   * The steps the panel lists: signing up, which starts with creating the
+   * account and confirming the email, or setting up a team added later.
+   */
+  steps?: StepsVariant;
+  /** Shown at the top right instead of the language switch, such as a way out. */
+  action?: ReactNode;
 }) {
   const wide = width !== 'narrow';
   const configuredAside = useUIConfig<AuthAsideUIConfig | null>(AUTH_ASIDE_UI_CONFIG, null);
@@ -51,7 +60,7 @@ export function AuthLayout({
             : 'lg:grid lg:grid-cols-[minmax(0,620px)_minmax(0,1fr)]')
       )}
     >
-      {aside && <AuthAside config={aside} activeStep={activeStep} content={asideContent} />}
+      {aside && <AuthAside config={aside} activeStep={activeStep} content={asideContent} steps={steps} />}
       {/* Wide pages, such as the plans, keep less room around them so they fit the screen when they can. */}
       <main
         className={cn(
@@ -59,7 +68,11 @@ export function AuthLayout({
           wide ? 'py-20 lg:py-8' : 'py-20'
         )}
       >
-        <LanguageSwitch className="absolute top-6 right-6 lg:top-10 lg:right-10" />
+        {action ? (
+          <div className="absolute top-6 right-6 lg:top-8 lg:right-8">{action}</div>
+        ) : (
+          <LanguageSwitch className="absolute top-6 right-6 lg:top-10 lg:right-10" />
+        )}
         <div
           className={cn(
             'flex w-full flex-col gap-6',
@@ -76,14 +89,18 @@ export function AuthLayout({
   );
 }
 
+type StepsVariant = 'sign-up' | 'new-team';
+
 function AuthAside({
   config,
   activeStep,
   content,
+  steps,
 }: {
   config: AuthAsideUIConfig;
   activeStep?: number;
   content?: ReactNode;
+  steps: StepsVariant;
 }) {
   const logo = appIdentity.sidebarLogo;
   return (
@@ -98,7 +115,7 @@ function AuthAside({
           <span className="font-title text-xl text-sidebar-foreground">{appIdentity.name}</span>
         )}
       </div>
-      {content ?? (activeStep !== undefined && <GettingStartedSteps activeStep={activeStep} />)}
+      {content ?? (activeStep !== undefined && <GettingStartedSteps activeStep={activeStep} variant={steps} />)}
       {config.links && config.links.length > 0 && (
         <nav className="absolute bottom-8 left-8 flex gap-5 bg-sidebar px-4 py-3">
           {config.links.map((link) => (
@@ -118,17 +135,26 @@ function AuthAside({
   );
 }
 
-function GettingStartedSteps({ activeStep }: { activeStep: number }) {
+function GettingStartedSteps({ activeStep, variant }: { activeStep: number; variant: StepsVariant }) {
   const { t } = useTranslation();
   const onboardingSteps = useOnboardingSteps();
-  const steps = [
-    { id: 'core.account', title: t`Create your account`, summary: t`Email and password` },
-    { id: 'core.email', title: t`Confirm your email`, summary: t`We send a confirmation link` },
-    ...onboardingSteps.map((step) => ({ id: step.id, title: step.title, summary: step.summary })),
-  ];
+  const teamSteps = onboardingSteps
+    .filter((step) => variant === 'sign-up' || step.scope === 'team')
+    .map((step) => ({ id: step.id, title: step.title, summary: step.summary }));
+  // A team added later is set up by someone who already has an account.
+  const steps =
+    variant === 'sign-up'
+      ? [
+          { id: 'core.account', title: t`Create your account`, summary: t`Email and password` },
+          { id: 'core.email', title: t`Confirm your email`, summary: t`We send a confirmation link` },
+          ...teamSteps,
+        ]
+      : teamSteps;
 
   return (
-    <AuthAsideCard title={t`Getting started · ${steps.length} steps`}>
+    <AuthAsideCard
+      title={variant === 'sign-up' ? t`Getting started · ${steps.length} steps` : t`New team · ${steps.length} steps`}
+    >
       <ol className="flex flex-col gap-6">
         {steps.map((step, index) => {
           const isActive = index === activeStep;

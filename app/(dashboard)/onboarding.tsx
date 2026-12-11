@@ -1,20 +1,18 @@
 import { toast } from "@core/components/ui/sonner";
 import { AuthHeading, AuthLayout } from "@core/components/auth-layout";
-import { useActiveTeam, useHasPermission } from "@core/hooks/user";
+import { useActiveTeam } from "@core/hooks/user";
 import { useIsSigningUp, useOnboardingSteps, type OnboardingStep } from "@core/lib/onboarding-store";
 import { useUserStore } from "@core/lib/user-store";
 import { rc } from "@recommand/lib/client";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import type { Onboarding } from "@core/api/onboarding";
-import type { Auth } from "@core/api/auth";
 import { Button } from "@core/components/ui/button";
-import { ConfirmDialog } from "@core/components/confirm-dialog";
-import { ArrowRight, Trash2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useCallback, useEffect } from "react";
+import { NewTeamCancelButton, useNewTeamStepLabel, useNewTeamSteps } from "@core/components/onboarding/new-team";
 import { useTranslation } from "@core/hooks/use-translation";
 
 const client = rc<Onboarding>("core");
-const authClient = rc<Auth>("core");
 
 export default function Onboarding({ step }: { step: OnboardingStep }) {
   const activeTeam = useActiveTeam();
@@ -23,10 +21,13 @@ export default function Onboarding({ step }: { step: OnboardingStep }) {
   // The sign-up panel lists creating the account and confirming the email
   // before the onboarding steps.
   const steps = useOnboardingSteps();
-  const activeStep = 2 + Math.max(0, steps.findIndex((s) => s.id === step.id));
+  const signUpStep = 2 + Math.max(0, steps.findIndex((s) => s.id === step.id));
   const totalSteps = 2 + steps.length;
-  // A team added later is set up on a plain page, without the sign-up panel and its steps.
+  // A team added later lists only the steps that set up a team, starting with its name.
   const isSigningUp = useIsSigningUp();
+  const newTeamSteps = useNewTeamSteps();
+  const newTeamStep = Math.max(0, newTeamSteps.findIndex((s) => s.id === step.id));
+  const newTeamStepLabel = useNewTeamStepLabel(step.id);
 
   // A step can be long, such as the plans; start the next one at its title.
   useEffect(() => {
@@ -61,17 +62,19 @@ export default function Onboarding({ step }: { step: OnboardingStep }) {
     }
   }, [activeTeam?.id, addCompletedOnboardingStep, step.id]);
 
-  // Signing up sets up the account's only team, so deleting it is not offered there.
-  const deleteTeamButton = step.scope === "team" && !isSigningUp ? <DeleteOnboardingTeamButton /> : null;
-
   return (
-    <AuthLayout activeStep={activeStep} width="wide" showAside={isSigningUp}>
+    <AuthLayout
+      activeStep={isSigningUp ? signUpStep : newTeamStep}
+      width="wide"
+      steps={isSigningUp ? "sign-up" : "new-team"}
+      action={isSigningUp ? undefined : <NewTeamCancelButton />}
+    >
       <AuthHeading
-        eyebrow={isSigningUp ? t`Step ${String(activeStep + 1).padStart(2, "0")} of ${String(totalSteps).padStart(2, "0")}` : undefined}
+        eyebrow={isSigningUp ? t`Step ${String(signUpStep + 1).padStart(2, "0")} of ${String(totalSteps).padStart(2, "0")}` : newTeamStepLabel}
         title={t(step.title)}
         description={step.description ? t(step.description) : undefined}
       />
-      <div>{step.render({ onComplete, deleteTeamButton: step.placesDeleteTeamButton ? deleteTeamButton : null })}</div>
+      <div>{step.render({ onComplete })}</div>
       {step.showContinueButton && (
         <div>
           <Button onClick={onComplete} size="lg">
@@ -80,54 +83,6 @@ export default function Onboarding({ step }: { step: OnboardingStep }) {
           </Button>
         </div>
       )}
-      {deleteTeamButton && !step.placesDeleteTeamButton && (
-        <div>
-          {deleteTeamButton}
-        </div>
-      )}
     </AuthLayout>
   );
-}
-
-// A team that is still being onboarded holds nothing worth keeping yet, so it can
-// be removed from here instead of finishing setup first.
-function DeleteOnboardingTeamButton() {
-  const activeTeam = useActiveTeam();
-  const canManageTeam = useHasPermission("core.team.manage");
-  const teams = useUserStore(x => x.teams);
-  const removeTeam = useUserStore(x => x.removeTeam);
-  const setActiveTeam = useUserStore(x => x.setActiveTeam);
-  const { t } = useTranslation();
-
-  if (!activeTeam || !canManageTeam) {
-    return null;
-  }
-
-  const handleDelete = async () => {
-    const response = await authClient.auth.teams[":teamId"].$delete({
-      param: { teamId: activeTeam.id },
-    });
-    const json = await response.json();
-    if (!json.success) {
-      throw new Error(t(stringifyActionFailure(json.errors)));
-    }
-
-    const remainingTeams = teams.filter(team => team.id !== activeTeam.id);
-    removeTeam(activeTeam.id);
-    setActiveTeam(remainingTeams[0] ?? null);
-    toast.success(t`Team deleted successfully`);
-  };
-
-  return <ConfirmDialog
-    title={t`Delete team`}
-    description={t`Are you sure you want to delete the team "${activeTeam.name}"? Its setup has not been finished yet. This action cannot be undone.`}
-    confirmButtonText={t`Delete team`}
-    onConfirm={handleDelete}
-    trigger={
-      <Button variant="ghost" size="sm" className="text-muted-foreground">
-        <Trash2 className="w-4 h-4" />
-        {t`Delete this team`}
-      </Button>
-    }
-  />;
 }

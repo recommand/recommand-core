@@ -236,8 +236,6 @@ Used for emails to addresses configured on this team\, such as billing and docum
 Signup by invitation only,Registreren kan alleen op uitnodiging
 Public signup is disabled. Ask an existing user to invite you to their team.,Openbare registratie is uitgeschakeld. Vraag een bestaande gebruiker om je uit te nodigen voor diens team.
 Public signup is disabled. Ask an existing user to invite you.,Openbare registratie is uitgeschakeld. Vraag een bestaande gebruiker om je uit te nodigen.
-Delete this team,Dit team verwijderen
-Are you sure you want to delete the team "{0}"? Its setup has not been finished yet. This action cannot be undone.,Weet je zeker dat je het team "{0}" wilt verwijderen? De configuratie ervan is nog niet afgerond. Deze actie kan niet ongedaan worden gemaakt.
 Log in,Inloggen
 Enter your email below to log in to your account.,Vul je e-mailadres in om in te loggen.
 Enter your email below to create your account.,Vul je e-mailadres in om je account aan te maken.
@@ -503,4 +501,16 @@ You can disconnect it any time under Account → Connected apps.,Je kunt de app 
 · for integrations and your own software,· voor integraties en je eigen software
 Only in the teams you pick,Alleen in de teams die je kiest
 Under Account → Connected apps,Via Account → Gekoppelde apps
+Separate billing\, companies and keys,Eigen facturatie\, bedrijven en sleutels
+New team · {0} steps,Nieuw team · {0} stappen
+Name your new team,Geef je nieuwe team een naam
+A team has its own companies\, API keys\, members and billing. You stay a member of {0}.,Een team heeft eigen bedrijven\, API-sleutels\, leden en facturatie. Je blijft lid van {0}.
+A team has its own companies\, API keys\, members and billing.,Een team heeft eigen bedrijven\, API-sleutels\, leden en facturatie.
+Usually the name of the business unit or client. You can change it later in team settings.,Meestal de naam van de afdeling of klant. Je kunt dit later wijzigen in de teaminstellingen.
+Failed to create the team,Team aanmaken mislukt
+Stop setting up {0}?,Stoppen met het instellen van {0}?
+Delete the team\, or keep it and finish its setup later from the team switcher. Either way you go back to {0}.,Verwijder het team\, of bewaar het en rond de instelling later af via de teamkiezer. In beide gevallen ga je terug naar {0}.
+Delete the team\, or keep it and finish its setup later from the team switcher.,Verwijder het team\, of bewaar het en rond de instelling later af via de teamkiezer.
+Continue setup,Verder met instellen
+Keep for later,Bewaren voor later
 Rows,Rijen
