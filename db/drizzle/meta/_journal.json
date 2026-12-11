@@ -253,6 +253,13 @@
       "when": 1796917311625,
       "tag": "20261210154151_rule_action_deliveries_action_index",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796989044617,
+      "tag": "20261211113724_principal_global_permissions",
+      "breakpoints": true
     }
   ]
 }

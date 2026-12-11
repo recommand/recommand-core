@@ -6,23 +6,13 @@ import "zod-openapi/extend";
 import type { AuthenticatedUserContext } from "../auth-middleware";
 import { refuseOAuthToken } from "../auth-middleware";
 import { actionFailure } from "@recommand/lib/utils";
-import { hasGlobalPermission } from "@core/data/permissions";
 import type { ActorPrincipal } from "@core/data/principal-permissions";
-import { hasPrincipalPermission } from "@core/data/principal-permissions";
-import { describeErrorResponse } from "@core/lib/api-docs";
+import { hasPrincipalGlobalPermission, hasPrincipalPermission } from "@core/data/principal-permissions";
+import { describeErrorResponse, insufficientPermissionBody } from "@core/lib/api-docs";
 import { verifySession } from "../session";
 import { audit } from "@core/lib/audit";
 import { setBearerChallenge } from "@core/lib/oauth/bearer";
 import { getDelegablePermission } from "@core/lib/permissions";
-
-// Optional, since an operation can refuse for other reasons too, such as a team
-// without access to its documents, and those answers carry no `code`
-export const insufficientPermissionBody = z.object({
-  code: z.literal("insufficient_permission").optional().openapi({
-    description:
-      "Set when the credential lacks the permission the operation requires; the message names it. Other `403` responses of the operation come without it.",
-  }),
-});
 
 /**
  * Who a request acts as in a team, for a permission check: its OAuth grant, its
@@ -148,6 +138,7 @@ export const lastTeamManagerFailure = (message: string) => ({
   code: "last_team_manager" as const,
 });
 
+/** Lets the request through when its user, or the API key it authenticated with, holds the global permission. */
 export function requireGlobalPermission(permissionId: string) {
   return createMiddleware<AuthenticatedUserContext>(async (c, next) => {
     const session = await verifySession(c);
@@ -181,7 +172,11 @@ export function requireGlobalPermission(permissionId: string) {
       return c.json(actionFailure("Unauthorized"), 401);
     }
 
-    if (!(await hasGlobalPermission(user.id, permissionId))) {
+    const apiKey = c.get("apiKey");
+    const principal: ActorPrincipal = apiKey
+      ? { apiKeyId: apiKey.id, ownerIsAdmin: user.isAdmin, ownerUserId: user.id, teamId: apiKey.teamId, type: "api_key" }
+      : { type: "user", userId: user.id };
+    if (!(await hasPrincipalGlobalPermission(principal, permissionId))) {
       await audit(c, {
         action: "authorize",
         subsystem: "core.permissions",
@@ -190,7 +185,8 @@ export function requireGlobalPermission(permissionId: string) {
         objectId: permissionId,
         reasonCode: "missing_permission",
       });
-      return c.json(actionFailure("Unauthorized"), 401);
+
+      return c.json(insufficientPermission(permissionId), 403);
     }
 
     await next();

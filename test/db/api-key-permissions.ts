@@ -4,6 +4,7 @@ import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 import { Hono } from "hono";
+import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import bcrypt from "bcrypt";
 import type { AuthenticatedUserContext } from "../../lib/auth-middleware";
 
@@ -19,6 +20,7 @@ if (!["localhost", "127.0.0.1"].includes(url.hostname) || !url.pathname.endsWith
 
 process.env.DATABASE_URL = databaseUrl;
 process.env.JWT_SECRET = "api-key-grants-test-only-signing-key";
+process.env.BASE_URL ??= "https://recommand.example.com";
 const pool = new Pool({ connectionString: databaseUrl });
 const { db } = await import("@recommand/db");
 const { default: apiKeys } = await import("../../api/api-keys");
@@ -27,12 +29,12 @@ const { default: permissions } = await import("../../api/permissions");
 const { createSession } = await import("../../lib/session");
 const { sign } = await import("../../lib/jwt");
 const { requireTeamAccess } = await import("../../lib/auth-middleware");
-const { requirePermission } = await import("../../lib/permissions/permission-middleware");
+const { requireGlobalPermission, requirePermission } = await import("../../lib/permissions/permission-middleware");
 const { registerPermission } = await import("../../lib/permissions");
 const { deleteExpiredApiKeyPermissions, getApiKeyPermissionIds, setApiKeyPermissions } = await import("../../data/api-keys");
 const { hasPrincipalPermission } = await import("../../data/principal-permissions");
 const { addTeamMember, removeTeamMember } = await import("../../data/team-members");
-const { createTeam } = await import("../../data/teams");
+const { createTeam, deleteTeam } = await import("../../data/teams");
 
 const CORE_MEMBER_PERMISSIONS = [
   "core.api_keys.delete",
@@ -44,6 +46,7 @@ const CORE_MEMBER_PERMISSIONS = [
   "core.rules.write",
 ];
 const migration = fileURLToPath(new URL("../../db/drizzle/20261210130000_bitter_the_anarchist.sql", import.meta.url));
+const globalMigration = fileURLToPath(new URL("../../db/drizzle/20261211113724_principal_global_permissions.sql", import.meta.url));
 const app = new Hono<AuthenticatedUserContext>();
 app.get("/login/:userId", async (c) => {
   await createSession(c, { id: c.req.param("userId"), isAdmin: false });
@@ -53,6 +56,7 @@ app.get("/login/:userId", async (c) => {
 app.get("/:teamId/read", requireTeamAccess(), requirePermission("test.read"), (c) => c.json({ ok: true }));
 app.get("/team", requireTeamAccess(), (c) => c.json({ team: c.get("team")?.id ?? null }));
 app.get("/:teamId/manage", requireTeamAccess(), requirePermission("core.team.manage"), (c) => c.json({ ok: true }));
+app.get("/global", requireGlobalPermission("test.global"), (c) => c.json({ ok: true }));
 app.route("/", apiKeys);
 app.route("/", permissions);
 
@@ -94,6 +98,7 @@ const update = async (keyId: string, permissionIds: string[], headers?: Record<s
   method: "PUT",
 });
 const read = async (headers: Record<string, string>, teamId = "one") => (await app.request(`/${teamId}/read`, { headers })).status;
+const readGlobal = async (headers: Record<string, string>) => (await app.request("/global", { headers })).status;
 
 beforeAll(async () => {
   await pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public");
@@ -114,7 +119,7 @@ describe("grant migration", () => {
     expect((await pool.query("SELECT * FROM principal_permissions")).rows).toEqual([]);
   });
   test("existing members and keys keep what they could do, admins' keys included", async () => {
-    await pool.query("DROP TABLE principal_permissions; DROP TYPE principal_types");
+    await pool.query("DROP TABLE principal_global_permissions, principal_permissions; DROP TYPE principal_types");
     await seed();
     const expiresAt = new Date(Date.now() + 3_600_000);
     const jwt = await sign({ jti: "legacy_jwt", sub: "owner", teamId: "one" }, expiresAt);
@@ -124,12 +129,12 @@ describe("grant migration", () => {
       ('legacy_admin', 'Legacy admin', 'admin', 'one', 'basic', 'unused', NULL)`,
       [await bcrypt.hash("legacy-secret", 4), expiresAt]);
     await pool.query(await readFile(migration, "utf8"));
-    // Later migrations' changes to the recreated enum run again too
+    // Later migrations' changes to the recreated enum, and the tables that use it, run again too
     const migrations = fileURLToPath(new URL("../../db/drizzle/", import.meta.url));
     const later = (await readdir(migrations)).filter((file) => file.endsWith(".sql") && file > basename(migration)).toSorted();
     for (const file of later) {
       const statements = (await readFile(`${migrations}${file}`, "utf8")).split("--> statement-breakpoint");
-      for (const statement of statements.filter((sql) => sql.trim().startsWith('ALTER TYPE "public"."principal_types"'))) {
+      for (const statement of statements.filter((sql) => sql.includes('"principal_types"'))) {
         await pool.query(statement);
       }
     }
@@ -177,7 +182,7 @@ registerPermission({ hasAdminPrerequisite: true, id: "test.global", name: "Globa
 
 describe("API-key grants", () => {
   beforeEach(async () => {
-    await pool.query("TRUNCATE users, teams, principal_permissions CASCADE");
+    await pool.query("TRUNCATE users, teams, principal_global_permissions, principal_permissions CASCADE");
     await seed();
   });
   (["basic", "jwt"] as const).forEach((type) => {
@@ -249,12 +254,12 @@ describe("API-key grants", () => {
       expect(response.status).toBe(200);
       expect(body.apiKey.permissionIds.toSorted()).toEqual(["core.api_keys.delete", "core.api_keys.read", "core.api_keys.write", "core.team.manage", "test.read", "test.write"]);
     });
-    test(`${type}: invalid and global grants do not leave an orphaned key`, async () => {
-      await Promise.all(["unknown", "test.global"].map(async (id) => {
-        expect((await create(type, [id])).response.status).toBe(400);
-      }));
+    test(`${type}: unknown grants and global ones the owner lacks do not leave an orphaned key`, async () => {
+      expect((await create(type, ["unknown"])).response.status).toBe(400);
+      expect((await create(type, ["test.global"])).response.status).toBe(403);
       expect((await pool.query("SELECT id FROM api_keys")).rows).toEqual([]);
       expect((await pool.query("SELECT * FROM principal_permissions")).rows).toEqual([]);
+      expect((await pool.query("SELECT * FROM principal_global_permissions")).rows).toEqual([]);
     });
     test(`${type}: an admin-owned key still needs an explicit grant`, async () => {
       const { body } = await create(type, [], await cookie("admin"));
@@ -363,7 +368,7 @@ describe("API-key grants", () => {
   });
   test("invalid updates leave existing grants intact", async () => {
     const { body } = await create("basic", ["test.read"]);
-    expect((await update(body.apiKey.id, ["test.global"])).status).toBe(400);
+    expect((await update(body.apiKey.id, ["test.global"])).status).toBe(403);
     expect((await update(body.apiKey.id, ["unknown"])).status).toBe(400);
     expect(await getApiKeyPermissionIds(body.apiKey.id)).toEqual(["test.read"]);
   });
@@ -437,6 +442,156 @@ describe("API-key grants", () => {
   });
 });
 
+describe("API-key global grants", () => {
+  beforeEach(async () => {
+    await pool.query("TRUNCATE users, teams, principal_global_permissions, principal_permissions CASCADE");
+    await seed();
+  });
+  const holdGlobal = async (userId = "owner") => {
+    await pool.query("INSERT INTO user_global_permissions (user_id, permission_id) VALUES ($1, 'test.global')", [userId]);
+  };
+  (["basic", "jwt"] as const).forEach((type) => {
+    test(`${type}: a key without the global grant is refused, though its owner holds the permission`, async () => {
+      await holdGlobal();
+      const { body } = await create(type, ["test.read"]);
+      expect(await readGlobal(credentials(body.apiKey))).toBe(403);
+      expect(await readGlobal(await cookie())).toBe(200);
+    });
+    test(`${type}: a key needs both the global grant and its owner's current permission`, async () => {
+      await holdGlobal();
+      const { body } = await create(type, ["test.global"]);
+      const headers = credentials(body.apiKey);
+      expect(await readGlobal(headers)).toBe(200);
+      await pool.query("DELETE FROM user_global_permissions WHERE user_id = 'owner'");
+      expect(await readGlobal(headers)).toBe(403);
+      expect(await getApiKeyPermissionIds(body.apiKey.id)).toEqual(["test.global"]);
+    });
+    test(`${type}: an admin's key needs the global grant too`, async () => {
+      const { body: withoutGrant } = await create(type, [], await cookie("admin"));
+      expect(await readGlobal(credentials(withoutGrant.apiKey))).toBe(403);
+      const { body: withGrant } = await create(type, ["test.global"], await cookie("admin"));
+      expect(await readGlobal(credentials(withGrant.apiKey))).toBe(200);
+    });
+  });
+  test("updates give and take a key's global grants with its team grants", async () => {
+    await holdGlobal();
+    const { body } = await create("basic", []);
+    const headers = credentials(body.apiKey);
+    expect((await update(body.apiKey.id, ["test.global", "test.read"])).status).toBe(200);
+    expect([await readGlobal(headers), await read(headers)]).toEqual([200, 200]);
+    const listed = (await (await app.request("/one/api-keys", { headers: await cookie() })).json()) as any;
+    expect(listed.apiKeys[0].permissionIds.toSorted()).toEqual(["test.global", "test.read"]);
+    expect((await update(body.apiKey.id, ["test.read"])).status).toBe(200);
+    expect([await readGlobal(headers), await read(headers)]).toEqual([403, 200]);
+  });
+  test("a missing global permission answers 403 with insufficient_permission, to a key and to a browser session", async () => {
+    const { body } = await create("basic", []);
+    for (const headers of [credentials(body.apiKey), await cookie()]) {
+      const response = await app.request("/global", { headers });
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({
+        code: "insufficient_permission",
+        errors: { root: ["This operation needs the test.global permission."] },
+        success: false,
+      });
+    }
+  });
+  test("omitted grants leave out the owner's global permissions, which only a key asking for them gets", async () => {
+    await holdGlobal();
+    const { body: omitted } = await create("basic");
+    expect(omitted.apiKey.permissionIds).not.toContain("test.global");
+    expect(await readGlobal(credentials(omitted.apiKey))).toBe(403);
+    const { body: asked } = await create("basic", ["test.global"]);
+    expect(asked.apiKey.permissionIds).toEqual(["test.global"]);
+    expect(await readGlobal(credentials(asked.apiKey))).toBe(200);
+  });
+  test("an admin's key without permissionIds gets no global permission", async () => {
+    const { body } = await create("basic", undefined, await cookie("admin"));
+    expect(body.apiKey.permissionIds).not.toContain("test.global");
+    expect(await readGlobal(credentials(body.apiKey))).toBe(403);
+  });
+  test("a key gives a new key no global permission it lacks itself", async () => {
+    await holdGlobal();
+    const { body } = await create("basic", ["core.api_keys.write"]);
+    const headers = credentials(body.apiKey);
+    expect((await create("basic", ["test.global"], headers)).response.status).toBe(403);
+    expect((await create("basic", undefined, headers)).body.apiKey.permissionIds).toEqual(["core.api_keys.write"]);
+  });
+  test("available permissions include the global ones the caller holds, marked as global", async () => {
+    const available = async () => {
+      const response = await app.request("/one/api-keys/available-permissions", { headers: await cookie() });
+
+      return ((await response.json()) as any).permissions.filter((permission: any) => permission.scope === "global").map((permission: any) => permission.id);
+    };
+    expect(await available()).toEqual([]);
+    await holdGlobal();
+    expect(await available()).toEqual(["test.global"]);
+  });
+  test("deleting a key, removing its owner or its expiry deletes its global grants", async () => {
+    await holdGlobal();
+    const deleted = await create("basic", ["test.global"]);
+    const removed = await create("basic", ["test.global"]);
+    const expired = await create("jwt", ["test.global"]);
+    await app.request(`/one/api-keys/${deleted.body.apiKey.id}`, { headers: await cookie(), method: "DELETE" });
+    await pool.query("UPDATE api_keys SET expires_at = now() - interval '1 second' WHERE id = $1", [expired.body.apiKey.id]);
+    expect(await deleteExpiredApiKeyPermissions()).toBe(1);
+    expect((await pool.query("SELECT principal_id FROM principal_global_permissions")).rows).toEqual([{ principal_id: removed.body.apiKey.id }]);
+    await removeTeamMember("one", "owner");
+    expect((await pool.query("SELECT * FROM principal_global_permissions")).rows).toEqual([]);
+  });
+  test("deleting a team deletes its keys' global grants, not those of its members' keys in other teams", async () => {
+    await holdGlobal();
+    await create("basic", ["test.global"]);
+    const other = await create("basic", ["test.global"], undefined, "two");
+    await deleteTeam("one");
+    expect((await pool.query("SELECT principal_id FROM principal_global_permissions")).rows).toEqual([{ principal_id: other.body.apiKey.id }]);
+  });
+  test("a key issued for a team's signed assertion gets no global permission", async () => {
+    await holdGlobal();
+    const { privateKey, publicKey } = await generateKeyPair("RS256");
+    await pool.query("UPDATE teams SET client_assertion_jwks = $1 WHERE id = 'one'", [
+      JSON.stringify({ keys: [{ ...(await exportJWK(publicKey)), alg: "RS256" }] }),
+    ]);
+    const assertion = await new SignJWT({ team_id: "one", user_id: "owner" })
+      .setProtectedHeader({ alg: "RS256" })
+      .setAudience(`${process.env.BASE_URL}/api/core/oauth2/token`)
+      .setExpirationTime("10m")
+      .setIssuer("one")
+      .setSubject("one")
+      .sign(privateKey);
+    const response = await core.request("/oauth2/token", {
+      body: new URLSearchParams({ assertion, grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer" }),
+      method: "POST",
+    });
+    expect(response.status).toBe(200);
+    const headers = { Authorization: `Bearer ${((await response.json()) as any).access_token}` };
+    expect(await read(headers)).toBe(200);
+    expect(await readGlobal(headers)).toBe(403);
+  });
+  test("the migration gives existing keys their owner's global permissions, expired keys none", async () => {
+    await pool.query("DROP TABLE principal_global_permissions");
+    await holdGlobal();
+    // No package registers it any more, so the key doesn't list it
+    await pool.query("INSERT INTO user_global_permissions (user_id, permission_id) VALUES ('owner', 'test.retired')");
+    await pool.query(`INSERT INTO api_keys (id, name, user_id, team_id, type, secret_hash, expires_at) VALUES
+      ('legacy_basic', 'Legacy basic', 'owner', 'one', 'basic', $1, NULL),
+      ('legacy_jwt', 'Legacy JWT', 'owner', 'one', 'jwt', '', now() AT TIME ZONE 'UTC' + interval '1 hour'),
+      ('legacy_expired', 'Legacy expired', 'owner', 'one', 'jwt', '', now() AT TIME ZONE 'UTC' - interval '1 hour'),
+      ('legacy_other', 'Legacy other', 'other', 'one', 'basic', 'unused', NULL)`,
+      [await bcrypt.hash("legacy-secret", 4)]);
+    await pool.query(await readFile(globalMigration, "utf8"));
+    const { rows } = await pool.query("SELECT principal_id, permission_id FROM principal_global_permissions ORDER BY principal_id, permission_id");
+    expect(rows).toEqual([
+      { permission_id: "test.global", principal_id: "legacy_basic" },
+      { permission_id: "test.retired", principal_id: "legacy_basic" },
+      { permission_id: "test.global", principal_id: "legacy_jwt" },
+      { permission_id: "test.retired", principal_id: "legacy_jwt" },
+    ]);
+    expect(await readGlobal({ Authorization: `Basic ${btoa("legacy_basic:legacy-secret")}` })).toBe(200);
+    expect(await getApiKeyPermissionIds("legacy_basic")).toEqual(["test.global"]);
+  });
+});
+
 // Every team route Core mounts, with the permission it requires
 const TEAM_ROUTE_PERMISSIONS: Record<string, string> = {
   "DELETE /:teamId/api-keys/:apiKeyId": "core.api_keys.delete",
@@ -471,7 +626,7 @@ const TEAM_ROUTE_PERMISSIONS: Record<string, string> = {
 
 describe("Core team routes", () => {
   beforeEach(async () => {
-    await pool.query("TRUNCATE users, teams, principal_permissions CASCADE");
+    await pool.query("TRUNCATE users, teams, principal_global_permissions, principal_permissions CASCADE");
     await seed();
   });
   test("the table lists every team route Core mounts", () => {
@@ -499,9 +654,9 @@ describe("Core team routes", () => {
     const { rows } = await pool.query("SELECT permission_id FROM user_permissions WHERE team_id = $1 ORDER BY permission_id", [team.id]);
     expect(rows.map((row) => row.permission_id)).toEqual([...CORE_MEMBER_PERMISSIONS, "core.team.manage"].toSorted());
   });
-  test("an admin can put every team permission on a key", async () => {
+  test("an admin can put every team and global permission on a key", async () => {
     const response = await app.request("/one/api-keys/available-permissions", { headers: await cookie("admin") });
     const ids = ((await response.json()) as any).permissions.map((permission: any) => permission.id);
-    expect(ids).toEqual([...CORE_MEMBER_PERMISSIONS, "core.team.manage", "test.other", "test.read", "test.write"].toSorted());
+    expect(ids).toEqual([...CORE_MEMBER_PERMISSIONS, "core.team.manage", "test.global", "test.other", "test.read", "test.write"].toSorted());
   });
 });
