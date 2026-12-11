@@ -45,6 +45,7 @@ import { SidePanel } from "@core/components/side-panel";
 import { DetailItem, DetailList, DetailSection } from "@core/components/detail-list";
 import { FilterTabs } from "@core/components/filter-tabs";
 import { InfoStrip } from "@core/components/info-strip";
+import { CopyIdCell } from "@core/components/data-table/copy-id-cell";
 import { DataTableToolbar } from "@core/components/data-table/toolbar";
 import { DataTablePagination } from "@core/components/data-table/pagination";
 import { useTranslation } from "@core/hooks/use-translation";
@@ -151,9 +152,13 @@ export default function Page() {
           >
             {row.original.name || t`N/A`}
           </Link>
-          <span className="font-mono text-xs text-muted-foreground" title={row.original.id}>
-            {shortenId(row.original.id)}
-          </span>
+          <CopyIdCell
+            value={row.original.id}
+            display={shortenId(row.original.id)}
+            label={t`Copy key ID`}
+            message={t`Key ID copied to clipboard`}
+            className="self-start text-muted-foreground"
+          />
         </div>
       ),
     },
