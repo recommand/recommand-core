@@ -59,11 +59,6 @@ import type { Team } from "@core/data/teams";
 const VIEWS = ["active", "expired"] as const;
 type View = (typeof VIEWS)[number];
 
-/** Shortens a key ID for the list, such as `key_01J8Q1…4f2a`. */
-function shortenId(id: string) {
-  return id.length > 18 ? `${id.slice(0, 10)}…${id.slice(-4)}` : id;
-}
-
 const matchesNameOrId: FilterFn<ApiKeyWithPermissions> = (row, _columnId, value) => {
   const query = String(value ?? "").trim().toLowerCase();
   if (!query) return true;
@@ -155,7 +150,6 @@ export default function Page() {
           </Link>
           <CopyIdCell
             value={row.original.id}
-            display={shortenId(row.original.id)}
             label={t`Copy key ID`}
             message={t`Key ID copied to clipboard`}
             className="self-start text-xs text-muted-foreground"

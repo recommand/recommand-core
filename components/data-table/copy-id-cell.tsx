@@ -1,4 +1,5 @@
 import { toast } from "@core/components/ui/sonner";
+import { shortenId } from "@core/lib/shorten-id";
 import { cn } from "@core/lib/utils";
 import { Copy } from "lucide-react";
 
@@ -8,13 +9,13 @@ import { Copy } from "lucide-react";
  */
 export function CopyIdCell({
   value,
-  display = value,
+  display = shortenId(value),
   label,
   message,
   className,
 }: {
   value: string;
-  /** What the cell shows, such as a shortened ID; the full value is copied. */
+  /** What the cell shows; defaults to a shortened ID while the full value is copied. */
   display?: string;
   /** Names the action, such as "Copy company ID". */
   label: string;
