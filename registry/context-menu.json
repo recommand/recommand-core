@@ -1,0 +1,19 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "context-menu",
+  "type": "registry:ui",
+  "dependencies": [
+    "@base-ui/react@^1.9.0"
+  ],
+  "registryDependencies": [
+    "@recommand/dropdown-menu",
+    "@recommand/theme"
+  ],
+  "files": [
+    {
+      "path": "ui/context-menu.tsx",
+      "type": "registry:ui",
+      "content": "import { ContextMenu as ContextMenuPrimitive } from '@base-ui/react/context-menu';\nimport { DropdownMenuContent } from '@/components/ui/dropdown-menu';\nimport type * as React from 'react';\n\n/**\n * A menu that opens at the pointer on right click or long press. Its popup is\n * `ContextMenuContent`; for its items, groups, labels, separators and\n * submenus use the `DropdownMenu*` parts, which it shares.\n */\nfunction ContextMenu({ ...props }: ContextMenuPrimitive.Root.Props) {\n  return <ContextMenuPrimitive.Root data-slot=\"context-menu\" {...props} />;\n}\n\n/** The area that opens the menu. Renders a `<div>` unless `render` is given. */\nfunction ContextMenuTrigger({ ...props }: ContextMenuPrimitive.Trigger.Props) {\n  return <ContextMenuPrimitive.Trigger data-slot=\"context-menu-trigger\" {...props} />;\n}\n\nfunction ContextMenuContent({\n  align = 'start',\n  side = 'bottom',\n  sideOffset = 0,\n  ...props\n}: React.ComponentProps<typeof DropdownMenuContent>) {\n  return (\n    <DropdownMenuContent\n      data-slot=\"context-menu-content\"\n      align={align}\n      side={side}\n      sideOffset={sideOffset}\n      {...props}\n    />\n  );\n}\n\nexport { ContextMenu, ContextMenuContent, ContextMenuTrigger };\n"
+    }
+  ]
+}
