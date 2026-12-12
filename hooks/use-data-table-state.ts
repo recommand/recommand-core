@@ -23,8 +23,9 @@ interface UseDataTableStateOptions {
   defaultColumnFilters?: ColumnFiltersState;
   /**
    * The column filters kept in the URL, by column ID, so a filtered list can be
-   * shared, reloaded and reached again with the back button. Each chosen value
-   * is a parameter of its own, such as `?status=failed` or
+   * shared and reloaded. A change replaces the current history entry rather
+   * than adding one, so the back button does not undo it. Each chosen value is
+   * a parameter of its own, such as `?status=failed` or
    * `?companyId=c_1&companyId=c_2`, and the filter's value is the list of them.
    * Other column filters last as long as the page.
    */
@@ -203,6 +204,7 @@ export function useDataTableState(options: UseDataTableStateOptions) {
       const next = typeof updater === "function" ? updater(current) : updater;
 
       const nextLocal = next.filter((filter) => !urlFilterIds.includes(filter.id));
+      const isLocalChanged = JSON.stringify(nextLocal) !== JSON.stringify(localColumnFiltersRef.current);
       localColumnFiltersRef.current = nextLocal;
       setLocalColumnFiltersState(nextLocal);
 
@@ -212,7 +214,12 @@ export function useDataTableState(options: UseDataTableStateOptions) {
         if (!urlFilterIds.includes(filter.id)) continue;
         for (const value of filterValues(filter.value)) nextParams.append(filter.id, value);
       }
-      if (urlFilterSignature(nextParams, urlFilterIds) === urlFilterSignature(currentParams, urlFilterIds)) return;
+      const isUrlChanged =
+        urlFilterSignature(nextParams, urlFilterIds) !== urlFilterSignature(currentParams, urlFilterIds);
+      if (!isUrlChanged && !isLocalChanged) {
+        return;
+      }
+
       updateSearchParams((params) => {
         for (const id of urlFilterIds) params.delete(id);
         for (const id of urlFilterIds) for (const value of nextParams.getAll(id)) params.append(id, value);
