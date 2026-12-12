@@ -4,6 +4,7 @@ import { useTranslation } from '@core/hooks/use-translation';
 import type { Table } from '@tanstack/react-table';
 import { X } from 'lucide-react';
 import React from 'react';
+import { DataTableDateRangeFilter } from './date-range-filter';
 import { DataTableFacetedFilter } from './faceted-filter';
 import { useThrottledInput } from './use-throttled-input';
 import { DataTableViewOptions } from './view-options';
@@ -19,6 +20,11 @@ export interface FilterConfig<TData> {
   }[];
   /** The options exclude each other: choosing one replaces the one chosen before. */
   single?: boolean;
+  /**
+   * A date filter: besides the `options`, a range of days can be picked on a
+   * calendar, kept as `2026-12-01..2026-12-10` (see `@core/lib/custom-date-range`).
+   */
+  customDateRange?: boolean;
   component?: React.ReactNode; // To render custom filter components
 }
 
@@ -100,6 +106,16 @@ export function DataTableToolbar<TData>({
               <React.Fragment key={filterConfig.id as string}>
                 {filterConfig.component}
               </React.Fragment>
+            );
+          }
+          if (filterConfig.customDateRange) {
+            return (
+              <DataTableDateRangeFilter
+                key={filterConfig.id as string}
+                column={table.getColumn(filterConfig.id as string)}
+                title={filterConfig.title}
+                options={filterConfig.options ?? []}
+              />
             );
           }
           if (filterConfig.options) {
