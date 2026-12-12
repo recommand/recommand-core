@@ -2,6 +2,8 @@ import { Sheet, SheetContent } from '@core/components/ui/sheet';
 import { useIsLargeScreen } from '@core/hooks/use-media-query';
 import { type UnsavedChangesPrompt, useUnsavedChanges } from '@core/hooks/use-unsaved-changes';
 import { isInteractiveTarget } from '@core/lib/dom';
+import type { ShownUnder } from '@core/lib/panel-filters';
+import { panelAfterListChange } from '@core/lib/panel-filters';
 import { cn } from '@core/lib/utils';
 import {
   type HTMLAttributes,
@@ -52,11 +54,19 @@ export interface EntityPanelOptions {
   fullPageHref?: (id: string) => string;
   /**
    * The IDs of the rows the list shows once its search and filters apply, or
-   * null while it loads. When the open item is no longer among them, the
-   * panel closes, unless it has unsaved changes. IDs that are not rows, such
-   * as `new` for a form to create one, can be listed to keep them open.
+   * null while it loads. When a change of `filters` leaves the open item out
+   * of them, the panel closes, unless it has unsaved changes. An item that is
+   * only not on the page shown, such as one opened from a link, stays open.
+   * IDs that are not rows, such as `new` for a form to create one, can be
+   * listed to keep them open.
    */
   visibleIds?: readonly string[] | null;
+  /**
+   * The search and filters `visibleIds` were found with, in a form that is the
+   * same for the same filters, such as their JSON. A list that loads them
+   * passes the filters of the rows it has, not of the rows it is loading.
+   */
+  filters?: string;
 }
 
 export interface EntityPanelRowProps extends HTMLAttributes<HTMLElement> {
@@ -118,6 +128,7 @@ export function useEntityPanel({
   dirtyPrompt,
   fullPageHref,
   visibleIds = null,
+  filters,
 }: EntityPanelOptions): EntityPanelController {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
@@ -232,17 +243,20 @@ export function useEntityPanel({
   // panel, which would otherwise show an item the list no longer has. The
   // entry is replaced rather than stepped back from, as the list's own state
   // may have changed since.
-  const isHidden = visibleIds !== null && openId !== null && !visibleIds.includes(openId);
-  const closingHidden = useRef<string | null>(null);
+  const visibility =
+    visibleIds === null ? 'loading' : openId !== null && !visibleIds.includes(openId) ? 'hidden' : 'shown';
+  const shownUnder = useRef<ShownUnder | null>(null);
   useEffect(() => {
-    if (!isHidden || openId === null || isDirty || isPromptingRef.current) return;
-    if (closingHidden.current === openId) return;
-    closingHidden.current = openId;
-    runUnguarded(() => setOpenId(null, 'replace'));
-  }, [isHidden, openId, isDirty, runUnguarded, setOpenId]);
-  useEffect(() => {
-    if (openId === null) closingHidden.current = null;
-  }, [openId]);
+    const next = panelAfterListChange(shownUnder.current, { filters, openId, visibility });
+    if (next.close && (isDirty || isPromptingRef.current)) {
+      return;
+    }
+
+    shownUnder.current = next.shownUnder;
+    if (next.close) {
+      runUnguarded(() => setOpenId(null, 'replace'));
+    }
+  }, [filters, isDirty, openId, runUnguarded, setOpenId, visibility]);
 
   // Back to the row the panel was opened from, once the panel is gone. The
   // list may still be showing what it loads, so a row not there yet is looked
