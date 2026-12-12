@@ -97,13 +97,17 @@ const errorResponse = z
 /**
  * A response with an error status, whose body is the error body with the
  * fields of `bodySchema` added, for a route that says more than the messages.
- * A description given to `bodySchema` with `.openapi()` describes the body.
+ * A description given to `bodySchema` with `.openapi()` describes the body, and a
+ * `ref` names it as a component, so clients generated from the document give it
+ * that name.
  */
 export function describeErrorResponse(
   status: number,
   description: string,
   bodySchema: z.ZodObject<any> = z.object({})
 ) {
+  const { description: bodyDescription, ref } = bodySchema._def.zodOpenApi?.openapi ?? {};
+
   return {
     [status]: {
       description,
@@ -112,7 +116,7 @@ export function describeErrorResponse(
           schema: zodResolver(
             errorResponse
               .extend(bodySchema.shape)
-              .openapi({ description: bodySchema._def.zodOpenApi?.openapi?.description })
+              .openapi({ description: bodyDescription, ...(ref ? { ref } : {}) })
           ),
         },
       },

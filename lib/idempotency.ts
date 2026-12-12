@@ -342,11 +342,13 @@ export const describeIdempotentValidationErrorResponse = (description: string) =
     content: {
       "application/json": {
         schema: zodResolver(
-          validationErrorResponse.extend({
-            code: z.enum(["invalid_idempotency_key"]).optional().openapi({
-              description: "Set when the `Idempotency-Key` header isn't a valid key.",
-            }),
-          })
+          validationErrorResponse
+            .extend({
+              code: z.enum(["invalid_idempotency_key"]).optional().openapi({
+                description: "Set when the `Idempotency-Key` header isn't a valid key.",
+              }),
+            })
+            .openapi({ ref: "IdempotentValidationErrorResponse" })
         ),
       },
     },
@@ -355,13 +357,15 @@ export const describeIdempotentValidationErrorResponse = (description: string) =
   },
 });
 
-const idempotencyFailureResponse = z.object({
-  code: z
-    .enum(["idempotency_in_progress", "idempotency_outcome_unknown"])
-    .openapi({
-      description: "Why the request was refused.",
-    }),
-});
+const idempotencyFailureResponse = z
+  .object({
+    code: z
+      .enum(["idempotency_in_progress", "idempotency_outcome_unknown"])
+      .openapi({
+        description: "Why the request was refused.",
+      }),
+  })
+  .openapi({ ref: "IdempotencyErrorResponse" });
 
 /** The `409` an idempotent route answers, with its `Retry-After`. */
 export const describeIdempotencyConflictResponse = () => {
@@ -399,17 +403,22 @@ export const describeIdempotentUnprocessableResponse = (
   description: string,
   bodySchema: z.AnyZodObject = z.object({})
 ) => {
+  // `extend` drops the `ref` that names the body
+  const { description: bodyDescription, ref } = bodySchema._def.zodOpenApi?.openapi ?? {};
+
   const response = describeErrorResponse(
     422,
     description,
-    bodySchema.extend({
-      code: z
-        .enum(["idempotency_conflict"])
-        .optional()
-        .openapi({
-          description: "Set when the `Idempotency-Key` was already used for a different request.",
-        }),
-    })
+    bodySchema
+      .extend({
+        code: z
+          .enum(["idempotency_conflict"])
+          .optional()
+          .openapi({
+            description: "Set when the `Idempotency-Key` was already used for a different request.",
+          }),
+      })
+      .openapi({ description: bodyDescription, ...(ref ? { ref } : {}) })
   );
 
   return {
