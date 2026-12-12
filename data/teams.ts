@@ -1,12 +1,12 @@
 import { removeTeamFromGrants } from "@core/data/oauth-grants";
-import { completedOnboardingSteps, teamMembers, teams, userPermissions, users } from "@core/db/schema";
+import { apiKeys, completedOnboardingSteps, principalGlobalPermissions, teamMembers, teams, userPermissions, users } from "@core/db/schema";
 import { emitBackendEvent, CORE_BACKEND_EVENTS, type TeamDeletionEvent } from "@core/lib/backend-events";
 import { getTeamCreationPermissions } from "@core/lib/permissions";
 import { CORE_ONBOARDING_STEPS } from "@core/lib/onboarding-steps";
 import { presignUrl, isTeamLogoEnabled } from "@core/lib/s3";
 import { resolveSupportedLanguage, toSupportedLanguage } from "@core/lib/translations-server";
 import { db } from "@recommand/db";
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, inArray } from "drizzle-orm";
 
 export type Team = typeof teams.$inferSelect;
 
@@ -152,6 +152,13 @@ export async function deleteTeam(teamId: string, options: { deletedBy?: string |
   // without a team
   const deletedTeam = await db.transaction(async (tx) => {
     await removeTeamFromGrants(teamId, { executor: tx });
+    // The team's keys go with the team, but their global permissions name no team
+    await tx
+      .delete(principalGlobalPermissions)
+      .where(and(
+        eq(principalGlobalPermissions.principalType, "api_key"),
+        inArray(principalGlobalPermissions.principalId, tx.select({ id: apiKeys.id }).from(apiKeys).where(eq(apiKeys.teamId, teamId)))
+      ));
 
     return tx.delete(teams).where(eq(teams.id, teamId));
   });
