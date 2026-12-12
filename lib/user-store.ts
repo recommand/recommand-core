@@ -6,7 +6,7 @@ import type { UserWithoutPassword } from "@core/data/users";
 import type { Team } from "@core/data/teams";
 import type { CompletedOnboardingStep } from "@core/data/onboarding";
 import { preferredLanguageHeaders } from "@core/lib/preferred-language";
-import { redirectIfSessionExpired } from "@core/lib/auth-session-expiry";
+import { redirectIfSessionExpired, rememberSignOut } from "@core/lib/auth-session-expiry";
 
 type MinimalCompletedOnboardingStep = Pick<
   CompletedOnboardingStep,
@@ -129,6 +129,7 @@ export const useUserStore = create<UserState>((set, get) => ({
       const userData = await userRes.json();
       if (userData.success && userData.data) {
         const transformedUser = transformUserData(userData.data);
+        rememberSignOut(false);
 
         set({
           user: transformedUser,
@@ -217,6 +218,7 @@ export const useUserStore = create<UserState>((set, get) => ({
   logout: async () => {
     try {
       set({ isLoading: true, error: null });
+      rememberSignOut(true);
       const res = await client.auth.logout.$post();
       const response = await res.json();
 
@@ -238,6 +240,7 @@ export const useUserStore = create<UserState>((set, get) => ({
         throw new Error(stringifyActionFailure(response.errors));
       }
     } catch (error) {
+      rememberSignOut(false);
       set({
         error: error instanceof Error ? error.message : "An error occurred",
         isLoading: false,
