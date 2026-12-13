@@ -66,10 +66,17 @@ export function presignUrl(
   });
 }
 
+export type DownloadOptions = {
+  timeoutMs?: number;
+  /** Stops the download when it aborts, for example when the client that asked for the file has gone. The download then rejects with the signal's reason. */
+  signal?: AbortSignal;
+};
+
 async function fetchFile(
   key: string,
-  options?: { timeoutMs?: number }
+  options?: DownloadOptions
 ) {
+  options?.signal?.throwIfAborted();
   const controller = new AbortController();
   const timeoutMs = options?.timeoutMs;
   const timer =
@@ -80,7 +87,11 @@ async function fetchFile(
   try {
     const response = await fetch(
       presignUrl(key, { expiresIn: 60, method: "GET" }),
-      { signal: controller.signal }
+      {
+        signal: options?.signal
+          ? AbortSignal.any([controller.signal, options.signal])
+          : controller.signal,
+      }
     );
 
     if (!response.ok) {
@@ -89,6 +100,9 @@ async function fetchFile(
 
     return response;
   } catch (error) {
+    if (options?.signal?.aborted) {
+      throw options.signal.reason;
+    }
     if (error instanceof Error && error.name === "AbortError") {
       throw new Error(`Download ${key} timed out after ${timeoutMs}ms`);
     }
@@ -100,14 +114,14 @@ async function fetchFile(
 
 export async function downloadTextFile(
   key: string,
-  options?: { timeoutMs?: number }
+  options?: DownloadOptions
 ) {
   return await (await fetchFile(key, options)).text();
 }
 
 export async function downloadBinaryFile(
   key: string,
-  options?: { timeoutMs?: number }
+  options?: DownloadOptions
 ) {
   return Buffer.from(await (await fetchFile(key, options)).arrayBuffer());
 }
