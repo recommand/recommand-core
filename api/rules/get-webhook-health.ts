@@ -28,7 +28,7 @@ const failingWebhookResponse = z
   })
   .openapi({ ref: "FailingWebhook" });
 
-const webhookHealthResponse = z
+export const webhookHealthResponse = z
   .object({
     webhooks: z.number().openapi({ description: "The webhook actions of the team's enabled rules." }),
     failing: z.array(failingWebhookResponse).openapi({
