@@ -18,7 +18,7 @@ export type ActorPrincipal =
   | { type: "user"; userId: string }
   | { apiKeyId: string; ownerIsAdmin: boolean; ownerUserId: string; teamId: string; type: "api_key" }
   // `permissionIds`: what the grant holds in the team, when the request already loaded it
-  | { grantId: string; permissionIds?: string[]; type: "oauth_grant"; userId: string };
+  | { globalPermissionIds?: string[]; grantId: string; permissionIds?: string[]; type: "oauth_grant"; userId: string };
 
 export const hasPrincipalPermission = async (
   principal: ActorPrincipal,
@@ -101,17 +101,28 @@ export const listPrincipalTeamPermissionIds = async (principal: ActorPrincipal, 
 };
 
 /**
- * Whether a principal holds a global permission. An API key holds one it was given
- * while its owner still holds it, as for team permissions. An OAuth grant never
- * does: no client can be granted a global permission.
+ * Whether a principal holds a global permission. An API key or first-party OAuth
+ * grant holds one it was given while its owner/user still holds it, as for team
+ * permissions.
  */
 export const hasPrincipalGlobalPermission = async (principal: ActorPrincipal, permissionId: string): Promise<boolean> => {
   if (principal.type === "user") {
     return hasGlobalPermission(principal.userId, permissionId);
   }
 
-  if (principal.type === "oauth_grant" || getRegisteredPermission(permissionId)?.scope !== "global") {
+  if (getRegisteredPermission(permissionId)?.scope !== "global") {
     return false;
+  }
+
+  if (principal.type === "oauth_grant") {
+    const granted = principal.globalPermissionIds
+      ? principal.globalPermissionIds.includes(permissionId)
+      : (await listPrincipalGlobalPermissionIds("oauth_grant", principal.grantId)).includes(permissionId);
+    if (!granted) {
+      return false;
+    }
+
+    return hasGlobalPermission(principal.userId, permissionId);
   }
 
   if (!(await listPrincipalGlobalPermissionIds("api_key", principal.apiKeyId)).includes(permissionId)) {

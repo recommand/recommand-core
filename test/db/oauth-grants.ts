@@ -4,8 +4,8 @@ import { pool, useTestDatabase } from "./harness";
 // Resetting a password goes through `api/auth`, which needs a signing key for sessions
 process.env.JWT_SECRET = "oauth-grants-test-only-signing-key";
 const { registerPermission } = await import("../../lib/permissions");
-const { hasPrincipalPermission } = await import("../../data/principal-permissions");
-const { createGrant, deleteGrant, findGrant, listGrantPermissionIds } = await import("../../data/oauth-grants");
+const { hasPrincipalGlobalPermission, hasPrincipalPermission } = await import("../../data/principal-permissions");
+const { createGrant, deleteGrant, findGrant, listGrantGlobalPermissionIds, listGrantPermissionIds } = await import("../../data/oauth-grants");
 const { findClient } = await import("../../data/oauth-clients");
 const { addTeamMember, removeTeamMember } = await import("../../data/team-members");
 const { deleteTeam } = await import("../../data/teams");
@@ -19,7 +19,7 @@ registerPermission({ delegation: "all", id: "test.global", name: "Global", prere
 
 useTestDatabase();
 beforeEach(async () => {
-  await pool.query("TRUNCATE users, teams, oauth_clients, principal_permissions CASCADE");
+  await pool.query("TRUNCATE users, teams, oauth_clients, principal_permissions, principal_global_permissions CASCADE");
   await pool.query(`INSERT INTO users (id, email, password_hash, is_admin) VALUES
     ('member', 'member@example.com', 'unused', false),
     ('admin', 'admin@example.com', 'unused', true)`);
@@ -31,7 +31,8 @@ beforeEach(async () => {
     ('admin', 'one', 'test.read')`);
   await pool.query(`INSERT INTO oauth_clients (id, kind, allowed_permissions, grant_types, redirect_uris, token_endpoint_auth_method) VALUES
     ('dcr_any', 'dynamic', NULL, '{authorization_code}', '{https://app.example.com/callback}', 'none'),
-    ('dcr_read', 'dynamic', '{test.read}', '{authorization_code}', '{https://app.example.com/callback}', 'none')`);
+    ('dcr_read', 'dynamic', '{test.read}', '{authorization_code}', '{https://app.example.com/callback}', 'none'),
+    ('first_party_cli', 'first_party', '{test.global}', '{authorization_code,refresh_token}', '{http://127.0.0.1/callback}', 'none')`);
 });
 
 const grantFor = async (userId: string, teamIds: string[], permissionIds: string[], clientId = "dcr_any") => {
@@ -76,6 +77,18 @@ describe("creating a grant", () => {
     await expect(grantFor("admin", ["two"], ["test.read"])).rejects.toThrow("Nothing can be granted");
     const { permissionIdsByTeam } = await grantFor("admin", ["one"], ["test.read", "test.write"]);
     expect(permissionIdsByTeam).toEqual(new Map([["one", ["test.read"]]]));
+  });
+
+  test("grants global permissions to a first-party client without needing a team", async () => {
+    await expect(grantFor("member", [], ["test.global"], "first_party_cli")).rejects.toThrow("Nothing can be granted");
+    const { grant, globalPermissionIds, permissionIdsByTeam } = await grantFor("admin", [], ["test.global"], "first_party_cli");
+    expect(globalPermissionIds).toEqual(["test.global"]);
+    expect(permissionIdsByTeam).toEqual(new Map());
+    expect(await listGrantGlobalPermissionIds(grant.id)).toEqual(["test.global"]);
+    expect(await hasPrincipalGlobalPermission({ grantId: grant.id, type: "oauth_grant", userId: "admin" }, "test.global")).toBe(true);
+
+    expect(await deleteGrant(grant.id)).toBe(true);
+    expect(await listGrantGlobalPermissionIds(grant.id)).toEqual([]);
   });
 });
 

@@ -11,7 +11,7 @@ import { hasPrincipalPermission } from "@core/data/principal-permissions";
 import { describeErrorResponse, insufficientPermission, insufficientPermissionBody } from "@core/lib/api-docs";
 import { verifySession } from "../session";
 import { audit } from "@core/lib/audit";
-import { setBearerChallenge } from "@core/lib/oauth/bearer";
+import { presentsBearerToken, setBearerChallenge } from "@core/lib/oauth/bearer";
 import { getDelegablePermission } from "@core/lib/permissions";
 import { hasRequestGlobalPermission } from "@core/lib/permissions/request-global-permission";
 
@@ -133,7 +133,7 @@ export const lastTeamManagerFailure = (message: string) => ({
   code: "last_team_manager" as const,
 });
 
-/** Lets the request through when its user, or the API key it authenticated with, holds the global permission. */
+/** Lets the request through when its user, API key, or first-party OAuth grant holds the global permission. */
 export function requireGlobalPermission(permissionId: string) {
   return createMiddleware<AuthenticatedUserContext>(async (c, next) => {
     const session = await verifySession(c);
@@ -146,11 +146,13 @@ export function requireGlobalPermission(permissionId: string) {
         objectId: permissionId,
         reasonCode: "unauthenticated",
       });
+      setBearerChallenge(c, presentsBearerToken(c) ? { error: "invalid_token" } : {});
       return c.json(actionFailure("Unauthorized"), 401);
     }
 
-    // No OAuth client can be granted a global permission
-    if (c.get("grant")) {
+    const grant = c.get("grant");
+    // Only a first-party OAuth grant with global permissions can use a global route
+    if (grant && grant.globalPermissionIds.length === 0) {
       return refuseOAuthToken(c);
     }
 

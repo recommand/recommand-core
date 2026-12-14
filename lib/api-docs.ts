@@ -14,6 +14,14 @@ export const booleanQuerySchema = z.preprocess(
   z.boolean()
 );
 
+/** Whether a permission applies in a team or across the platform. */
+export const permissionScopeSchema = z
+  .enum(["global", "team"])
+  .openapi({
+    description: "Whether the permission applies in a team, or across the platform.",
+    ref: "PermissionScope",
+  });
+
 /** The page a list endpoint returns alongside its items. */
 export const paginationResponse = z
   .object({

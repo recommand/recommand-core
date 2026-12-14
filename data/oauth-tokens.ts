@@ -7,7 +7,7 @@ import { decodeProtectedHeader, jwtVerify, SignJWT } from "jose";
 import { createHash, randomBytes } from "node:crypto";
 import { ulid } from "ulid";
 import type { OAuthGrant } from "./oauth-grants";
-import { deleteGrant, findGrant, listGrantPermissionIds, recordGrantUse } from "./oauth-grants";
+import { deleteGrant, findGrant, listGrantGlobalPermissionIds, listGrantPermissionIds, recordGrantUse } from "./oauth-grants";
 
 const ACCESS_TOKEN_LIFETIME_SECONDS = 60 * 60;
 const REFRESH_TOKEN_LIFETIME = 30 * 24 * 60 * 60 * 1_000;
@@ -45,8 +45,11 @@ const signAccessToken = async (grantId: string, resources: string[], expiresAt: 
     return null;
   }
 
-  const permissionIdsByTeam = await listGrantPermissionIds(grant.id);
-  const permissionIds = [...new Set([...permissionIdsByTeam.values()].flat())];
+  const [permissionIdsByTeam, globalPermissionIds] = await Promise.all([
+    listGrantPermissionIds(grant.id),
+    listGrantGlobalPermissionIds(grant.id),
+  ]);
+  const permissionIds = [...new Set([...[...permissionIdsByTeam.values()].flat(), ...globalPermissionIds])];
   // A JWT bearer grant covers the one team whose key signed the assertion
   const clientId = grant.clientId ?? [...permissionIdsByTeam.keys()][0];
   const { key, kid } = await getSigningKey();
@@ -154,6 +157,7 @@ export const isOAuthAccessToken = (token: string) => {
 };
 
 export type VerifiedAccessToken = {
+  globalPermissionIds: string[];
   grant: OAuthGrant;
   permissionIdsByTeam: Map<string, string[]>;
   resources: string[];
@@ -181,7 +185,12 @@ export const verifyAccessToken = async (token: string): Promise<VerifiedAccessTo
   }
 
   const [stored] = await db
-    .select({ grant: oauthGrants, resources: oauthAccessTokens.resources })
+    .select({
+      clientAllowedPermissions: oauthClients.allowedPermissions,
+      clientKind: oauthClients.kind,
+      grant: oauthGrants,
+      resources: oauthAccessTokens.resources,
+    })
     .from(oauthAccessTokens)
     .innerJoin(oauthGrants, eq(oauthGrants.id, oauthAccessTokens.grantId))
     // A disabled client's tokens stop working at once
@@ -198,7 +207,18 @@ export const verifyAccessToken = async (token: string): Promise<VerifiedAccessTo
     return null;
   }
 
-  return { grant: stored.grant, permissionIdsByTeam: await listGrantPermissionIds(stored.grant.id), resources: stored.resources };
+  const [permissionIdsByTeam, storedGlobalPermissionIds] = await Promise.all([
+    listGrantPermissionIds(stored.grant.id),
+    stored.clientKind === "first_party" && stored.clientAllowedPermissions !== null
+      ? listGrantGlobalPermissionIds(stored.grant.id)
+      : Promise.resolve([]),
+  ]);
+  const globalPermissionIds =
+    stored.clientKind === "first_party" && stored.clientAllowedPermissions !== null
+      ? storedGlobalPermissionIds.filter((permissionId) => stored.clientAllowedPermissions!.includes(permissionId))
+      : [];
+
+  return { globalPermissionIds, grant: stored.grant, permissionIdsByTeam, resources: stored.resources };
 };
 
 export type RefreshResult =

@@ -11,6 +11,7 @@ import type { Session } from "../session";
 export type RequestGrant = {
   // Null for a token from the JWT bearer flow
   clientId: string | null;
+  globalPermissionIds: string[];
   id: string;
   permissionIdsByTeam: Map<string, string[]>;
 };
@@ -76,7 +77,12 @@ export const verifyOAuthAccessToken = async (c: Context): Promise<Session | null
 
   return {
     apiKey: null,
-    grant: { clientId: verified.grant.clientId, id: verified.grant.id, permissionIdsByTeam: verified.permissionIdsByTeam },
+    grant: {
+      clientId: verified.grant.clientId,
+      globalPermissionIds: verified.globalPermissionIds,
+      id: verified.grant.id,
+      permissionIdsByTeam: verified.permissionIdsByTeam,
+    },
     isAdmin: false,
     language: user.language ?? "en",
     teamId: null,

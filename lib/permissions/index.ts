@@ -66,6 +66,48 @@ export const getDelegablePermissions = (): Permission[] =>
 export const getDelegablePermission = (permissionId: string): Permission | null =>
   getDelegablePermissions().find((permission) => permission.id === permissionId) ?? null;
 
+export type OAuthPermissionClient = {
+  allowedPermissions: string[] | null;
+  kind: "dynamic" | "first_party";
+};
+
+/**
+ * Whether an OAuth client can be granted `permissionId`. Dynamic clients can
+ * only be granted delegable team permissions; first-party clients can also be
+ * granted global permissions that their `allowedPermissions` explicitly lists.
+ */
+export const getClientGrantablePermission = (
+  permissionId: string,
+  client: OAuthPermissionClient
+): Permission | null => {
+  if (client.allowedPermissions !== null && !client.allowedPermissions.includes(permissionId)) {
+    return null;
+  }
+
+  const permission = getRegisteredPermission(permissionId);
+  if (!permission) {
+    return null;
+  }
+
+  if (permission.scope === "global") {
+    return client.kind === "first_party" && client.allowedPermissions !== null ? permission : null;
+  }
+
+  return permission.delegation !== "never" ? permission : null;
+};
+
+/** The permissions an OAuth client can be granted when it omits `scope`. */
+export const getClientGrantablePermissions = (client: OAuthPermissionClient): Permission[] => {
+  const candidates =
+    client.kind === "first_party" && client.allowedPermissions !== null
+      ? client.allowedPermissions
+          .map((permissionId) => getClientGrantablePermission(permissionId, client))
+          .filter((permission): permission is Permission => permission !== null)
+      : getDelegablePermissions().filter((permission) => getClientGrantablePermission(permission.id, client) !== null);
+
+  return candidates;
+};
+
 export function registerPermission(permission: Permission) {
   registeredPermissions[permission.id] = {
     scope: "team",

@@ -1,8 +1,8 @@
 import { createAuthorizationCode } from "@core/data/oauth-authorization-codes";
 import { findClient } from "@core/data/oauth-clients";
-import { listMemberTeamPermissionIds } from "@core/data/permissions";
+import { listMemberTeamPermissionIds, listOwnerGlobalPermissionIds } from "@core/data/permissions";
 import { getUserTeams } from "@core/data/teams";
-import { describeErrorResponse, describeSuccessResponse, describeValidationErrorResponse } from "@core/lib/api-docs";
+import { describeErrorResponse, describeSuccessResponse, describeValidationErrorResponse, permissionScopeSchema } from "@core/lib/api-docs";
 import { audit } from "@core/lib/audit";
 import type { AuthenticatedUserContext } from "@core/lib/auth-middleware";
 import { requireAuth } from "@core/lib/auth-middleware";
@@ -11,7 +11,7 @@ import { buildRedirect, parseAuthorizationRequest } from "@core/lib/oauth/author
 import { isLoopbackRedirectUri } from "@core/lib/oauth/redirect-uri";
 import { apiResource, mcpResource } from "@core/lib/oauth/resource";
 import { permissionDelegationSchema } from "./responses";
-import { getDelegablePermission } from "@core/lib/permissions";
+import { getRegisteredPermission } from "@core/lib/permissions";
 import { rateLimit, withRateLimitHeaders } from "@core/lib/rate-limit";
 import { withTranslation } from "@core/lib/translation-middleware";
 import type { TranslationFunction } from "@core/lib/translations";
@@ -42,6 +42,7 @@ const parametersSchema = z.object({
 
 const consentClientSchema = z
   .object({
+    firstParty: z.boolean().openapi({ description: "Whether this is a first-party app." }),
     host: z.string().nullable().openapi({ description: "The host of the client's metadata document, which identifies it; null for a registered client." }),
     name: z.string().nullable(),
     uri: z.string().nullable().openapi({ description: "The client's home page, as its metadata gives it." }),
@@ -55,6 +56,7 @@ const consentPermissionSchema = z
     id: z.string(),
     name: z.string(),
     resource: z.string().nullable(),
+    scope: permissionScopeSchema,
   })
   .openapi({ ref: "OAuthConsentPermission" });
 
@@ -91,8 +93,12 @@ const requireWebAppSignIn = createMiddleware<AuthenticatedUserContext & { Variab
   c.get("authenticationMethod") === "cookie" ? next() : c.json(actionFailure({ login: [c.get("t")`Sign in again to continue`] }), 401)
 );
 
-// Per team the user is a member of, the requested permissions they hold there
-const listTeamChoices = async (userId: string, request: AuthorizationRequest) => {
+// Per team the user is a member of, the requested team permissions they hold there
+const listTeamChoices = async (userId: string, teamPermissionIds: string[]) => {
+  if (teamPermissionIds.length === 0) {
+    return [];
+  }
+
   const teams = await getUserTeams(userId);
 
   return Promise.all(
@@ -102,11 +108,26 @@ const listTeamChoices = async (userId: string, request: AuthorizationRequest) =>
       return {
         id: team.id,
         name: team.name,
-        permissionIds: request.permissionIds.filter((permissionId) => held.has(permissionId)),
+        permissionIds: teamPermissionIds.filter((permissionId) => held.has(permissionId)),
       };
     })
   );
 };
+
+const listGlobalChoices = async (userId: string, globalPermissionIds: string[]) => {
+  if (globalPermissionIds.length === 0) {
+    return [];
+  }
+
+  const held = new Set(await listOwnerGlobalPermissionIds(userId));
+
+  return globalPermissionIds.filter((permissionId) => held.has(permissionId));
+};
+
+const splitRequestedPermissions = (request: AuthorizationRequest) => ({
+  globalPermissionIds: request.permissionIds.filter((permissionId) => getRegisteredPermission(permissionId)?.scope === "global"),
+  teamPermissionIds: request.permissionIds.filter((permissionId) => getRegisteredPermission(permissionId)?.scope === "team"),
+});
 
 const redirectWithError = (result: { description: string; error: string; redirectUri: string; state: string | null }) =>
   buildRedirect(result.redirectUri, {
@@ -154,11 +175,21 @@ const _getAuthorization = server.get(
     }
 
     const { request } = result;
+    const requested = splitRequestedPermissions(request);
+    const [teams, heldGlobalPermissionIds] = await Promise.all([
+      listTeamChoices(c.get("user").id, requested.teamPermissionIds),
+      listGlobalChoices(c.get("user").id, requested.globalPermissionIds),
+    ]);
+    const heldGlobal = new Set(heldGlobalPermissionIds);
+    const visiblePermissionIds = request.permissionIds.filter(
+      (permissionId) => getRegisteredPermission(permissionId)?.scope !== "global" || heldGlobal.has(permissionId)
+    );
 
     return c.json(
       actionSuccess({
         consent: {
           client: {
+            firstParty: request.client.kind === "first_party",
             host: URL.canParse(request.client.id) ? new URL(request.client.id).host : null,
             name: request.client.name,
             uri: request.client.clientUri,
@@ -170,20 +201,21 @@ const _getAuthorization = server.get(
           ],
           // Any program on the user's computer can listen on a local port and claim to be the client
           isLoopbackRedirect: isLoopbackRedirectUri(request.redirectUri),
-          permissions: request.permissionIds.map((permissionId) => {
-            const permission = getDelegablePermission(permissionId)!;
+          permissions: visiblePermissionIds.map((permissionId) => {
+            const permission = getRegisteredPermission(permissionId)!;
 
             return {
               // `opt_in` permissions start unticked, so the user grants them deliberately
-              delegation: permission.delegation ?? "all",
+              delegation: permission.delegation === "opt_in" ? ("opt_in" as const) : ("all" as const),
               description: permission.description ?? null,
               id: permission.id,
               name: permission.name,
               resource: permission.resource ?? null,
+              scope: permission.scope ?? ("team" as const),
             };
           }),
           redirectHost: new URL(request.redirectUri).host,
-          teams: await listTeamChoices(c.get("user").id, request),
+          teams,
         },
         redirectTo: null,
       })
@@ -259,21 +291,32 @@ const _decideAuthorization = server.post(
       );
     }
 
-    if (teamIds.length === 0) {
-      return c.json(actionFailure({ teamIds: [t`Choose at least one team`] }), 400);
+    const requested = splitRequestedPermissions(request);
+    const offeredGlobal = await listGlobalChoices(userId, requested.globalPermissionIds);
+
+    if (teamIds.length === 0 && offeredGlobal.length === 0) {
+      return c.json(
+        actionFailure(
+          requested.teamPermissionIds.length > 0
+            ? { teamIds: [t`Choose at least one team`] }
+            : { permissionIds: [t`You don't hold any of the requested permissions`] }
+        ),
+        400
+      );
     }
 
-    const teams = (await listTeamChoices(userId, request)).filter((choice) => teamIds.includes(choice.id));
+    const teams = teamIds.length > 0 ? (await listTeamChoices(userId, requested.teamPermissionIds)).filter((choice) => teamIds.includes(choice.id)) : [];
     if (teams.length < new Set(teamIds).size || teams.some((team) => team.permissionIds.length === 0)) {
       return c.json(actionFailure({ teamIds: [t`Nothing can be granted in this team`] }), 400);
     }
 
-    // Only what the teams offered: what the client asked for and the user holds there. Without
+    // Only what the teams and user offered: what the client asked for and the user holds. Without
     // a choice, what the consent screen ticks: everything but the `opt_in` permissions. Each
     // team gets the chosen permissions the user holds there.
-    const offered = [...new Set(teams.flatMap((team) => team.permissionIds))];
-    const ticked = chosen ?? offered.filter((permissionId) => getDelegablePermission(permissionId)?.delegation !== "opt_in");
+    const offered = [...new Set([...teams.flatMap((team) => team.permissionIds), ...offeredGlobal])];
+    const ticked = chosen ?? offered.filter((permissionId) => getRegisteredPermission(permissionId)?.delegation !== "opt_in");
     const permissionIds = offered.filter((permissionId) => ticked.includes(permissionId));
+    const grantedGlobalPermissionIds = permissionIds.filter((permissionId) => getRegisteredPermission(permissionId)?.scope === "global");
     const emptyTeam = teams.find((team) => !team.permissionIds.some((permissionId) => permissionIds.includes(permissionId)));
     if (permissionIds.length === 0 || emptyTeam) {
       return c.json(
@@ -293,8 +336,8 @@ const _decideAuthorization = server.post(
       teamIds: teams.map((team) => team.id),
       userId,
     });
-    await Promise.all(
-      teams.map((team) =>
+    await Promise.all([
+      ...teams.map((team) =>
         audit(c, {
           action: "grant_access",
           metadata: { permissionIds: team.permissionIds.filter((permissionId) => permissionIds.includes(permissionId)) },
@@ -303,8 +346,20 @@ const _decideAuthorization = server.post(
           subsystem: "core.oauth",
           teamId: team.id,
         })
-      )
-    );
+      ),
+      ...(grantedGlobalPermissionIds.length > 0
+        ? [
+            audit(c, {
+              action: "grant_access",
+              metadata: { permissionIds: grantedGlobalPermissionIds },
+              objectId: request.client.id,
+              objectType: "core.oauth_client",
+              subsystem: "core.oauth",
+              teamId: null,
+            }),
+          ]
+        : []),
+    ]);
 
     return c.json(
       actionSuccess({

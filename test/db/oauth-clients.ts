@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { pool, useTestDatabase } from "./harness";
 
 const { deleteExpiredAuthorizationCodes } = await import("../../data/oauth-authorization-codes");
-const { deleteUnusedClients, findClient } = await import("../../data/oauth-clients");
+const { deleteUnusedClients, findClient, upsertFirstPartyClient } = await import("../../data/oauth-clients");
 
 const clientId = "https://client.example/oauth/metadata.json";
 const document = {
@@ -91,5 +91,33 @@ test("clients nobody uses are deleted after 30 days, the others stay", async () 
   expect(await deleteUnusedClients()).toBe(3);
   const { rows } = await pool.query("SELECT id FROM oauth_clients ORDER BY id");
   expect(rows.map((row) => row.id)).toEqual(["dcr_authorized", "dcr_authorizing", "dcr_disabled", "dcr_granted", "dcr_recent"]);
+});
+
+test("first-party clients are upserted cleanly and never deleted as unused", async () => {
+  const created = await upsertFirstPartyClient({
+    allowedPermissions: ["admin.support"],
+    grantTypes: ["authorization_code", "refresh_token"],
+    id: "recommand_support_cli",
+    name: "Support CLI",
+    redirectUris: ["http://127.0.0.1/callback"],
+  });
+  expect(created.kind).toBe("first_party");
+  expect(created.allowedPermissions).toEqual(["admin.support"]);
+
+  await pool.query("UPDATE oauth_clients SET disabled_at = now(), updated_at = now() - interval '60 days' WHERE id = 'recommand_support_cli'");
+  const updated = await upsertFirstPartyClient({
+    allowedPermissions: ["admin.support", "peppol.billing"],
+    grantTypes: ["authorization_code", "refresh_token"],
+    id: "recommand_support_cli",
+    name: "Recommand Support CLI",
+    redirectUris: ["http://127.0.0.1/callback", "http://[::1]/callback"],
+  });
+  expect(updated.name).toBe("Recommand Support CLI");
+  expect(updated.disabledAt).not.toBeNull();
+  expect(await findClient("recommand_support_cli")).toBeNull();
+
+  await pool.query("UPDATE oauth_clients SET disabled_at = NULL, updated_at = now() - interval '60 days' WHERE id = 'recommand_support_cli'");
+  expect(await deleteUnusedClients()).toBe(0);
+  expect((await findClient("recommand_support_cli"))?.id).toBe("recommand_support_cli");
 });
 

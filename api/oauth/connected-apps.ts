@@ -3,7 +3,7 @@ import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-do
 import { audit } from "@core/lib/audit";
 import { requireAuth } from "@core/lib/auth-middleware";
 import { permissionDelegationSchema } from "./responses";
-import { getDelegablePermission } from "@core/lib/permissions";
+import { getDelegablePermission, getRegisteredPermission } from "@core/lib/permissions";
 import { withTranslation } from "@core/lib/translation-middleware";
 import { Server } from "@recommand/lib/api";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
@@ -15,6 +15,7 @@ const server = new Server();
 
 const connectedAppClientSchema = z
   .object({
+    firstParty: z.boolean().openapi({ description: "Whether this is a first-party app." }),
     host: z.string().nullable().openapi({ description: "The host of the client's metadata document, which identifies it; null for a registered client." }),
     id: z.string(),
     name: z.string().nullable(),
@@ -43,6 +44,7 @@ const connectedAppSchema = z
   .object({
     client: connectedAppClientSchema,
     connectedAt: z.string().datetime(),
+    globalPermissions: z.array(connectedAppPermissionSchema),
     lastUsedAt: z.string().datetime().nullable(),
     teams: z.array(connectedAppTeamSchema),
   })
@@ -71,12 +73,23 @@ const _getConnectedApps = server.get(
       actionSuccess({
         apps: apps.map((app) => ({
           client: {
+            firstParty: app.client.kind === "first_party",
             host: URL.canParse(app.client.id) ? new URL(app.client.id).host : null,
             id: app.client.id,
             name: app.client.name,
             uri: app.client.clientUri,
           },
           connectedAt: app.connectedAt.toISOString(),
+          globalPermissions: app.globalPermissionIds.map((permissionId) => {
+            const permission = getRegisteredPermission(permissionId);
+
+            return {
+              delegation: permission?.delegation === "opt_in" ? ("opt_in" as const) : ("all" as const),
+              id: permissionId,
+              name: permission?.name ?? permissionId,
+              resource: permission?.resource ?? null,
+            };
+          }),
           lastUsedAt: app.lastUsedAt?.toISOString() ?? null,
           teams: app.teams.map((team) => ({
             id: team.id,
