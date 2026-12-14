@@ -9,6 +9,12 @@ import { Checkbox } from "@core/components/ui/checkbox";
 import { Skeleton } from "@core/components/ui/skeleton";
 import { toast } from "@core/components/ui/sonner";
 import { useTranslation } from "@core/hooks/use-translation";
+import {
+  listHeldGlobalPermissionIds,
+  listOfferedPermissionIds,
+  selectInitialPermissionIds,
+  selectOfferedPermissionIds,
+} from "@core/lib/oauth/consent-selection";
 import { cn } from "@core/lib/utils";
 import { appIdentity } from "@recommand/lib/app-identity-client";
 import { rc } from "@recommand/lib/client";
@@ -24,22 +30,12 @@ type Consent = {
   client: { firstParty: boolean; host: string | null; name: string | null; uri: string | null };
   connectsTo: ("api" | "mcp")[];
   isLoopbackRedirect: boolean;
-  permissions: { delegation: string; description: string | null; id: string; name: string; resource: string | null; scope: "global" | "team" }[];
+  permissions: { delegation: "all" | "opt_in"; description: string | null; id: string; name: string; resource: string | null; scope: "global" | "team" }[];
   redirectHost: string;
   teams: { id: string; name: string; permissionIds: string[] }[];
 };
 
 type Parameters = Record<string, string | string[]>;
-
-const listHeldGlobalPermissionIds = (consent: Consent) =>
-  consent.permissions.filter((permission) => permission.scope === "global").map((permission) => permission.id);
-
-// What the picked teams and user's held global permissions can give the app
-const listOffered = (consent: Consent, teamIds: string[]) =>
-  new Set([
-    ...consent.teams.filter((team) => teamIds.includes(team.id)).flatMap((team) => team.permissionIds),
-    ...listHeldGlobalPermissionIds(consent),
-  ]);
 
 // The request exactly as the client sent it; `resource` can be repeated
 const readParameters = (searchParams: URLSearchParams): Parameters => {
@@ -93,16 +89,8 @@ const AuthorizePage: FunctionComponent = () => {
   // Picking teams keeps the choices made so far, and ticks what they newly offer,
   // except what the user grants deliberately
   const chooseTeams = (current: Consent, previousTeamIds: string[], nextTeamIds: string[]) => {
-    const before = listOffered(current, previousTeamIds);
-    const after = listOffered(current, nextTeamIds);
     setTeamIds(nextTeamIds);
-    setSelectedIds((selected) =>
-      current.permissions
-        .filter((permission) =>
-          after.has(permission.id) && (before.has(permission.id) ? selected.includes(permission.id) : permission.delegation !== "opt_in")
-        )
-        .map((permission) => permission.id)
-    );
+    setSelectedIds((selected) => selectOfferedPermissionIds(current, previousTeamIds, nextTeamIds, selected));
   };
 
   useEffect(() => {
@@ -130,18 +118,10 @@ const AuthorizePage: FunctionComponent = () => {
       }
 
       setConsent(data.consent);
-      // One team to start with; the user adds others deliberately
-      const firstTeam = data.consent?.teams.find((team) => team.permissionIds.length > 0);
       if (data.consent) {
-        if (firstTeam) {
-          chooseTeams(data.consent, [], [firstTeam.id]);
-        } else {
-          setSelectedIds(
-            data.consent.permissions
-              .filter((permission) => permission.scope === "global" && permission.delegation !== "opt_in")
-              .map((permission) => permission.id)
-          );
-        }
+        const initial = selectInitialPermissionIds(data.consent);
+        setTeamIds(initial.teamIds);
+        setSelectedIds(initial.permissionIds);
       }
     };
     load().catch(() => setError(t`An unexpected error occurred`));
@@ -189,7 +169,7 @@ const AuthorizePage: FunctionComponent = () => {
     );
   }
 
-  const offered = listOffered(consent, teamIds);
+  const offered = listOfferedPermissionIds(consent, teamIds);
   // Its own name, else the host that identifies it, else where it sends the user back to
   const appName = consent.client.name ?? consent.client.host ?? consent.redirectHost;
   const requestsTeamPermissions = consent.permissions.some((permission) => permission.scope === "team");
