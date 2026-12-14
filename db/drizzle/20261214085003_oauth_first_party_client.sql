@@ -1,0 +1,1 @@
+ALTER TYPE "public"."oauth_client_kinds" ADD VALUE 'first_party';

@@ -267,6 +267,13 @@
       "when": 1796999255099,
       "tag": "20261211142735_grant_core_admin_to_admin_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797238203753,
+      "tag": "20261214085003_oauth_first_party_client",
+      "breakpoints": true
     }
   ]
 }

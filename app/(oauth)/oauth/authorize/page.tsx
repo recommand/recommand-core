@@ -21,19 +21,25 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 const client = rc<OAuthAuthorize>("core");
 
 type Consent = {
-  client: { host: string | null; name: string | null; uri: string | null };
+  client: { firstParty: boolean; host: string | null; name: string | null; uri: string | null };
   connectsTo: ("api" | "mcp")[];
   isLoopbackRedirect: boolean;
-  permissions: { delegation: string; description: string | null; id: string; name: string; resource: string | null }[];
+  permissions: { delegation: string; description: string | null; id: string; name: string; resource: string | null; scope: "global" | "team" }[];
   redirectHost: string;
   teams: { id: string; name: string; permissionIds: string[] }[];
 };
 
 type Parameters = Record<string, string | string[]>;
 
-// What the picked teams can give the app: what it asked for and the user holds there
+const listHeldGlobalPermissionIds = (consent: Consent) =>
+  consent.permissions.filter((permission) => permission.scope === "global").map((permission) => permission.id);
+
+// What the picked teams and user's held global permissions can give the app
 const listOffered = (consent: Consent, teamIds: string[]) =>
-  new Set(consent.teams.filter((team) => teamIds.includes(team.id)).flatMap((team) => team.permissionIds));
+  new Set([
+    ...consent.teams.filter((team) => teamIds.includes(team.id)).flatMap((team) => team.permissionIds),
+    ...listHeldGlobalPermissionIds(consent),
+  ]);
 
 // The request exactly as the client sent it; `resource` can be repeated
 const readParameters = (searchParams: URLSearchParams): Parameters => {
@@ -126,8 +132,16 @@ const AuthorizePage: FunctionComponent = () => {
       setConsent(data.consent);
       // One team to start with; the user adds others deliberately
       const firstTeam = data.consent?.teams.find((team) => team.permissionIds.length > 0);
-      if (data.consent && firstTeam) {
-        chooseTeams(data.consent, [], [firstTeam.id]);
+      if (data.consent) {
+        if (firstTeam) {
+          chooseTeams(data.consent, [], [firstTeam.id]);
+        } else {
+          setSelectedIds(
+            data.consent.permissions
+              .filter((permission) => permission.scope === "global" && permission.delegation !== "opt_in")
+              .map((permission) => permission.id)
+          );
+        }
       }
     };
     load().catch(() => setError(t`An unexpected error occurred`));
@@ -178,18 +192,26 @@ const AuthorizePage: FunctionComponent = () => {
   const offered = listOffered(consent, teamIds);
   // Its own name, else the host that identifies it, else where it sends the user back to
   const appName = consent.client.name ?? consent.client.host ?? consent.redirectHost;
+  const requestsTeamPermissions = consent.permissions.some((permission) => permission.scope === "team");
   const offeredPermissions = consent.permissions.filter((permission) => offered.has(permission.id));
-  const requestedCount = consent.permissions.length;
+  const requestedTeamCount = consent.permissions.filter((permission) => permission.scope === "team").length;
 
   return (
     <AuthLayout
       asideContent={
-        <ConnectAppAside appName={appName} connectsTo={consent.connectsTo} />
+        <ConnectAppAside appName={appName} connectsTo={consent.connectsTo} globalOnly={!requestsTeamPermissions} />
       }
       width="medium"
     >
       <div className="flex flex-col gap-2">
-        <AuthHeading eyebrow={t`Authorize access`} title={<span className="break-words">{t`${appName} wants access to your teams`}</span>} />
+        <AuthHeading
+          eyebrow={t`Authorize access`}
+          title={
+            <span className="break-words">
+              {requestsTeamPermissions ? t`${appName} wants access to your teams` : t`${appName} wants access to your account`}
+            </span>
+          }
+        />
 
         <dl className="flex flex-col gap-1.5 pt-1">
           {consent.client.host ? (
@@ -214,7 +236,7 @@ const AuthorizePage: FunctionComponent = () => {
           </Fact>
         </dl>
 
-        {consent.client.host ? null : (
+        {consent.client.host || consent.client.firstParty ? null : (
           <p className="pt-1 text-[13px] text-muted-foreground">
             {t`This app registered itself, so ${appIdentity.name} hasn't checked its name. Only continue if you trust ${consent.redirectHost}.`}
           </p>
@@ -231,60 +253,62 @@ const AuthorizePage: FunctionComponent = () => {
         </Alert>
       ) : null}
 
-      <Section description={t`Each team only gets the permissions you hold there.`} id="consent-teams" title={t`Teams`}>
-        {consent.teams.length > 0 ? (
-          <ul className="flex flex-col overflow-hidden rounded-md border border-border">
-            {consent.teams.map((choice, index) => {
-              const checked = teamIds.includes(choice.id);
-              const held = choice.permissionIds.length;
-              const disabled = held === 0;
-              const id = `team-${choice.id}`;
+      {requestsTeamPermissions ? (
+        <Section description={t`Each team only gets the permissions you hold there.`} id="consent-teams" title={t`Teams`}>
+          {consent.teams.length > 0 ? (
+            <ul className="flex flex-col overflow-hidden rounded-md border border-border">
+              {consent.teams.map((choice, index) => {
+                const checked = teamIds.includes(choice.id);
+                const held = choice.permissionIds.length;
+                const disabled = held === 0;
+                const id = `team-${choice.id}`;
 
-              return (
-                <li
-                  className={cn(
-                    "flex items-center gap-3 px-4 py-3",
-                    index < consent.teams.length - 1 && "border-b border-border",
-                    checked && "bg-active",
-                    disabled && "bg-muted"
-                  )}
-                  key={choice.id}
-                >
-                  <Checkbox
-                    checked={checked}
-                    disabled={disabled}
-                    id={id}
-                    onCheckedChange={(next) =>
-                      chooseTeams(consent, teamIds, next === true ? [...teamIds, choice.id] : teamIds.filter((teamId) => teamId !== choice.id))
-                    }
-                  />
-
-                  <label
-                    className={cn("min-w-0 grow text-sm font-medium break-words", disabled ? "text-disabled" : "cursor-pointer text-foreground")}
-                    htmlFor={id}
+                return (
+                  <li
+                    className={cn(
+                      "flex items-center gap-3 px-4 py-3",
+                      index < consent.teams.length - 1 && "border-b border-border",
+                      checked && "bg-active",
+                      disabled && "bg-muted"
+                    )}
+                    key={choice.id}
                   >
-                    {choice.name}
-                  </label>
+                    <Checkbox
+                      checked={checked}
+                      disabled={disabled}
+                      id={id}
+                      onCheckedChange={(next) =>
+                        chooseTeams(consent, teamIds, next === true ? [...teamIds, choice.id] : teamIds.filter((teamId) => teamId !== choice.id))
+                      }
+                    />
 
-                  <span className="shrink-0 text-right text-[13px] text-muted-foreground">
-                    {disabled
-                      ? t`No matching permissions`
-                      : held === requestedCount
-                        ? requestedCount === 1
-                          ? t`1 permission`
-                          : t`All ${requestedCount} permissions`
-                        : t`${held} of ${requestedCount} permissions`}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted-foreground">{t`You're not a member of any team.`}</p>
-        )}
-      </Section>
+                    <label
+                      className={cn("min-w-0 grow text-sm font-medium break-words", disabled ? "text-disabled" : "cursor-pointer text-foreground")}
+                      htmlFor={id}
+                    >
+                      {choice.name}
+                    </label>
 
-      {teamIds.length > 0 ? (
+                    <span className="shrink-0 text-right text-[13px] text-muted-foreground">
+                      {disabled
+                        ? t`No matching permissions`
+                        : held === requestedTeamCount
+                          ? requestedTeamCount === 1
+                            ? t`1 permission`
+                            : t`All ${requestedTeamCount} permissions`
+                          : t`${held} of ${requestedTeamCount} permissions`}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">{t`You're not a member of any team.`}</p>
+          )}
+        </Section>
+      ) : null}
+
+      {offeredPermissions.length > 0 ? (
         <Section
           description={t`Permissions that are off by default start unticked, so the app only gets them if you choose to. Open a group to choose per permission.`}
           id="consent-permissions"
@@ -292,6 +316,8 @@ const AuthorizePage: FunctionComponent = () => {
         >
           <ConsentPermissionList onChange={setSelectedIds} permissions={offeredPermissions} selectedIds={selectedIds} />
         </Section>
+      ) : !requestsTeamPermissions ? (
+        <p className="text-sm text-muted-foreground">{t`You don't hold the permissions this app requires.`}</p>
       ) : null}
 
       <div className="flex flex-col gap-4 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
@@ -302,7 +328,7 @@ const AuthorizePage: FunctionComponent = () => {
             {t`Cancel`}
           </AsyncButton>
 
-          <AsyncButton disabled={teamIds.length === 0 || selectedIds.length === 0} onClick={() => decide(true)} size="lg">
+          <AsyncButton disabled={(teamIds.length === 0 && listHeldGlobalPermissionIds(consent).length === 0) || selectedIds.length === 0} onClick={() => decide(true)} size="lg">
             {teamIds.length === 0
               ? t`Allow access`
               : teamIds.length === 1

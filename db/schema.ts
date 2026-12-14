@@ -171,7 +171,7 @@ export const principalGlobalPermissions = pgTable(
   ]
 );
 
-export const oauthClientKinds = pgEnum("oauth_client_kinds", ["dynamic"]);
+export const oauthClientKinds = pgEnum("oauth_client_kinds", ["dynamic", "first_party"]);
 
 export const oauthClients = pgTable("oauth_clients", {
   // A metadata document's URL, or the ID this server gives a registered client:

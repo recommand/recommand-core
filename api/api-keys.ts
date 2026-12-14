@@ -11,7 +11,7 @@ import {
 } from "@core/data/permissions";
 import { requireTeamAccess } from "@core/lib/auth-middleware";
 import { MAX_API_KEY_EXPIRES_IN_SECONDS } from "@core/lib/api-key-expiry";
-import { describeErrorResponse, describeSuccessResponse, insufficientPermissionBody } from "@core/lib/api-docs";
+import { describeErrorResponse, describeSuccessResponse, insufficientPermissionBody, permissionScopeSchema } from "@core/lib/api-docs";
 import { audit } from "@core/lib/audit";
 import { requirePermission } from "@core/lib/permissions/permission-middleware";
 
@@ -62,13 +62,13 @@ const createdApiKeySchema = z
     id: z.string().openapi({ description: "The API key's id." }),
     jwt: z.string().optional().openapi({ description: "The token of a `jwt` key, only returned now." }),
     name: z.string().openapi({ description: "The key's name." }),
-    permissionIds: z.array(z.string()).openapi({ description: "The ids of the team and global permissions the key holds." }),
+    permissionIds: z.array(z.string()).openapi({ description: "The ids of the permissions the key holds." }),
     secret: z.string().optional().openapi({ description: "The secret of a `basic` key, only returned now." }),
     type: apiKeyTypeSchema,
   })
   .openapi({ ref: "CreatedApiKey" });
 
-const permissionIdsSchema = z.array(z.string()).openapi({ description: "The ids of the team and global permissions the key holds." });
+const permissionIdsSchema = z.array(z.string()).openapi({ description: "The ids of the permissions the key holds." });
 
 const availablePermissionSchema = z
   .object({
@@ -76,7 +76,7 @@ const availablePermissionSchema = z
     id: z.string().openapi({ description: "The permission's id, such as `core.api_keys.read`." }),
     name: z.string().openapi({ description: "The permission's name." }),
     resource: z.string().optional().openapi({ description: "What the permission is about, such as `API keys`." }),
-    scope: z.enum(["global", "team"]).openapi({ description: "Whether the permission applies in the key's team, or in no team in particular." }),
+    scope: permissionScopeSchema,
   })
   .openapi({ ref: "ApiKeyAvailablePermission" });
 
@@ -116,7 +116,7 @@ const _createApiKey = server.post(
   requireTeamAccess(),
   requirePermission("core.api_keys.write"),
   describeRoute({
-    description: "Create an API key for the caller in the team. Without `permissionIds`, it gets all of the caller's team permissions, and no more than the key they authenticate with. It gets a global permission only when `permissionIds` names it.",
+    description: "Create an API key for the caller in the team. Without `permissionIds`, it gets all of the caller's permissions in the team, and no more than the key they authenticate with.",
     hide: true,
     operationId: "createApiKey",
     responses: {
@@ -202,7 +202,7 @@ const _getAvailableApiKeyPermissions = server.get(
   requireTeamAccess(),
   requirePermission("core.api_keys.write"),
   describeRoute({
-    description: "List the team and global permissions the caller can put on a key of their own: the ones they hold, and no more than the key they authenticate with.",
+    description: "List the permissions the caller can put on a key of their own: the ones they hold, and no more than the key they authenticate with.",
     hide: true,
     operationId: "listAvailableApiKeyPermissions",
     responses: {
@@ -238,7 +238,7 @@ const _setApiKeyPermissions = server.put(
   requireTeamAccess(),
   requirePermission("core.api_keys.write"),
   describeRoute({
-    description: "Replace the team and global permissions of one of the caller's own API keys. The caller must hold each of them.",
+    description: "Replace the permissions of one of the caller's own API keys. The caller must hold each of them.",
     hide: true,
     operationId: "setApiKeyPermissions",
     responses: {

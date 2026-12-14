@@ -6,6 +6,7 @@ import type { OAuthGrant } from "@core/data/oauth-grants";
 import {
   createGrant,
   deleteGrant,
+  listGrantGlobalPermissionIds,
   listGrantPermissionIds,
   OAuthGrantError,
   prepareAssertionGrant,
@@ -107,7 +108,12 @@ const fail = (c: Context, error: TokenError, description: string, status: 400 | 
 
 // Lists the grant's teams with what it holds in each, so a client with several
 // knows which teams it can name in a request
-const tokenResponse = async (c: Context, tokens: IssuedTokens, permissionIdsByTeam: Map<string, string[]>) => {
+const tokenResponse = async (
+  c: Context,
+  tokens: IssuedTokens,
+  permissionIdsByTeam: Map<string, string[]>,
+  globalPermissionIds: string[] = []
+) => {
   const teams = await Promise.all(
     [...permissionIdsByTeam].map(async ([teamId, permissionIds]) => ({
       id: teamId,
@@ -120,7 +126,7 @@ const tokenResponse = async (c: Context, tokens: IssuedTokens, permissionIdsByTe
     access_token: tokens.accessToken,
     expires_in: tokens.expiresInSeconds,
     ...(tokens.refreshToken ? { refresh_token: tokens.refreshToken } : {}),
-    scope: [...new Set([...permissionIdsByTeam.values()].flat())].join(" "),
+    scope: [...new Set([...[...permissionIdsByTeam.values()].flat(), ...globalPermissionIds])].join(" "),
     teams,
     token_type: "Bearer",
   });
@@ -316,7 +322,12 @@ const _token = server.post(
         return fail(c, "invalid_grant", "The refresh token is invalid, expired or revoked");
       }
 
-      return tokenResponse(c, result.tokens, await listGrantPermissionIds(result.grant.id));
+      const [permissionIdsByTeam, globalPermissionIds] = await Promise.all([
+        listGrantPermissionIds(result.grant.id),
+        listGrantGlobalPermissionIds(result.grant.id),
+      ]);
+
+      return tokenResponse(c, result.tokens, permissionIdsByTeam, globalPermissionIds);
     }
 
     const code = field("code");
@@ -355,8 +366,9 @@ const _token = server.post(
 
     let grant: OAuthGrant;
     let permissionIdsByTeam: Map<string, string[]>;
+    let globalPermissionIds: string[];
     try {
-      ({ grant, permissionIdsByTeam } = await createGrant({
+      ({ globalPermissionIds, grant, permissionIdsByTeam } = await createGrant({
         client,
         permissionIds: authorization.permissionIds,
         teamIds: authorization.teamIds,
@@ -397,7 +409,7 @@ const _token = server.post(
       teamId: authorization.teamIds.length === 1 ? authorization.teamIds[0] : null,
     });
 
-    return tokenResponse(c, tokens, permissionIdsByTeam);
+    return tokenResponse(c, tokens, permissionIdsByTeam, globalPermissionIds);
   }
 );
 

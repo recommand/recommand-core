@@ -35,6 +35,38 @@ export const registerDynamicClient = async (metadata: ClientMetadata): Promise<O
 };
 
 /**
+ * Registers or updates a first-party OAuth client owned by a package. Keeps
+ * `disabledAt` and `authorizedAt` intact if the client already exists.
+ */
+export const upsertFirstPartyClient = async (input: {
+  allowedPermissions: string[] | null;
+  clientUri?: string | null;
+  grantTypes: ("authorization_code" | "refresh_token")[];
+  id: string;
+  logoUri?: string | null;
+  name: string;
+  redirectUris: string[];
+}): Promise<OAuthClient> => {
+  const columns = {
+    allowedPermissions: input.allowedPermissions,
+    clientUri: input.clientUri ?? null,
+    grantTypes: input.grantTypes,
+    kind: "first_party" as const,
+    logoUri: input.logoUri ?? null,
+    name: input.name,
+    redirectUris: input.redirectUris,
+    tokenEndpointAuthMethod: "none" as const,
+  };
+  const [client] = await db
+    .insert(oauthClients)
+    .values({ ...columns, id: input.id })
+    .onConflictDoUpdate({ set: columns, target: oauthClients.id })
+    .returning();
+
+  return client;
+};
+
+/**
  * The client a `client_id` names, or `null` when there is none or it is
  * disabled. A URL names a Client ID Metadata Document, which is fetched, and
  * fetched again once the stored copy is as old as the document allowed. While
@@ -123,6 +155,7 @@ export const deleteUnusedClients = async (): Promise<number> => {
     .delete(oauthClients)
     .where(
       and(
+        eq(oauthClients.kind, "dynamic"),
         isNull(oauthClients.disabledAt),
         or(isNotNull(oauthClients.metadataFetchedAt), isNull(oauthClients.authorizedAt)),
         lt(oauthClients.updatedAt, new Date(Date.now() - UNUSED_CLIENT_LIFETIME)),

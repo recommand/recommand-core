@@ -7,6 +7,7 @@ import { useDateFormat } from "@core/hooks/use-date-format";
 import { useTranslation } from "@core/hooks/use-translation";
 import { groupPermissions, splitFolded } from "@core/lib/permission-groups";
 import { cn } from "@core/lib/utils";
+import { appIdentity } from "@recommand/lib/app-identity-client";
 import { rc } from "@recommand/lib/client";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import { ChevronRight } from "lucide-react";
@@ -18,8 +19,9 @@ const client = rc<OAuthConnectedApps>("core");
 type ConnectedPermission = { delegation: "all" | "opt_in"; id: string; name: string; resource: string | null };
 
 type ConnectedApp = {
-  client: { host: string | null; id: string; name: string | null; uri: string | null };
+  client: { firstParty: boolean; host: string | null; id: string; name: string | null; uri: string | null };
   connectedAt: string;
+  globalPermissions: ConnectedPermission[];
   lastUsedAt: string | null;
   teams: { id: string; name: string; permissions: ConnectedPermission[] }[];
 };
@@ -169,7 +171,9 @@ export const ConnectedAppsCard: FunctionComponent = () => {
                       <span className="truncate text-sm font-semibold text-foreground">{appName(app)}</span>
 
                       <span className="text-xs text-muted-foreground">
-                        {app.client.host ? (
+                        {app.client.firstParty ? (
+                          appIdentity.name
+                        ) : app.client.host ? (
                           <span className="font-mono break-all text-foreground/80">{app.client.host}</span>
                         ) : (
                           t`Registered itself`
@@ -183,7 +187,11 @@ export const ConnectedAppsCard: FunctionComponent = () => {
 
                     <ConfirmDialog
                       confirmButtonText={t`Disconnect`}
-                      description={t`${appName(app)} will lose access to your teams right away.`}
+                      description={
+                        app.teams.length > 0
+                          ? t`${appName(app)} will lose access to your teams right away.`
+                          : t`${appName(app)} will lose access right away.`
+                      }
                       onConfirm={() => disconnect(app.client.id)}
                       title={t`Disconnect ${appName(app)}`}
                       trigger={
@@ -196,6 +204,9 @@ export const ConnectedAppsCard: FunctionComponent = () => {
                   </div>
 
                   <div className="flex flex-col gap-2 sm:pl-11">
+                    {app.globalPermissions.length > 0 ? (
+                      <TeamAccess permissions={app.globalPermissions} teamName={t`Global permissions`} />
+                    ) : null}
                     {app.teams.map((team) => (
                       <TeamAccess key={team.id} permissions={team.permissions} teamName={team.name} />
                     ))}
