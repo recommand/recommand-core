@@ -4,7 +4,8 @@ import { sql } from "drizzle-orm";
 /**
  * Whether a team's webhooks reach their endpoints. A webhook is one webhook action
  * of an enabled rule; it is failing when its most recent delivery failed, whether
- * that delivery will still be retried (`failed`) or not (`giving_up`).
+ * that delivery will still be retried (`failed`) or not (`giving_up`). Test
+ * deliveries ("Send test event") do not count.
  */
 
 export type FailingWebhook = {
@@ -63,6 +64,7 @@ export async function getWebhookHealth(teamId: string): Promise<WebhookHealth> {
         where failure.rule_id = webhooks.rule_id
           and failure.action_index = webhooks.action_index
           and failure.status in ('failed', 'giving_up')
+          and not failure.is_test
           and failure.created_at > coalesce(
             (
               select max(success.created_at)
@@ -70,6 +72,7 @@ export async function getWebhookHealth(teamId: string): Promise<WebhookHealth> {
               where success.rule_id = webhooks.rule_id
                 and success.action_index = webhooks.action_index
                 and success.status = 'succeeded'
+                and not success.is_test
             ),
             '-infinity'
           )
@@ -81,6 +84,7 @@ export async function getWebhookHealth(teamId: string): Promise<WebhookHealth> {
       where delivery.rule_id = webhooks.rule_id
         and delivery.action_index = webhooks.action_index
         and delivery.status in ('succeeded', 'failed', 'giving_up')
+        and not delivery.is_test
       order by delivery.created_at desc
       limit 1
     ) latest on true

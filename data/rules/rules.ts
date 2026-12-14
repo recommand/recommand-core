@@ -1,7 +1,7 @@
-import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, inArray, or, sql } from "drizzle-orm";
 import { ulid } from "ulid";
 import { db } from "@recommand/db";
-import { ruleActionDeliveries, rules } from "../../db/schema";
+import { ruleActionDeliveries, ruleActionDeliveryAttempts, rules } from "../../db/schema";
 import { getEventTypeDefinition, listEventTypeDefinitions } from "./events";
 import {
   createRuleSchema,
@@ -18,6 +18,7 @@ import {
   type VersionedCondition,
 } from "../../lib/rules/types";
 import type { Tx } from "./db";
+import { getActionTarget } from "../../lib/rules/action-target";
 
 function getValueAtPath(source: unknown, path: string): unknown {
   return path.split(".").reduce<unknown>((acc, part) => {
@@ -303,6 +304,92 @@ export async function listRuleDeliveriesPage(
   };
 }
 
+/** A delivery's columns without its payload, for lists that show many deliveries. */
+export function ruleDeliverySummaryColumns() {
+  const { payload: _payload, ...columns } = getTableColumns(ruleActionDeliveries);
+  return columns;
+}
+
+export type RuleDeliverySummary = Omit<typeof ruleActionDeliveries.$inferSelect, "payload">;
+
+/**
+ * Each rule's most recent delivery, by rule id; rules without one are left out.
+ * Test deliveries do not count: a rule is failing by what its real events did.
+ * Every action's newest delivery is read through the (rule, action, created)
+ * index, so a rule's long history is never scanned.
+ */
+export async function getLastRuleDeliveries(teamId: string, ruleIds: string[]) {
+  const lastDeliveries = new Map<string, RuleDeliverySummary>();
+  if (ruleIds.length === 0) {
+    return lastDeliveries;
+  }
+
+  const result = await db.execute<{ id: string }>(sql`
+    select distinct on (rules.id) latest.id
+    from rules
+    cross join lateral generate_series(0, jsonb_array_length(rules.actions) - 1) as action(action_index)
+    join lateral (
+      select delivery.id, delivery.created_at
+      from rule_action_deliveries delivery
+      where delivery.rule_id = rules.id
+        and delivery.action_index = action.action_index
+        and not delivery.is_test
+      order by delivery.created_at desc
+      limit 1
+    ) latest on true
+    where rules.team_id = ${teamId}
+      and rules.id = any(${sql.param(ruleIds)})
+    order by rules.id, latest.created_at desc
+  `);
+  const ids = result.rows.map((row) => row.id);
+  if (ids.length === 0) {
+    return lastDeliveries;
+  }
+
+  const rows = await db
+    .select(ruleDeliverySummaryColumns())
+    .from(ruleActionDeliveries)
+    .where(inArray(ruleActionDeliveries.id, ids));
+  for (const row of rows) {
+    lastDeliveries.set(row.ruleId, row);
+  }
+  return lastDeliveries;
+}
+
+/**
+ * A delivery's attempts, first to last; null when the team's rule has no such
+ * delivery.
+ */
+export async function listRuleDeliveryAttempts(
+  teamId: string,
+  ruleId: string,
+  deliveryId: string
+) {
+  const [delivery] = await db
+    .select({ id: ruleActionDeliveries.id })
+    .from(ruleActionDeliveries)
+    .where(
+      and(
+        eq(ruleActionDeliveries.id, deliveryId),
+        eq(ruleActionDeliveries.ruleId, ruleId),
+        eq(ruleActionDeliveries.teamId, teamId)
+      )
+    )
+    .limit(1);
+  if (!delivery) {
+    return null;
+  }
+
+  const { teamId: _teamId, ...attemptColumns } = getTableColumns(ruleActionDeliveryAttempts);
+  const attempts = await db
+    .select(attemptColumns)
+    .from(ruleActionDeliveryAttempts)
+    .where(eq(ruleActionDeliveryAttempts.deliveryId, delivery.id))
+    .orderBy(asc(ruleActionDeliveryAttempts.attempt), asc(ruleActionDeliveryAttempts.startedAt));
+
+  return attempts;
+}
+
 export async function retryRuleDelivery(
   teamId: string,
   ruleId: string,
@@ -382,6 +469,9 @@ export async function dispatchRulesForEvent(
       eventId: event.id,
       eventType: event.type,
       teamId: event.teamId,
+      aggregateType: event.aggregateType,
+      aggregateId: event.aggregateId,
+      target: getActionTarget(action),
       idempotencyKey: event.idempotencyKey,
       payload: event,
     }));
@@ -430,6 +520,10 @@ export async function getReadyDeliveries(limit = 50) {
       event_id as "eventId",
       event_type as "eventType",
       team_id as "teamId",
+      aggregate_type as "aggregateType",
+      aggregate_id as "aggregateId",
+      target,
+      is_test as "isTest",
       idempotency_key as "idempotencyKey",
       payload,
       status,
@@ -438,6 +532,7 @@ export async function getReadyDeliveries(limit = 50) {
       locked_until as "lockedUntil",
       last_error as "lastError",
       last_response_status as "lastResponseStatus",
+      last_duration_ms as "lastDurationMs",
       processed_at as "processedAt",
       created_at as "createdAt",
       updated_at as "updatedAt";

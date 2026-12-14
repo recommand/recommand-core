@@ -89,7 +89,21 @@ export const eventEnvelopeSchema = z.object({
   idempotencyKey: z.string(),
   payload: z.unknown(),
   createdAt: z.string(),
+  /** A sample event sent with "Send test event", not a real one. */
+  test: z.boolean().optional(),
 });
+
+/**
+ * What a kind of action adds about one attempt, beyond the fields every attempt
+ * has. New keys can be added here without a database change; every key stays
+ * optional, as attempts recorded before it have none.
+ */
+export const ruleDeliveryAttemptDetailsSchema = z.object({
+  /** The mail service's id for the message an email attempt sent. */
+  emailMessageId: z.string().optional(),
+});
+
+export type RuleDeliveryAttemptDetails = z.infer<typeof ruleDeliveryAttemptDetailsSchema>;
 
 export type VersionedCondition = z.infer<typeof versionedConditionSchema>;
 export type VersionedAction = z.infer<typeof versionedActionSchema>;
@@ -137,6 +151,11 @@ export type EventTypeDefinition = {
     eventType: string;
     project: (event: EventEnvelope) => Record<string, unknown>;
   };
+  /**
+   * A made-up event of this type for "Send test event": what it is about and its
+   * payload. Without one, a rule on this event type cannot be tested.
+   */
+  sample?: (teamId: string) => { aggregateId: string; payload: unknown };
   email?: {
     template: string;
     attachments?: Array<{

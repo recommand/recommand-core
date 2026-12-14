@@ -1,0 +1,1 @@
+ALTER TABLE "rule_action_deliveries" ADD COLUMN "is_test" boolean DEFAULT false NOT NULL;

@@ -12,6 +12,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { ulid } from "ulid";
 import { autoUpdateTimestamp } from "@recommand/db/custom-types";
+import type { RuleDeliveryAttemptDetails } from "../lib/rules/types";
 
 export const users = pgTable("users", {
   id: text("id")
@@ -360,6 +361,19 @@ export const ruleActionDeliveries = pgTable("rule_action_deliveries", {
   eventId: text("event_id").notNull(),
   eventType: text("event_type").notNull(),
   teamId: text("team_id").notNull(),
+  // What the event is about, such as a document, copied from the event so its
+  // deliveries can be looked up without reading every payload.
+  // What the event is about, such as `peppol.document`; null for deliveries made
+  // before it was recorded whose event did not say.
+  aggregateType: text("aggregate_type"),
+  aggregateId: text("aggregate_id"),
+  // Where the delivery goes: the webhook URL or the email addresses, as the latest
+  // attempt used them (or the action had them when the delivery was queued).
+  // Null only for deliveries queued before this was recorded whose action is gone.
+  target: text("target"),
+  // Sent from "Send test event" with a sample event, not by a real one. Test
+  // deliveries are listed, but do not count toward a webhook's health.
+  isTest: boolean("is_test").notNull().default(false),
   idempotencyKey: text("idempotency_key").notNull(),
   payload: jsonb("payload").notNull(),
   status: ruleDeliveryStatusEnum("status").notNull().default("pending"),
@@ -368,6 +382,7 @@ export const ruleActionDeliveries = pgTable("rule_action_deliveries", {
   lockedUntil: timestamp("locked_until", { withTimezone: true }),
   lastError: text("last_error"),
   lastResponseStatus: integer("last_response_status"),
+  lastDurationMs: integer("last_duration_ms"),
   processedAt: timestamp("processed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: autoUpdateTimestamp(),
@@ -386,6 +401,51 @@ export const ruleActionDeliveries = pgTable("rule_action_deliveries", {
     table.actionIndex,
     table.createdAt
   ),
+  // A team's deliveries newest first, paged by (created_at, id).
+  index("rule_action_deliveries_team_created_idx").on(table.teamId, table.createdAt, table.id),
+  // The deliveries made for one document (or other aggregate), newest last.
+  index("rule_action_deliveries_aggregate_idx").on(
+    table.teamId,
+    table.aggregateType,
+    table.aggregateId,
+    table.createdAt
+  ),
+]);
+
+/**
+ * One try at a delivery: what was sent where, and what came back. A delivery that
+ * is retried, or sent again by hand, has one attempt per try; the delivery row
+ * keeps the outcome of the latest.
+ */
+export const ruleActionDeliveryAttempts = pgTable("rule_action_delivery_attempts", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => "rda_" + ulid()),
+  deliveryId: text("delivery_id")
+    .references(() => ruleActionDeliveries.id, { onDelete: "cascade" })
+    .notNull(),
+  teamId: text("team_id").notNull(),
+  /** 1 for the first try, counting on across retries and redeliveries. */
+  attempt: integer("attempt").notNull(),
+  /** Where this attempt went: the webhook URL or the email addresses. */
+  target: text("target").notNull(),
+  succeeded: boolean("succeeded").notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+  /** Until the endpoint answered with its status, or until the email was handed over. */
+  durationMs: integer("duration_ms").notNull(),
+  /** The webhook endpoint's HTTP status; null for an email or when there was no answer. */
+  responseStatus: integer("response_status"),
+  /** The start of the endpoint's answer, cut off at a few kilobytes. */
+  responseBody: text("response_body"),
+  responseBodyTruncated: boolean("response_body_truncated").notNull().default(false),
+  error: text("error"),
+  /** What the kind of action adds, such as an email's message id (see RuleDeliveryAttemptDetails). */
+  details: jsonb("details").$type<RuleDeliveryAttemptDetails>().notNull().default({}),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  index("rule_action_delivery_attempts_delivery_idx").on(table.deliveryId, table.attempt),
+  // Attempts past the retention period are deleted oldest first (data/rules/retention).
+  index("rule_action_delivery_attempts_created_idx").on(table.createdAt),
 ]);
 
 export const idempotencyKeyStatusEnum = pgEnum("idempotency_key_status", ["in_progress", "completed", "outcome_unknown"]);
