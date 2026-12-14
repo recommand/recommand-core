@@ -186,8 +186,6 @@ export const verifyAccessToken = async (token: string): Promise<VerifiedAccessTo
 
   const [stored] = await db
     .select({
-      clientAllowedPermissions: oauthClients.allowedPermissions,
-      clientKind: oauthClients.kind,
       grant: oauthGrants,
       resources: oauthAccessTokens.resources,
     })
@@ -207,16 +205,10 @@ export const verifyAccessToken = async (token: string): Promise<VerifiedAccessTo
     return null;
   }
 
-  const [permissionIdsByTeam, storedGlobalPermissionIds] = await Promise.all([
+  const [permissionIdsByTeam, globalPermissionIds] = await Promise.all([
     listGrantPermissionIds(stored.grant.id),
-    stored.clientKind === "first_party" && stored.clientAllowedPermissions !== null
-      ? listGrantGlobalPermissionIds(stored.grant.id)
-      : Promise.resolve([]),
+    listGrantGlobalPermissionIds(stored.grant.id),
   ]);
-  const globalPermissionIds =
-    stored.clientKind === "first_party" && stored.clientAllowedPermissions !== null
-      ? storedGlobalPermissionIds.filter((permissionId) => stored.clientAllowedPermissions!.includes(permissionId))
-      : [];
 
   return { globalPermissionIds, grant: stored.grant, permissionIdsByTeam, resources: stored.resources };
 };

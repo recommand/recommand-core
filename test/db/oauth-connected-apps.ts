@@ -147,6 +147,13 @@ describe("listing connected apps", () => {
     expect((await list(await cookie("admin"))).body.apps).toEqual([]);
   });
 
+  test("leaves out a global permission the first-party app no longer allows", async () => {
+    await grantFor("admin", [], ["test.global"], "first_party_cli");
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = '{}' WHERE id = 'first_party_cli'");
+    const { body } = await list(await cookie("admin"));
+    expect(body.apps).toMatchObject([{ client: { id: "first_party_cli" }, globalPermissions: [], teams: [] }]);
+  });
+
   test("shows when each app last used its access", async () => {
     const grant = await grantFor("member", ["one"], ["test.read"]);
     const { accessToken, refreshToken } = (await issueTokens({ grantId: grant.id, resources: [], withRefreshToken: true }))!;
