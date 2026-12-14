@@ -6,10 +6,11 @@ import { actionFailure } from "@recommand/lib/utils";
 import { z } from "zod";
 import "zod-openapi/extend";
 import { getTeam, isMember, type Team } from "@core/data/teams";
-import { describeErrorResponse } from "@core/lib/api-docs";
+import { describeErrorResponse, insufficientPermission } from "@core/lib/api-docs";
 import { audit } from "@core/lib/audit";
 import type { RequestGrant } from "@core/lib/oauth/bearer";
 import { presentsBearerToken, setBearerChallenge } from "@core/lib/oauth/bearer";
+import { hasRequestGlobalPermission } from "@core/lib/permissions/request-global-permission";
 
 export type AuthenticatedUserContext = {
   Variables: {
@@ -80,6 +81,10 @@ export function requireAuth(options: AuthOptions = {}) {
   });
 }
 
+/**
+ * Lets an admin through: their browser session, or an API key of theirs that
+ * holds `core.admin`. An OAuth access token never passes.
+ */
 export function requireAdmin() {
   return createMiddleware<AuthenticatedUserContext>(async (c, next) => {
     // Verify user's session
@@ -113,6 +118,20 @@ export function requireAdmin() {
         reasonCode: "not_admin",
       });
       return c.json(actionFailure("Unauthorized"), 401);
+    }
+
+    // An admin's API key acts as an admin only when the key itself was given `core.admin`
+    if (c.get("apiKey") && !(await hasRequestGlobalPermission(c, "core.admin"))) {
+      await audit(c, {
+        action: "authorize",
+        objectId: "core.admin",
+        objectType: "core.global_permission",
+        outcome: "denied",
+        reasonCode: "missing_permission",
+        subsystem: "core.auth",
+      });
+
+      return c.json(insufficientPermission("core.admin"), 403);
     }
 
     // Successfully authenticated, continue to next middleware

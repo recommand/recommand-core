@@ -7,12 +7,13 @@ import type { AuthenticatedUserContext } from "../auth-middleware";
 import { refuseOAuthToken } from "../auth-middleware";
 import { actionFailure } from "@recommand/lib/utils";
 import type { ActorPrincipal } from "@core/data/principal-permissions";
-import { hasPrincipalGlobalPermission, hasPrincipalPermission } from "@core/data/principal-permissions";
-import { describeErrorResponse, insufficientPermissionBody } from "@core/lib/api-docs";
+import { hasPrincipalPermission } from "@core/data/principal-permissions";
+import { describeErrorResponse, insufficientPermission, insufficientPermissionBody } from "@core/lib/api-docs";
 import { verifySession } from "../session";
 import { audit } from "@core/lib/audit";
 import { setBearerChallenge } from "@core/lib/oauth/bearer";
 import { getDelegablePermission } from "@core/lib/permissions";
+import { hasRequestGlobalPermission } from "@core/lib/permissions/request-global-permission";
 
 /**
  * Who a request acts as in a team, for a permission check: its OAuth grant, its
@@ -110,12 +111,6 @@ export function requirePermission(permissionId: string) {
   return Object.assign(middleware, documentation);
 }
 
-/** The failure envelope for a credential that lacks a permission, with a code clients can act on. */
-export const insufficientPermission = (permissionId: string) => ({
-  ...actionFailure(`This operation needs the ${permissionId} permission.`),
-  code: "insufficient_permission" as const,
-});
-
 const lastTeamManagerBody = z.object({
   code: z.literal("last_team_manager").openapi({
     description: "The member is the team's only active manager.",
@@ -172,11 +167,7 @@ export function requireGlobalPermission(permissionId: string) {
       return c.json(actionFailure("Unauthorized"), 401);
     }
 
-    const apiKey = c.get("apiKey");
-    const principal: ActorPrincipal = apiKey
-      ? { apiKeyId: apiKey.id, ownerIsAdmin: user.isAdmin, ownerUserId: user.id, teamId: apiKey.teamId, type: "api_key" }
-      : { type: "user", userId: user.id };
-    if (!(await hasPrincipalGlobalPermission(principal, permissionId))) {
+    if (!(await hasRequestGlobalPermission(c, permissionId))) {
       await audit(c, {
         action: "authorize",
         subsystem: "core.permissions",

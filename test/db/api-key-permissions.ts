@@ -28,7 +28,7 @@ const { default: core } = await import("../../index");
 const { default: permissions } = await import("../../api/permissions");
 const { createSession } = await import("../../lib/session");
 const { sign } = await import("../../lib/jwt");
-const { requireTeamAccess } = await import("../../lib/auth-middleware");
+const { requireAdmin, requireTeamAccess } = await import("../../lib/auth-middleware");
 const { requireGlobalPermission, requirePermission } = await import("../../lib/permissions/permission-middleware");
 const { registerPermission } = await import("../../lib/permissions");
 const { deleteExpiredApiKeyPermissions, getApiKeyPermissionIds, setApiKeyPermissions } = await import("../../data/api-keys");
@@ -47,6 +47,7 @@ const CORE_MEMBER_PERMISSIONS = [
 ];
 const migration = fileURLToPath(new URL("../../db/drizzle/20261210130000_bitter_the_anarchist.sql", import.meta.url));
 const globalMigration = fileURLToPath(new URL("../../db/drizzle/20261211113724_principal_global_permissions.sql", import.meta.url));
+const adminMigration = fileURLToPath(new URL("../../db/drizzle/20261211142735_grant_core_admin_to_admin_keys.sql", import.meta.url));
 const app = new Hono<AuthenticatedUserContext>();
 app.get("/login/:userId", async (c) => {
   await createSession(c, { id: c.req.param("userId"), isAdmin: false });
@@ -56,6 +57,7 @@ app.get("/login/:userId", async (c) => {
 app.get("/:teamId/read", requireTeamAccess(), requirePermission("test.read"), (c) => c.json({ ok: true }));
 app.get("/team", requireTeamAccess(), (c) => c.json({ team: c.get("team")?.id ?? null }));
 app.get("/:teamId/manage", requireTeamAccess(), requirePermission("core.team.manage"), (c) => c.json({ ok: true }));
+app.get("/admin", requireAdmin(), (c) => c.json({ ok: true }));
 app.get("/global", requireGlobalPermission("test.global"), (c) => c.json({ ok: true }));
 app.route("/", apiKeys);
 app.route("/", permissions);
@@ -99,6 +101,7 @@ const update = async (keyId: string, permissionIds: string[], headers?: Record<s
 });
 const read = async (headers: Record<string, string>, teamId = "one") => (await app.request(`/${teamId}/read`, { headers })).status;
 const readGlobal = async (headers: Record<string, string>) => (await app.request("/global", { headers })).status;
+const readAdmin = async (headers: Record<string, string>) => (await app.request("/admin", { headers })).status;
 
 beforeAll(async () => {
   await pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public");
@@ -472,6 +475,22 @@ describe("API-key global grants", () => {
       const { body: withGrant } = await create(type, ["test.global"], await cookie("admin"));
       expect(await readGlobal(credentials(withGrant.apiKey))).toBe(200);
     });
+    test(`${type}: an admin's key uses admin-only routes only when it holds core.admin`, async () => {
+      const { body: withoutGrant } = await create(type, ["test.global"], await cookie("admin"));
+      const refused = await app.request("/admin", { headers: credentials(withoutGrant.apiKey) });
+      expect(refused.status).toBe(403);
+      expect(await refused.json()).toMatchObject({ code: "insufficient_permission" });
+      const { body: withGrant } = await create(type, ["core.admin"], await cookie("admin"));
+      expect(await readAdmin(credentials(withGrant.apiKey))).toBe(200);
+      expect(await readAdmin(await cookie("admin"))).toBe(200);
+    });
+    test(`${type}: a key of a user who isn't an admin can't use admin-only routes, even holding core.admin`, async () => {
+      await pool.query("INSERT INTO user_global_permissions (user_id, permission_id) VALUES ('owner', 'core.admin')");
+      const { body } = await create(type, ["core.admin"]);
+      expect(body.apiKey.permissionIds).toEqual(["core.admin"]);
+      expect(await readAdmin(credentials(body.apiKey))).toBe(401);
+      expect(await readAdmin(await cookie())).toBe(401);
+    });
   });
   test("updates give and take a key's global grants with its team grants", async () => {
     await holdGlobal();
@@ -590,6 +609,21 @@ describe("API-key global grants", () => {
     expect(await readGlobal({ Authorization: `Basic ${btoa("legacy_basic:legacy-secret")}` })).toBe(200);
     expect(await getApiKeyPermissionIds("legacy_basic")).toEqual(["test.global"]);
   });
+  test("the core.admin migration gives existing admin keys core.admin, not expired ones or other users' keys", async () => {
+    await pool.query(`INSERT INTO api_keys (id, name, user_id, team_id, type, secret_hash, expires_at) VALUES
+      ('admin_basic', 'Admin basic', 'admin', 'one', 'basic', $1, NULL),
+      ('admin_jwt', 'Admin JWT', 'admin', 'one', 'jwt', '', now() AT TIME ZONE 'UTC' + interval '1 hour'),
+      ('admin_expired', 'Admin expired', 'admin', 'one', 'jwt', '', now() AT TIME ZONE 'UTC' - interval '1 hour'),
+      ('owner_basic', 'Owner basic', 'owner', 'one', 'basic', 'unused', NULL)`,
+      [await bcrypt.hash("admin-secret", 4)]);
+    await pool.query(await readFile(adminMigration, "utf8"));
+    const { rows } = await pool.query("SELECT granted_by_user_id, permission_id, principal_id FROM principal_global_permissions ORDER BY principal_id");
+    expect(rows).toEqual([
+      { granted_by_user_id: "admin", permission_id: "core.admin", principal_id: "admin_basic" },
+      { granted_by_user_id: "admin", permission_id: "core.admin", principal_id: "admin_jwt" },
+    ]);
+    expect(await readAdmin({ Authorization: `Basic ${btoa("admin_basic:admin-secret")}` })).toBe(200);
+  });
 });
 
 // Every team route Core mounts, with the permission it requires
@@ -657,6 +691,6 @@ describe("Core team routes", () => {
   test("an admin can put every team and global permission on a key", async () => {
     const response = await app.request("/one/api-keys/available-permissions", { headers: await cookie("admin") });
     const ids = ((await response.json()) as any).permissions.map((permission: any) => permission.id);
-    expect(ids).toEqual([...CORE_MEMBER_PERMISSIONS, "core.team.manage", "test.global", "test.other", "test.read", "test.write"].toSorted());
+    expect(ids).toEqual([...CORE_MEMBER_PERMISSIONS, "core.admin", "core.team.manage", "test.global", "test.other", "test.read", "test.write"].toSorted());
   });
 });
