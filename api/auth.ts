@@ -315,9 +315,11 @@ const getUsersEndpoint = server.get(
   }
 );
 
+// A key belongs to a team, so it can't create one: a new team would reach
+// beyond the team the key was made for
 const createTeamEndpoint = server.post(
   "/auth/teams",
-  requireAuth(),
+  requireAuth({ browserSessionOnly: true }),
   withTranslation(),
   zodValidator(
     "json",
