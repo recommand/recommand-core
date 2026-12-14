@@ -42,16 +42,18 @@ export function useTableKeyboard<TData>({
   table,
   shortcuts,
   onShowHelp,
+  scrollToIndex,
 }: {
   enabled: boolean;
   bodyRef: RefObject<HTMLTableSectionElement | null>;
   table: Table<TData>;
   shortcuts: RowShortcut<TData>[];
   onShowHelp: () => void;
+  scrollToIndex?: (index: number) => void;
 }) {
   // The latest values, so the listener is added once
-  const latest = useRef({ table, shortcuts, onShowHelp });
-  latest.current = { table, shortcuts, onShowHelp };
+  const latest = useRef({ table, shortcuts, onShowHelp, scrollToIndex });
+  latest.current = { table, shortcuts, onShowHelp, scrollToIndex };
 
   useEffect(() => {
     if (!enabled) return;
@@ -64,40 +66,67 @@ export function useTableKeyboard<TData>({
       const body = bodyRef.current;
       if (!body) return;
 
-      const rows = Array.from(body.querySelectorAll<HTMLElement>(':scope > tr[data-row-id]'));
+      const domRows = Array.from(body.querySelectorAll<HTMLElement>(':scope > tr[data-row-id]'));
       const active = document.activeElement;
-      const openIndex = rows.findIndex((row) => row.getAttribute('aria-current') === 'true');
-      const focusIndex = rows.findIndex((row) => active !== null && row.contains(active));
-      const isOnControlInRow = focusIndex !== -1 && active !== rows[focusIndex];
+      const openDomIndex = domRows.findIndex((row) => row.getAttribute('aria-current') === 'true');
+      const focusDomIndex = domRows.findIndex((row) => active !== null && row.contains(active));
+      const isOnControlInRow = focusDomIndex !== -1 && active !== domRows[focusDomIndex];
       const isMove = ['ArrowDown', 'ArrowUp', 'j', 'k'].includes(event.key);
       if ((phase === 'capture') !== (isOnControlInRow && isMove)) return;
-      const index = focusIndex !== -1 ? focusIndex : openIndex;
-      const current = index === -1 ? null : rows[index];
-      const { table, shortcuts, onShowHelp } = latest.current;
+      const domIndex = focusDomIndex !== -1 ? focusDomIndex : openDomIndex;
+      const current = domIndex === -1 ? null : domRows[domIndex];
+      const { table, shortcuts, onShowHelp, scrollToIndex } = latest.current;
+      const modelRows = table.getRowModel().rows;
+      const currentRowId = current?.dataset.rowId;
+      const modelIndex =
+        currentRowId !== undefined ? modelRows.findIndex((row) => row.id === currentRowId) : -1;
+      const hasOpenPanel = openDomIndex !== -1;
 
-      const moveTo = (target: HTMLElement | undefined) => {
-        event.preventDefault();
-        // So a control in the row, such as a menu button, does not act on it too
-        if (phase === 'capture') event.stopPropagation();
-        if (!target) return;
+      const activateRow = (target: HTMLElement) => {
         // A row that cannot be clicked has no place in the tab order, but can
         // still take the focus
         if (!target.hasAttribute('tabindex')) target.tabIndex = -1;
         // With a panel open it shows the next row, as a click does; otherwise
         // the focus moves, and Enter opens the row
-        if (openIndex !== -1) target.click();
+        if (hasOpenPanel) target.click();
         else target.focus({ preventScroll: true });
         target.scrollIntoView({ block: 'nearest' });
+      };
+
+      const moveToIndex = (targetModelIndex: number) => {
+        event.preventDefault();
+        // So a control in the row, such as a menu button, does not act on it too
+        if (phase === 'capture') event.stopPropagation();
+        const targetRow = modelRows[targetModelIndex];
+        if (!targetRow) return;
+        const selector = `:scope > tr[data-row-id="${CSS.escape(targetRow.id)}"]`;
+        const target = body.querySelector<HTMLElement>(selector);
+        if (target) {
+          activateRow(target);
+          return;
+        }
+        if (!scrollToIndex) return;
+        scrollToIndex(targetModelIndex);
+        requestAnimationFrame(() => {
+          const mounted = bodyRef.current?.querySelector<HTMLElement>(selector);
+          if (mounted) activateRow(mounted);
+        });
       };
 
       switch (event.key) {
         case 'ArrowDown':
         case 'j':
-          if (rows.length > 0) moveTo(rows[index === -1 ? 0 : Math.min(index + 1, rows.length - 1)]);
+          if (modelRows.length > 0) {
+            moveToIndex(
+              modelIndex === -1 ? 0 : Math.min(modelIndex + 1, modelRows.length - 1),
+            );
+          }
           return;
         case 'ArrowUp':
         case 'k':
-          if (rows.length > 0) moveTo(rows[Math.max(index - 1, 0)]);
+          if (modelRows.length > 0) {
+            moveToIndex(Math.max(modelIndex - 1, 0));
+          }
           return;
         case 'o':
         case 'Enter': {
