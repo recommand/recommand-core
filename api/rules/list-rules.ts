@@ -6,20 +6,20 @@ import { zodValidator } from "@recommand/lib/zod-validator";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import "zod-openapi/extend";
-import { listRules } from "../../data/rules/rules";
+import { getLastRuleDeliveries, listRules } from "../../data/rules/rules";
 import { describeErrorResponse, describeSuccessResponse } from "../../lib/api-docs";
-import { listRulesQuerySchema, ruleResponseSchema, teamIdParamSchema } from "./shared";
+import { listRulesQuerySchema, ruleListItemResponseSchema, teamIdParamSchema } from "./shared";
 
 const server = new Server();
 
 const listRulesRouteDescription = describeRoute({
   operationId: "listRules",
   summary: "List Rules",
-  description: "List automation rules for the current team.",
+  description: "List automation rules for the current team, each with its most recent delivery.",
   tags: ["Rules"],
   responses: {
     ...describeSuccessResponse("Successfully retrieved rules", z.object({
-      rules: z.array(ruleResponseSchema).openapi({ description: "The team's automation rules." }),
+      rules: z.array(ruleListItemResponseSchema).openapi({ description: "The team's automation rules." }),
     })),
     ...describeErrorResponse(500, "Failed to load rules"),
   },
@@ -63,8 +63,16 @@ async function _listRulesImplementation(c: ListRulesContext) {
   try {
     const { actionType, enabled, eventType } = c.req.valid("query");
     const rules = await listRules(c.var.team.id, { actionType, enabled, eventType });
+    const lastDeliveries = await getLastRuleDeliveries(
+      c.var.team.id,
+      rules.map((rule) => rule.id)
+    );
 
-    return c.json(actionSuccess({ rules }));
+    return c.json(
+      actionSuccess({
+        rules: rules.map((rule) => ({ ...rule, lastDelivery: lastDeliveries.get(rule.id) ?? null })),
+      })
+    );
   } catch (error) {
     console.error(error);
     return c.json(actionFailure("Could not load rules"), 500);

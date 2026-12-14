@@ -311,6 +311,27 @@ export function EmailAction({ href, children, note }: { href?: string; children?
   );
 }
 
+/** A block of machine text, such as a JSON payload, in the monospaced font. */
+export function EmailCode({ children }: { children: string }) {
+  return (
+    <pre
+      style={{
+        ...text.code,
+        margin: '0 0 16px',
+        padding: '12px 16px',
+        color: colors.ink,
+        backgroundColor: colors.surface,
+        border: `1px solid ${colors.line}`,
+        borderRadius: '6px',
+        whiteSpace: 'pre-wrap',
+        wordBreak: 'break-word',
+      }}
+    >
+      {children}
+    </pre>
+  );
+}
+
 export function EmailLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
     <Link href={href} style={{ color: colors.accent, textDecoration: 'underline', wordBreak: 'break-all' }}>

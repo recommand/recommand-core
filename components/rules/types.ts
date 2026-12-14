@@ -1,5 +1,6 @@
 import type {
   EventFieldOperator,
+  RuleDeliveryAttemptDetails,
   VersionedAction,
   VersionedCondition,
 } from "../../lib/rules/types";
@@ -27,6 +28,10 @@ export type RuleDeliveryDto = {
   eventId: string;
   eventType: string;
   teamId: string;
+  aggregateType: string;
+  aggregateId: string;
+  target: string | null;
+  isTest: boolean;
   idempotencyKey: string;
   payload: unknown;
   status: "pending" | "in_flight" | "succeeded" | "failed" | "giving_up";
@@ -35,9 +40,39 @@ export type RuleDeliveryDto = {
   lockedUntil: string | null;
   lastError: string | null;
   lastResponseStatus: number | null;
+  lastDurationMs: number | null;
   processedAt: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+/** A delivery without the event it carried, as lists return it. */
+export type RuleDeliverySummaryDto = Omit<RuleDeliveryDto, "payload">;
+
+/** A rule as the rules list returns it. */
+export type RuleListItemDto = RuleDto & { lastDelivery: RuleDeliverySummaryDto | null };
+
+export type RuleDeliveryOutcome = "succeeded" | "failed" | "pending";
+
+export type TeamRuleDeliveryDto = RuleDeliverySummaryDto & {
+  ruleName: string;
+  outcome: RuleDeliveryOutcome;
+};
+
+export type RuleDeliveryAttemptDto = {
+  id: string;
+  deliveryId: string;
+  attempt: number;
+  target: string;
+  succeeded: boolean;
+  startedAt: string;
+  durationMs: number;
+  responseStatus: number | null;
+  responseBody: string | null;
+  responseBodyTruncated: boolean;
+  error: string | null;
+  details: RuleDeliveryAttemptDetails;
+  createdAt: string;
 };
 
 export type RuleDeliveriesPageDto = {
@@ -86,4 +121,12 @@ export type RuleEditorDraft = {
   eventType: string;
   conditionRows: RuleConditionRow[];
   actions: VersionedAction[];
+};
+
+/** One delivery as the delivery log opens it. */
+export type TeamRuleDeliveryDetailDto = {
+  delivery: RuleDeliveryDto & { ruleName: string; outcome: RuleDeliveryOutcome };
+  /** For a webhook, the JSON body it posts; null for an email. */
+  webhookBody: unknown;
+  attempts: RuleDeliveryAttemptDto[];
 };
