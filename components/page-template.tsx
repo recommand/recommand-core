@@ -23,6 +23,7 @@ import { Link } from 'react-router';
 export interface BreadcrumbItem {
   label: string;
   href?: string;
+  state?: unknown;
 }
 
 interface PageProps {
@@ -143,7 +144,7 @@ export function PageTemplate({
                     >
                       {item.href && !isLast ? (
                         <BreadcrumbLink
-                          render={<Link to={item.href} />}
+                          render={<Link to={item.href} state={item.state} />}
                           className="truncate underline-offset-4 hover:underline"
                           title={item.label}
                         >
