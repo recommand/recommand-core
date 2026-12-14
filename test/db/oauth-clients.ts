@@ -121,3 +121,27 @@ test("first-party clients are upserted cleanly and never deleted as unused", asy
   expect((await findClient("recommand_support_cli"))?.id).toBe("recommand_support_cli");
 });
 
+describe("a first-party client", () => {
+  const upsert = (id: string) =>
+    upsertFirstPartyClient({
+      allowedPermissions: ["admin.support"],
+      grantTypes: ["authorization_code"],
+      id,
+      name: "Support CLI",
+      redirectUris: ["http://127.0.0.1/callback"],
+    });
+
+  test("can't take an ID dynamic registration or a metadata document could have", async () => {
+    await expect(upsert("dcr_01JZ0000000000000000000000")).rejects.toThrow("which other clients could take");
+    await expect(upsert(clientId)).rejects.toThrow("which other clients could take");
+    expect((await pool.query("SELECT id FROM oauth_clients")).rows).toEqual([]);
+  });
+
+  test("never turns another kind of client into a first-party one", async () => {
+    await pool.query(`INSERT INTO oauth_clients (id, kind, grant_types, redirect_uris, token_endpoint_auth_method) VALUES
+      ('recommand_support_cli', 'dynamic', '{authorization_code}', '{https://app.example.com/callback}', 'none')`);
+    await expect(upsert("recommand_support_cli")).rejects.toThrow("isn't first-party");
+    const { rows } = await pool.query("SELECT allowed_permissions, kind FROM oauth_clients");
+    expect(rows).toEqual([{ allowed_permissions: null, kind: "dynamic" }]);
+  });
+});
