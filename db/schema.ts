@@ -363,8 +363,10 @@ export const ruleActionDeliveries = pgTable("rule_action_deliveries", {
   teamId: text("team_id").notNull(),
   // What the event is about, such as a document, copied from the event so its
   // deliveries can be looked up without reading every payload.
-  aggregateType: text("aggregate_type").notNull(),
-  aggregateId: text("aggregate_id").notNull(),
+  // What the event is about, such as `peppol.document`; null for deliveries made
+  // before it was recorded whose event did not say.
+  aggregateType: text("aggregate_type"),
+  aggregateId: text("aggregate_id"),
   // Where the delivery goes: the webhook URL or the email addresses, as the latest
   // attempt used them (or the action had them when the delivery was queued).
   // Null only for deliveries queued before this was recorded whose action is gone.

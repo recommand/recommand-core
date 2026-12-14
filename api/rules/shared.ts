@@ -157,11 +157,11 @@ export const ruleDeliveryResponseSchema = z.object({
   eventId: z.string(),
   eventType: z.string(),
   teamId: z.string(),
-  aggregateType: z.string().openapi({
-    description: "What the event is about, such as `peppol.document`.",
+  aggregateType: z.string().nullable().openapi({
+    description: "What the event is about, such as `peppol.document`; null when the event did not say.",
   }),
-  aggregateId: z.string().openapi({
-    description: "The ID of what the event is about, such as the document ID.",
+  aggregateId: z.string().nullable().openapi({
+    description: "The ID of what the event is about, such as the document ID; null when the event did not say.",
   }),
   target: z.string().nullable().openapi({
     description: "Where the delivery goes: the webhook URL or the email addresses, as its latest attempt used them.",

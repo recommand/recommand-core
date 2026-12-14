@@ -16,13 +16,12 @@ CREATE TABLE "rule_action_delivery_attempts" (
 );
 --> statement-breakpoint
 -- Existing deliveries take what their event is about from the event they carry, and
--- where they go from their rule's action as it is now.
+-- where they go from their rule's action as it is now. Both stay null where the event
+-- or the rule does not say.
 ALTER TABLE "rule_action_deliveries" ADD COLUMN "aggregate_type" text;--> statement-breakpoint
 ALTER TABLE "rule_action_deliveries" ADD COLUMN "aggregate_id" text;--> statement-breakpoint
 ALTER TABLE "rule_action_deliveries" ADD COLUMN "target" text;--> statement-breakpoint
 UPDATE "rule_action_deliveries" SET "aggregate_type" = "payload" ->> 'aggregateType', "aggregate_id" = "payload" ->> 'aggregateId';--> statement-breakpoint
-ALTER TABLE "rule_action_deliveries" ALTER COLUMN "aggregate_type" SET NOT NULL;--> statement-breakpoint
-ALTER TABLE "rule_action_deliveries" ALTER COLUMN "aggregate_id" SET NOT NULL;--> statement-breakpoint
 UPDATE "rule_action_deliveries" AS "delivery"
 SET "target" = CASE "rules"."actions" -> "delivery"."action_index" ->> 'type'
   WHEN 'webhook' THEN "rules"."actions" -> "delivery"."action_index" -> 'config' ->> 'url'

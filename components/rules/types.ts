@@ -28,8 +28,8 @@ export type RuleDeliveryDto = {
   eventId: string;
   eventType: string;
   teamId: string;
-  aggregateType: string;
-  aggregateId: string;
+  aggregateType: string | null;
+  aggregateId: string | null;
   target: string | null;
   isTest: boolean;
   idempotencyKey: string;
