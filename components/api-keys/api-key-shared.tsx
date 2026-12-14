@@ -14,8 +14,8 @@ import { useCallback, useEffect, useState } from "react";
 
 export const apiKeysClient = rc<ApiKeys>("core");
 
-/** A team permission that can be put on a key. */
-export type KeyPermission = GroupedPermission;
+/** A team or global permission that can be put on a key. */
+export type KeyPermission = GroupedPermission & { scope: "global" | "team" };
 
 export const EMPTY_API_KEYS_UI_CONFIG: ApiKeysUIConfig = {};
 
@@ -54,9 +54,14 @@ export function isExpired(key: ApiKeyWithPermissions, now = new Date()) {
 
 export const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
 
-/** What a new key gets until its creator chooses: everything but managing the team, as for someone who joins a team. */
+/**
+ * What a new key gets until its creator chooses: the team permissions but managing the team, as for
+ * someone who joins a team. A global permission reaches beyond the team, so only a deliberate choice adds it.
+ */
 export const defaultKeyPermissionIds = (available: KeyPermission[]) =>
-  available.map((permission) => permission.id).filter((id) => id !== MANAGE_TEAM_PERMISSION);
+  available
+    .filter((permission) => permission.scope === "team" && permission.id !== MANAGE_TEAM_PERMISSION)
+    .map((permission) => permission.id);
 
 /** A key's permissions that its creator can still give. A permission the creator lost isn't shown, and the key can't keep it. */
 export const heldKeyPermissionIds = (key: ApiKeyWithPermissions, available: KeyPermission[]) =>
@@ -101,7 +106,7 @@ export function useApiKeys(teamId: string | undefined) {
   return { apiKeys, setApiKeys, isLoading, refetch };
 }
 
-/** The team permissions the user can put on a key of their own. */
+/** The team and global permissions the user can put on a key of their own. */
 export function useAvailableKeyPermissions(teamId: string | undefined) {
   const [permissions, setPermissions] = useState<KeyPermission[]>([]);
   // Until the list has loaded, a page can't tell what a key may get

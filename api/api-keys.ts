@@ -6,15 +6,14 @@ import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { Server } from "@recommand/lib/api";
 import { createApiKey, deleteApiKey, getApiKeys, getApiKeyCreationStatus, getAvailableApiKeyPermissions, setApiKeyPermissions } from "@core/data/api-keys";
 import {
-  InvalidPermissionScopeError,
   NotAuthorizedError,
   PermissionNotRegisteredError,
 } from "@core/data/permissions";
 import { requireTeamAccess } from "@core/lib/auth-middleware";
 import { MAX_API_KEY_EXPIRES_IN_SECONDS } from "@core/lib/api-key-expiry";
-import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
+import { describeErrorResponse, describeSuccessResponse, insufficientPermissionBody } from "@core/lib/api-docs";
 import { audit } from "@core/lib/audit";
-import { insufficientPermissionBody, requirePermission } from "@core/lib/permissions/permission-middleware";
+import { requirePermission } from "@core/lib/permissions/permission-middleware";
 
 const server = new Server();
 
@@ -43,7 +42,7 @@ export const createApiKeyBodySchema = z.discriminatedUnion("type", [
 
 /** The answer for permissions that can't be put on a key, or null for any other error. */
 const permissionFailure = (error: unknown) => {
-  if (error instanceof PermissionNotRegisteredError || error instanceof InvalidPermissionScopeError) {
+  if (error instanceof PermissionNotRegisteredError) {
     return { body: actionFailure(error), status: 400 as const };
   }
 
@@ -63,13 +62,13 @@ const createdApiKeySchema = z
     id: z.string().openapi({ description: "The API key's id." }),
     jwt: z.string().optional().openapi({ description: "The token of a `jwt` key, only returned now." }),
     name: z.string().openapi({ description: "The key's name." }),
-    permissionIds: z.array(z.string()).openapi({ description: "The ids of the team permissions the key holds." }),
+    permissionIds: z.array(z.string()).openapi({ description: "The ids of the team and global permissions the key holds." }),
     secret: z.string().optional().openapi({ description: "The secret of a `basic` key, only returned now." }),
     type: apiKeyTypeSchema,
   })
   .openapi({ ref: "CreatedApiKey" });
 
-const permissionIdsSchema = z.array(z.string()).openapi({ description: "The ids of the team permissions the key holds." });
+const permissionIdsSchema = z.array(z.string()).openapi({ description: "The ids of the team and global permissions the key holds." });
 
 const availablePermissionSchema = z
   .object({
@@ -77,6 +76,7 @@ const availablePermissionSchema = z
     id: z.string().openapi({ description: "The permission's id, such as `core.api_keys.read`." }),
     name: z.string().openapi({ description: "The permission's name." }),
     resource: z.string().optional().openapi({ description: "What the permission is about, such as `API keys`." }),
+    scope: z.enum(["global", "team"]).openapi({ description: "Whether the permission applies in the key's team, or in no team in particular." }),
   })
   .openapi({ ref: "ApiKeyAvailablePermission" });
 
@@ -116,12 +116,12 @@ const _createApiKey = server.post(
   requireTeamAccess(),
   requirePermission("core.api_keys.write"),
   describeRoute({
-    description: "Create an API key for the caller in the team. Without `permissionIds`, it gets all of the caller's team permissions, and no more than the key they authenticate with.",
+    description: "Create an API key for the caller in the team. Without `permissionIds`, it gets all of the caller's team permissions, and no more than the key they authenticate with. It gets a global permission only when `permissionIds` names it.",
     hide: true,
     operationId: "createApiKey",
     responses: {
       ...describeSuccessResponse("The key was created", z.object({ apiKey: createdApiKeySchema })),
-      ...describeErrorResponse(400, "A permission is unknown or not a team permission"),
+      ...describeErrorResponse(400, "A permission is unknown"),
       // Replaces the 403 `requirePermission` documents, so it names that cause too
       ...describeErrorResponse(
         403,
@@ -202,7 +202,7 @@ const _getAvailableApiKeyPermissions = server.get(
   requireTeamAccess(),
   requirePermission("core.api_keys.write"),
   describeRoute({
-    description: "List the team permissions the caller can put on a key of their own: the ones they hold, and no more than the key they authenticate with.",
+    description: "List the team and global permissions the caller can put on a key of their own: the ones they hold, and no more than the key they authenticate with.",
     hide: true,
     operationId: "listAvailableApiKeyPermissions",
     responses: {
@@ -225,7 +225,7 @@ const _getAvailableApiKeyPermissions = server.get(
       const permissions = await getAvailableApiKeyPermissions(c.var.user.id, c.var.team.id, c.get("apiKey")?.id);
 
       return c.json(actionSuccess({
-        permissions: permissions.map(({ description, id, name, resource }) => ({ description, id, name, resource })),
+        permissions: permissions.map(({ description, id, name, resource, scope }) => ({ description, id, name, resource, scope: scope ?? "team" })),
       }));
     } catch (error) {
       return c.json(actionFailure(error as Error), 500);
@@ -238,12 +238,12 @@ const _setApiKeyPermissions = server.put(
   requireTeamAccess(),
   requirePermission("core.api_keys.write"),
   describeRoute({
-    description: "Replace the team permissions of one of the caller's own API keys. The caller must hold each of them.",
+    description: "Replace the team and global permissions of one of the caller's own API keys. The caller must hold each of them.",
     hide: true,
     operationId: "setApiKeyPermissions",
     responses: {
       ...describeSuccessResponse("The key's permissions were replaced", z.object({ apiKey: apiKeyPermissionsSchema })),
-      ...describeErrorResponse(400, "A permission is unknown or not a team permission"),
+      ...describeErrorResponse(400, "A permission is unknown"),
       // Replaces the 403 `requirePermission` documents, so it names that cause too
       ...describeErrorResponse(
         403,

@@ -6,7 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from "@core/components/ui/alert";
 import { AlertTriangle, Check, ChevronRight, Minus } from "lucide-react";
 import type { FunctionComponent } from "react";
 
-export type GroupedPermission = { description?: string; id: string; name: string; resource?: string };
+export type GroupedPermission = { description?: string; id: string; name: string; resource?: string; scope?: "global" | "team" };
 
 type Props = {
   disabled?: boolean;
@@ -222,11 +222,12 @@ export const ManageTeamPermission: FunctionComponent<ManageTeamProps> = ({
 /**
  * What a set of permissions covers, in a few words for a list: "Everything",
  * "Everything but Billing", or the groups it reaches, such as "Companies, Documents +3".
+ * Global permissions it holds follow by name, such as "Everything + Support".
  */
 export const usePermissionSummary = () => {
   const { language, t } = useTranslation();
 
-  return (allPermissions: GroupedPermission[], selectedIds: string[]) => {
+  const summarizeTeam = (allPermissions: GroupedPermission[], selectedIds: string[]) => {
     // Managing the team is marked on its own wherever a set is summarized, so the words leave it out
     const managesTeam = selectedIds.includes(MANAGE_TEAM_PERMISSION);
     const canManageTeam = allPermissions.some((permission) => permission.id === MANAGE_TEAM_PERMISSION);
@@ -261,6 +262,23 @@ export const usePermissionSummary = () => {
       .map(resourceName);
 
     return reached.length > 2 ? `${reached.slice(0, 2).join(", ")} +${reached.length - 2}` : reached.join(", ");
+  };
+
+  return (allPermissions: GroupedPermission[], selectedIds: string[]) => {
+    // A global permission reaches beyond the team, so "Everything" is about the team's permissions alone
+    const teamPermissions = allPermissions.filter((permission) => permission.scope !== "global");
+    const globalNames = allPermissions
+      .filter((permission) => permission.scope === "global" && selectedIds.includes(permission.id))
+      .map((permission) => t(permission.name));
+    if (globalNames.length === 0) {
+      return summarizeTeam(teamPermissions, selectedIds);
+    }
+
+    const holdsTeamPermission = teamPermissions.some((permission) => selectedIds.includes(permission.id));
+
+    return holdsTeamPermission
+      ? `${summarizeTeam(teamPermissions, selectedIds)} + ${globalNames.join(", ")}`
+      : globalNames.join(", ");
   };
 };
 
