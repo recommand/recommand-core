@@ -1,6 +1,6 @@
 import { apiKeys, principalPermissions, teams, users } from "@core/db/schema";
 import { db } from "@recommand/db";
-import { and, eq, inArray, lte } from "drizzle-orm";
+import { and, count, eq, gt, inArray, isNull, lte, or } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import { addSeconds } from "date-fns";
 import { sign } from "@core/lib/jwt";
@@ -17,6 +17,21 @@ import {
 
 export type ApiKey = typeof apiKeys.$inferSelect;
 export type ApiKeyWithPermissions = ApiKey & { permissionIds: string[] };
+
+/** How many of the user's API keys in the team have not expired. */
+export async function countActiveApiKeys(userId: string, teamId: string): Promise<number> {
+    const [row] = await db
+        .select({ count: count() })
+        .from(apiKeys)
+        .where(
+            and(
+                eq(apiKeys.userId, userId),
+                eq(apiKeys.teamId, teamId),
+                or(isNull(apiKeys.expiresAt), gt(apiKeys.expiresAt, new Date()))
+            )
+        );
+    return row?.count ?? 0;
+}
 
 export async function getApiKeys(userId: string, teamId: string): Promise<ApiKeyWithPermissions[]> {
     const rows = await db
