@@ -1,4 +1,4 @@
-import { listMemberTeamPermissionIds, listOwnerGlobalPermissionIds } from "@core/data/permissions";
+import { listExplicitGlobalPermissionIds, listMemberTeamPermissionIds } from "@core/data/permissions";
 import { oauthClients, oauthGrants, principalGlobalPermissions, principalPermissions, teamMembers, teams } from "@core/db/schema";
 import { getClientGrantablePermission, getDelegablePermissions, getRegisteredPermission } from "@core/lib/permissions";
 import { db } from "@recommand/db";
@@ -25,9 +25,10 @@ const LAST_USED_INTERVAL_MS = 10 * 60 * 1_000;
 /**
  * Records a user's consent for a client: the requested permissions in each team
  * the user picked. Per team, the grant gets the permissions the user holds there
- * as a member, so an admin's consent carries no admin access. A permission that
- * isn't delegable or that the client may not be granted, or a team the user
- * can't grant anything in, is refused rather than left out.
+ * as a member, and of the global ones those the user was given explicitly, so an
+ * admin's consent carries no admin access. A permission that isn't delegable or
+ * that the client may not be granted, or a team the user can't grant anything
+ * in, is refused rather than left out.
  */
 export const createGrant = async (input: {
   client: OAuthClient;
@@ -74,7 +75,7 @@ export const createGrant = async (input: {
 
     let grantedGlobalPermissionIds: string[] = [];
     if (globalPermissionIds.length > 0) {
-      const heldGlobal = new Set(await listOwnerGlobalPermissionIds(input.userId, tx));
+      const heldGlobal = new Set(await listExplicitGlobalPermissionIds(input.userId, tx));
       grantedGlobalPermissionIds = globalPermissionIds.filter((permissionId) => heldGlobal.has(permissionId));
       if (grantedGlobalPermissionIds.length === 0) {
         throw new OAuthGrantError("Nothing can be granted for the requested global permissions");

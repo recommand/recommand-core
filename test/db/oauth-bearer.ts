@@ -217,12 +217,11 @@ describe("an OAuth access token", () => {
     expect((await call("/me", accessToken)).status).toBe(403);
     expect((await call("/one/access", accessToken)).status).toBe(403);
 
-    // Stops working if the user loses the global permission or the grant is deleted
-    await pool.query("UPDATE users SET is_admin = false WHERE id = 'admin'");
+    // Stops working if the user loses the global permission, even while still an admin, or the grant is deleted
     await pool.query("DELETE FROM user_global_permissions WHERE user_id = 'admin'");
     expect((await call("/global", accessToken)).status).toBe(403);
 
-    await pool.query("UPDATE users SET is_admin = true WHERE id = 'admin'");
+    await pool.query("INSERT INTO user_global_permissions (user_id, permission_id) VALUES ('admin', 'test.global')");
     expect((await call("/global", accessToken)).status).toBe(200);
     await deleteGrant(grant.id);
     const revoked = await call("/global", accessToken);

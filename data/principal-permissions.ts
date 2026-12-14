@@ -7,6 +7,7 @@ import type { PermissionReader } from "./permissions";
 import {
   hasGlobalPermission,
   hasPermission,
+  listExplicitGlobalPermissionIds,
   listMemberTeamPermissionIds,
   listOwnerGlobalPermissionIds,
   listOwnerTeamPermissionIds,
@@ -103,7 +104,7 @@ export const listPrincipalTeamPermissionIds = async (principal: ActorPrincipal, 
 /**
  * Whether a principal holds a global permission. An API key or first-party OAuth
  * grant holds one it was given while its owner/user still holds it, as for team
- * permissions.
+ * permissions; a grant only while its user was given it explicitly.
  */
 export const hasPrincipalGlobalPermission = async (principal: ActorPrincipal, permissionId: string): Promise<boolean> => {
   if (principal.type === "user") {
@@ -122,7 +123,9 @@ export const hasPrincipalGlobalPermission = async (principal: ActorPrincipal, pe
       return false;
     }
 
-    return hasGlobalPermission(principal.userId, permissionId);
+    // Unlike an API key, never through the admin bypass: an OAuth token carries
+    // at most the global permissions its user was given
+    return (await listExplicitGlobalPermissionIds(principal.userId)).includes(permissionId);
   }
 
   if (!(await listPrincipalGlobalPermissionIds("api_key", principal.apiKeyId)).includes(permissionId)) {
