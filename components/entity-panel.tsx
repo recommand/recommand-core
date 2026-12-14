@@ -182,7 +182,9 @@ export function useEntityPanel({
       if (id === openId && !options?.update) return;
       guard(() => {
         if (!isLargeScreen && fullPageHref) {
-          navigate(fullPageHref(id));
+          navigate(fullPageHref(id), {
+            state: { from: `${location.pathname}${location.search}` },
+          });
           return;
         }
         focusRequest.current = { target: 'title' };
