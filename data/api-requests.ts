@@ -1,6 +1,6 @@
 import { apiKeys, apiRequests, teams } from "@core/db/schema";
 import { db } from "@recommand/db";
-import { and, asc, count, desc, eq, gte, inArray, lt, or, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, lt, or, sql, type SQL } from "drizzle-orm";
 import { subDays } from "date-fns";
 
 /** How long a recorded API request is kept, for every team. */
@@ -354,6 +354,63 @@ export async function getApiRequest(teamId: string, requestId: string): Promise<
     .where(and(eq(apiRequests.teamId, teamId), eq(apiRequests.id, requestId)))
     .limit(1);
   return request ?? null;
+}
+
+/** How long the summary query may run before it gives up, so a busy team's figures can't hold a connection. */
+export const API_REQUEST_SUMMARY_TIMEOUT_MS = 5_000;
+
+export type ApiRequestSummary = {
+  requests: number;
+  /** Requests answered with status 400 and up. */
+  errors: number;
+  /** The duration 95% of the requests were answered within, in milliseconds; null without requests. */
+  p95DurationMs: number | null;
+};
+
+/** The summary query ran into its time limit. */
+export class ApiRequestSummaryTimeoutError extends Error {
+  constructor() {
+    super("The API request summary took too long to compute");
+    this.name = "ApiRequestSummaryTimeoutError";
+  }
+}
+
+// Postgres's `query_canceled`, which a statement timeout raises
+const isStatementTimeout = (error: unknown): boolean => sqlState(error) === "57014";
+
+/**
+ * How many of a team's recorded requests match the filters, how many of them
+ * failed and their 95th percentile duration. Status is not a filter here: the
+ * error count is what the summary is for. The query gets its own time limit
+ * and throws `ApiRequestSummaryTimeoutError` when it runs out.
+ */
+export async function summarizeApiRequests(
+  teamId: string,
+  filters: Omit<ApiRequestFilters, "status">,
+  { timeoutMs = API_REQUEST_SUMMARY_TIMEOUT_MS }: { timeoutMs?: number } = {}
+): Promise<ApiRequestSummary> {
+  try {
+    return await db.transaction(async (tx) => {
+      // SET takes no parameters; the value is a whole number of milliseconds
+      await tx.execute(sql.raw(`SET LOCAL statement_timeout = ${Math.max(1, Math.round(timeoutMs))}`));
+      const [row] = await tx
+        .select({
+          requests: count(),
+          errors: sql<number>`count(*) filter (where ${apiRequests.status} >= 400)`.mapWith(Number),
+          p95DurationMs: sql<number | null>`percentile_cont(0.95) within group (order by ${apiRequests.durationMs})`,
+        })
+        .from(apiRequests)
+        .where(and(...filterConditions(teamId, { ...filters, status: undefined })));
+      return {
+        requests: row.requests,
+        errors: row.errors,
+        p95DurationMs: row.p95DurationMs === null ? null : Math.round(Number(row.p95DurationMs)),
+      };
+    });
+  } catch (error) {
+    if (isStatementTimeout(error)) throw new ApiRequestSummaryTimeoutError();
+    throw error;
+  }
 }
 
 const PURGE_BATCH_SIZE = 10_000;

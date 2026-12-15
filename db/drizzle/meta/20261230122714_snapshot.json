@@ -1,5 +1,5 @@
 {
-  "id": "be346e1f-603c-4f0c-9270-46ca0b30e0cf",
+  "id": "07a50fee-dd12-4272-bd51-3631e88577e8",
   "prevId": "e9224e62-d9d7-4d08-86e0-1b8ff45debdb",
   "version": "7",
   "dialect": "postgresql",
@@ -233,6 +233,30 @@
               "expression": "occurred_at",
               "isExpression": false,
               "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "duration_ms",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "api_key_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "method",
+              "isExpression": false,
+              "asc": true,
               "nulls": "last"
             }
           ],
