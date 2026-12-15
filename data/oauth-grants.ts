@@ -184,14 +184,31 @@ export const findGrant = async (grantId: string): Promise<OAuthGrant | null> => 
   return grant ?? null;
 };
 
+/**
+ * The team permissions a grant holds per team that its client may still be
+ * granted, as `listGrantGlobalPermissionIds` decides for global permissions. A
+ * JWT bearer grant has no client and keeps what any app can be granted.
+ */
 export const listGrantPermissionIds = async (grantId: string): Promise<Map<string, string[]>> => {
   const rows = await db
-    .select({ permissionId: principalPermissions.permissionId, teamId: principalPermissions.teamId })
+    .select({
+      allowedPermissions: oauthClients.allowedPermissions,
+      kind: oauthClients.kind,
+      permissionId: principalPermissions.permissionId,
+      teamId: principalPermissions.teamId,
+    })
     .from(principalPermissions)
+    .innerJoin(oauthGrants, eq(oauthGrants.id, principalPermissions.principalId))
+    .leftJoin(oauthClients, eq(oauthClients.id, oauthGrants.clientId))
     .where(and(eq(principalPermissions.principalType, "oauth_grant"), eq(principalPermissions.principalId, grantId)));
+  const granted = rows.filter(
+    (row) =>
+      getClientGrantablePermission(row.permissionId, { allowedPermissions: row.allowedPermissions, kind: row.kind ?? "dynamic" })
+        ?.scope === "team"
+  );
 
   return new Map(
-    [...Map.groupBy(rows, (row) => row.teamId)].map(([teamId, teamRows]) => [teamId, teamRows.map((row) => row.permissionId)])
+    [...Map.groupBy(granted, (row) => row.teamId)].map(([teamId, teamRows]) => [teamId, teamRows.map((row) => row.permissionId)])
   );
 };
 
@@ -266,9 +283,11 @@ export const listConnectedApps = async (userId: string): Promise<ConnectedApp[]>
 
   return [...Map.groupBy(grants, (grant) => grant.client.id).values()].map((clientGrants) => {
     const grantIds = new Set(clientGrants.map((grant) => grant.id));
-    const clientRows = rows.filter((row) => grantIds.has(row.grantId));
     const { client } = clientGrants[0];
-    // Only what the grants can still use, as `listGrantGlobalPermissionIds` decides
+    // Only what the grants can still use, as `listGrantPermissionIds` and `listGrantGlobalPermissionIds` decide
+    const clientRows = rows.filter(
+      (row) => grantIds.has(row.grantId) && getClientGrantablePermission(row.permissionId, client)?.scope === "team"
+    );
     const clientGlobalRows = globalRows.filter(
       (row) => grantIds.has(row.grantId) && getClientGrantablePermission(row.permissionId, client)?.scope === "global"
     );

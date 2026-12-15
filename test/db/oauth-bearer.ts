@@ -230,6 +230,21 @@ describe("an OAuth access token", () => {
     expect(revoked.headers.get("WWW-Authenticate")).toContain('error="invalid_token"');
   });
 
+  test("from a first-party client loses a team permission the client no longer allows", async () => {
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = '{test.read,test.write}' WHERE id = 'first_party_cli'");
+    const { accessToken } = await tokenFor("member", ["one"], ["test.read", "test.write"], [], "first_party_cli");
+    expect((await call("/one/write", accessToken)).status).toBe(200);
+
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = '{test.read}' WHERE id = 'first_party_cli'");
+    const refused = await call("/one/write", accessToken);
+    expect(refused.status).toBe(403);
+    expect((await refused.json()).code).toBe("insufficient_permission");
+    expect((await call("/one/read", accessToken)).status).toBe(200);
+
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = NULL WHERE id = 'first_party_cli'");
+    expect((await call("/one/write", accessToken)).status).toBe(200);
+  });
+
   test("is refused where it would act for the user instead of a team, and can't get at API keys", async () => {
     const { accessToken } = await tokenFor("member", ["one"], ["test.read"]);
     expect((await call("/me", accessToken)).status).toBe(403);

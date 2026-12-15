@@ -254,6 +254,28 @@ describe("refreshing", () => {
     expect(decodeJwt(second.access_token).scope).toBe("");
   });
 
+  test("leaves out a team permission the client no longer allows", async () => {
+    await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('member', 'one', 'core.rules.write')");
+    await pool.query(`INSERT INTO oauth_clients (id, kind, allowed_permissions, grant_types, redirect_uris, token_endpoint_auth_method) VALUES
+      ('first_party_cli', 'first_party', '{core.rules.read,core.rules.write}', '{authorization_code,refresh_token}', '{${redirectUri}}', 'none')`);
+    const code = await createAuthorizationCode({
+      clientId: "first_party_cli",
+      codeChallenge,
+      permissionIds: ["core.rules.read", "core.rules.write"],
+      redirectUri,
+      resources: [],
+      teamIds: ["one"],
+      userId: "member",
+    });
+    const first = (await exchange(code, { client_id: "first_party_cli" })).body;
+    expect(first.scope).toBe("core.rules.read core.rules.write");
+
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = '{core.rules.read}' WHERE id = 'first_party_cli'");
+    const second = (await refresh(first.refresh_token, "first_party_cli")).body;
+    expect(second).toMatchObject({ scope: "core.rules.read", teams: [{ id: "one", scope: "core.rules.read" }] });
+    expect(decodeJwt(second.access_token).scope).toBe("core.rules.read");
+  });
+
   test("only works for the client it was issued to", async () => {
     await pool.query("UPDATE oauth_clients SET grant_types = '{authorization_code,refresh_token}' WHERE id = 'dcr_other'");
     const first = (await exchange(await authorize())).body;

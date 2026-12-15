@@ -241,6 +241,20 @@ describe("deciding on the request", () => {
       user_id: "admin",
     });
   });
+
+  test("offers and grants a first-party client only the team permissions it allows", async () => {
+    const fpRequest = { ...request, client_id: "first_party_cli", redirect_uri: "http://127.0.0.1:4567/callback" };
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = '{core.rules.read}' WHERE id = 'first_party_cli'");
+    const { body } = await show(fpRequest);
+    expect(body.consent.permissions.map((permission: { id: string }) => permission.id)).toEqual(["core.rules.read"]);
+    expect(body.consent.teams.find((team: { id: string }) => team.id === "one").permissionIds).toEqual(["core.rules.read"]);
+    expect((await decide(["one"], ["core.rules.read", "core.rules.write"], fpRequest)).status).toBe(200);
+    expect((await codes())[0].permission_ids).toEqual(["core.rules.read"]);
+
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = NULL WHERE id = 'first_party_cli'");
+    const unlimited = await show(fpRequest);
+    expect(unlimited.body.consent.permissions.map((permission: { id: string }) => permission.id)).toEqual(["core.rules.read", "core.rules.write"]);
+  });
 });
 
 describe("the Recommand CLI", () => {
