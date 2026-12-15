@@ -15,10 +15,13 @@ const FLUSH_INTERVAL_MS = 1_000;
 const MAX_BATCH_SIZE = 500;
 // When the database can't keep up, the oldest entries waiting are dropped rather than the process growing.
 const MAX_PENDING = 10_000;
+// Bodies beyond this many bytes waiting are left out of their entries, for the same reason
+const MAX_PENDING_BODY_BYTES = 20 * 1024 * 1024;
 // While the database can't take writes, a batch is tried again after a delay that doubles up to this
 const MAX_RETRY_DELAY_MS = 30_000;
 
 let pending: NewApiRequest[] = [];
+let pendingBodyBytes = 0;
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 let flushing: Promise<void> | null = null;
 let retryDelayMs = 0;
@@ -30,6 +33,13 @@ let retryAt = 0;
  */
 export function recordApiRequest(entry: NewApiRequest) {
   entry = withoutNulCharacters(entry);
+  if (entry.requestBody) {
+    if (pendingBodyBytes + entry.requestBody.length > MAX_PENDING_BODY_BYTES) {
+      entry = { ...entry, requestBody: null };
+    } else {
+      pendingBodyBytes += entry.requestBody.length;
+    }
+  }
   pending.push(entry);
   dropOldestBeyondLimit();
   if (pending.length >= MAX_BATCH_SIZE) {
@@ -55,6 +65,7 @@ function withoutNulCharacters(entry: NewApiRequest): NewApiRequest {
 function dropOldestBeyondLimit() {
   if (pending.length <= MAX_PENDING) return;
   const dropped = pending.length - MAX_PENDING;
+  pendingBodyBytes -= bodyBytes(pending.slice(0, dropped));
   pending = pending.slice(dropped);
   console.error(`Dropped ${dropped} API request log entries: the database is not keeping up`);
 }
@@ -96,6 +107,7 @@ export async function flushApiRequests(): Promise<void> {
   if (pending.length === 0) return;
 
   const batch = pending.splice(0, MAX_BATCH_SIZE);
+  pendingBodyBytes -= bodyBytes(batch);
   let written = false;
   flushing = writeBatch(batch)
     .then((result) => {
@@ -130,6 +142,7 @@ async function writeBatch(batch: NewApiRequest[]): Promise<boolean> {
   } catch (error) {
     // Every entry goes back, also those a split batch already wrote: their IDs make writing them again a no-op
     pending = [...batch, ...pending];
+    pendingBodyBytes += bodyBytes(batch);
     dropOldestBeyondLimit();
     retryDelayMs = Math.min(retryDelayMs * 2 || FLUSH_INTERVAL_MS, MAX_RETRY_DELAY_MS);
     retryAt = Date.now() + retryDelayMs;
@@ -197,6 +210,8 @@ const describeError = (error: unknown): string => {
   return code ? `${code} ${message}` : message;
 };
 
+const bodyBytes = (entries: NewApiRequest[]) => entries.reduce((total, entry) => total + (entry.requestBody?.length ?? 0), 0);
+
 export type StatusFilter = "2xx" | "3xx" | "4xx" | "5xx" | `${number}`;
 
 export type ApiRequestFilters = {
@@ -243,6 +258,7 @@ const apiRequestColumns = {
   method: apiRequests.method,
   route: apiRequests.route,
   path: apiRequests.path,
+  query: apiRequests.query,
   status: apiRequests.status,
   durationMs: apiRequests.durationMs,
   apiKeyId: apiRequests.apiKeyId,
@@ -258,6 +274,8 @@ export type ApiRequestEntry = {
   method: string;
   route: string;
   path: string;
+  /** The query string without its `?`, when there was one. */
+  query: string | null;
   status: number;
   durationMs: number;
   apiKeyId: string;
@@ -305,10 +323,17 @@ export async function listApiRequests(
   };
 }
 
-/** One of a team's recorded requests, by its request ID. */
-export async function getApiRequest(teamId: string, requestId: string): Promise<ApiRequestEntry | null> {
+export type ApiRequestDetail = ApiRequestEntry & {
+  /** The body of a failed request, with secrets and attachments taken out, when it was kept. */
+  requestBody: string | null;
+  /** The size of a failed request's body as sent, in bytes, kept or not. */
+  requestBodySize: number | null;
+};
+
+/** One of a team's recorded requests, by its request ID, with the body of a failed request. */
+export async function getApiRequest(teamId: string, requestId: string): Promise<ApiRequestDetail | null> {
   const [request] = await db
-    .select(apiRequestColumns)
+    .select({ ...apiRequestColumns, requestBody: apiRequests.requestBody, requestBodySize: apiRequests.requestBodySize })
     .from(apiRequests)
     .leftJoin(apiKeys, eq(apiKeys.id, apiRequests.apiKeyId))
     .where(and(eq(apiRequests.teamId, teamId), eq(apiRequests.id, requestId)))

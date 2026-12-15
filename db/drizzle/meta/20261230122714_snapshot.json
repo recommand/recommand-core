@@ -1,5 +1,5 @@
 {
-  "id": "6413e165-8534-4c0d-9c56-dfa8a3e3d3fd",
+  "id": "be346e1f-603c-4f0c-9270-46ca0b30e0cf",
   "prevId": "e9224e62-d9d7-4d08-86e0-1b8ff45debdb",
   "version": "7",
   "dialect": "postgresql",
@@ -170,6 +170,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "query": {
+          "name": "query",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "status": {
           "name": "status",
           "type": "integer",
@@ -197,6 +203,18 @@
         "error_message": {
           "name": "error_message",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "request_body": {
+          "name": "request_body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "request_body_size": {
+          "name": "request_body_size",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         }
