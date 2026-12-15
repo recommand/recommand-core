@@ -206,6 +206,21 @@ export default function Page() {
       },
     },
     {
+      id: "lastUsedAt",
+      // Undefined rather than null, so keys never used sort last
+      accessorFn: (key) => key.lastUsedAt ?? undefined,
+      meta: { label: t`Last used` },
+      header: ({ column }) => <ColumnHeader column={column} title={t`Last used`} />,
+      cell: ({ row }) =>
+        row.original.lastUsedAt ? (
+          <DateTime value={row.original.lastUsedAt} format="eventTime" className="text-sm whitespace-nowrap" />
+        ) : (
+          <span className="text-sm text-muted-foreground">{t`never`}</span>
+        ),
+      sortingFn: "datetime",
+      sortUndefined: "last",
+    },
+    {
       accessorKey: "expiresAt",
       meta: { label: t`Expires` },
       header: ({ column }) => (
@@ -446,6 +461,11 @@ function ApiKeyPanel({
           <DetailItem label={t`Created`}>{created}</DetailItem>
           <DetailItem label={t`Expires`}>
             {apiKey.expiresAt ? format(apiKey.expiresAt, "dateTime") : t`never`}
+          </DetailItem>
+          <DetailItem label={t`Last used`}>
+            <span className="inline-flex flex-wrap items-center gap-x-2">
+              {apiKey.lastUsedAt ? format(apiKey.lastUsedAt, "dateTime") : t`never`}
+            </span>
           </DetailItem>
         </DetailList>
       </DetailSection>

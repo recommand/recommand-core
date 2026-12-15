@@ -16,6 +16,21 @@ import {
 } from "./principal-permissions";
 
 export type ApiKey = typeof apiKeys.$inferSelect;
+
+// How stale a key's `lastUsedAt` may get, so most requests don't write it
+const LAST_USED_INTERVAL_MS = 5 * 60 * 1_000;
+
+/** Notes that a key was just used. Writes at most once every few minutes per key, and never throws. */
+export const recordApiKeyUse = async (apiKey: Pick<ApiKey, "id" | "lastUsedAt">): Promise<void> => {
+    if (apiKey.lastUsedAt && Date.now() - apiKey.lastUsedAt.getTime() < LAST_USED_INTERVAL_MS) {
+        return;
+    }
+    try {
+        await db.update(apiKeys).set({ lastUsedAt: new Date() }).where(eq(apiKeys.id, apiKey.id));
+    } catch (error) {
+        console.error(`Failed to record the use of API key ${apiKey.id}`, error);
+    }
+};
 export type ApiKeyWithPermissions = ApiKey & { permissionIds: string[] };
 
 /** How many of the user's API keys in the team have not expired. */

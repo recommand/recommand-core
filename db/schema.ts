@@ -110,6 +110,8 @@ export const apiKeys = pgTable(
       .notNull(),
     secretHash: text("secret_hash").notNull(),
     expiresAt: timestamp("expires_at"),
+    // Written at most every few minutes, see `recordApiKeyUse`
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: autoUpdateTimestamp(),
   },
