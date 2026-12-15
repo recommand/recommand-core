@@ -1,5 +1,5 @@
 {
-  "id": "0f76ab0d-1131-4691-af4b-7b228f5ae143",
+  "id": "6413e165-8534-4c0d-9c56-dfa8a3e3d3fd",
   "prevId": "e9224e62-d9d7-4d08-86e0-1b8ff45debdb",
   "version": "7",
   "dialect": "postgresql",
@@ -49,6 +49,12 @@
         "expires_at": {
           "name": "expires_at",
           "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_used_at": {
+          "name": "last_used_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

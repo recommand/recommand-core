@@ -13,6 +13,7 @@ CREATE TABLE "api_requests" (
 	"error_message" text
 );
 --> statement-breakpoint
+ALTER TABLE "api_keys" ADD COLUMN "last_used_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "api_requests" ADD CONSTRAINT "api_requests_team_id_teams_id_fk" FOREIGN KEY ("team_id") REFERENCES "public"."teams"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "api_requests_team_occurred_at_idx" ON "api_requests" USING btree ("team_id","occurred_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "api_requests_team_api_key_occurred_at_idx" ON "api_requests" USING btree ("team_id","api_key_id","occurred_at" DESC NULLS LAST);--> statement-breakpoint

@@ -34,9 +34,10 @@ export type CreationPermissionState =
 
 export type AvailablePermissionsStatus = "failed" | "loaded" | "loading";
 
-type ApiKeyJson = Omit<ApiKeyWithPermissions, "createdAt" | "expiresAt" | "permissionIds" | "resourceScopes" | "updatedAt"> & {
+type ApiKeyJson = Omit<ApiKeyWithPermissions, "createdAt" | "expiresAt" | "lastUsedAt" | "permissionIds" | "resourceScopes" | "updatedAt"> & {
   createdAt: string | Date;
   expiresAt: string | Date | null;
+  lastUsedAt?: string | Date | null;
   permissionIds?: string[] | null;
   resourceScopes?: CredentialResourceScope[] | null;
   updatedAt: string | Date;
@@ -49,6 +50,7 @@ export const toApiKey = (key: ApiKeyJson): ApiKeyWithPermissions => ({
   createdAt: new Date(key.createdAt),
   updatedAt: new Date(key.updatedAt),
   expiresAt: key.expiresAt ? new Date(key.expiresAt) : null,
+  lastUsedAt: key.lastUsedAt ? new Date(key.lastUsedAt) : null,
 });
 
 // A key is refused from the instant it expires

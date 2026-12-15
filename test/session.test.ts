@@ -91,6 +91,7 @@ mock.module('@core/data/api-keys', () => ({
   getApiKey: async () => (keyExists ? key : null),
   checkApiKey: async () =>
     keyExists && currentUser ? { user: currentUser, apiKey: { ...key, expiresAt: basicKeyExpiresAt, type: 'basic' } } : null,
+  recordApiKeyUse: async () => {},
 }));
 mock.module('@core/data/teams', () => ({
   createTeam: async () => {},

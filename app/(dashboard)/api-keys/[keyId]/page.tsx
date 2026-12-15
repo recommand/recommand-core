@@ -238,6 +238,11 @@ function ApiKeyPage() {
 
         <KeyFact label={t`Expires`}>{apiKey.expiresAt ? format(apiKey.expiresAt, "dateTime") : t`never`}</KeyFact>
 
+        <KeyFact label={t`Last used`}>
+          <span className="inline-flex flex-wrap items-center gap-x-2">
+            {apiKey.lastUsedAt ? format(apiKey.lastUsedAt, "dateTime") : t`never`}
+          </span>
+        </KeyFact>
         {limitableTypes.map((type) => (
           <KeyFact key={type.id} label={t(type.name)}>
             {summarizeChoice(savedChoices[type.id], type)}
