@@ -10,6 +10,7 @@ import { SidebarTrigger } from '@core/components/ui/sidebar';
 import { StatusPixel } from '@core/components/ui/status-pixel';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@core/components/ui/tooltip';
 import { useIsMobile } from '@core/hooks/use-mobile';
+import { TopBarSearch } from '@core/components/top-bar-search';
 import {
   TOPBAR_ACTIONS_UI_CONFIG,
   TOPBAR_ENVIRONMENT_UI_CONFIG,
@@ -167,12 +168,11 @@ export function PageTemplate({
             </BreadcrumbList>
           </Breadcrumb>
         </div>
-        {(topbarActions || topbarButtons) && (
-          <div className="flex shrink-0 items-center gap-3 empty:hidden">
-            {topbarActions}
-            {topbarButtons}
-          </div>
-        )}
+        <div className="flex shrink-0 items-center gap-3 empty:hidden">
+          <TopBarSearch />
+          {topbarActions}
+          {topbarButtons}
+        </div>
       </header>
       <div className="flex flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
