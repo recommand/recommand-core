@@ -782,7 +782,7 @@ const credentialTeamSchema = z
     }),
     permissions: z.array(z.string()).openapi({
       description:
-        "The ids of the team permissions the credential holds in this team, such as `core.api_keys.read`, sorted. A permission put on an API key counts only while the key's owner holds it as well, as operations that require a permission check both.",
+        "The ids of the team permissions the credential holds in this team, such as `core.api_keys.read`, sorted. A permission put on an API key, or granted to an OAuth client, counts only while the key's owner or the user who granted it holds it as well, as operations that require a permission check both.",
     }),
   })
   .openapi({ ref: "CredentialTeam" });
@@ -793,13 +793,13 @@ const verifyAuthResponse = z.object({
     .optional()
     .openapi({
       description:
-        "The teams the credential reaches, each with what it may do there. An API key lists its own team; an admin's key holds the same permissions in every other team too. Absent when the request doesn't authenticate with an API key.",
+        "The teams the credential reaches, each with what it may do there. An API key lists its own team, and an OAuth access token each team of its grant. Absent for a signed-in browser session.",
     }),
 });
 
 const verify = server.get(
   "/auth/verify",
-  requireAuth(),
+  requireAuth({ allowOAuthToken: true }),
   describeRoute({
     operationId: "verifyAuth",
     description: "Verify if the user is authenticated",
@@ -808,7 +808,6 @@ const verify = server.get(
     responses: {
       ...describeSuccessResponse("User is authenticated", verifyAuthResponse),
       ...describeErrorResponse(401, "User is not authenticated"),
-      ...describeErrorResponse(403, "The request used an OAuth access token, which only team routes accept"),
       ...describeErrorResponse(500, "Internal server error"),
     },
   }),

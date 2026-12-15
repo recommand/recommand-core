@@ -37,6 +37,8 @@ export type AuthenticatedTeamContext = {
 };
 
 export type AuthOptions = {
+  /** An OAuth access token passes too, for a route that only answers about the credential itself. */
+  allowOAuthToken?: boolean;
   /** Only a signed-in browser session passes, not an API key: for what a user manages about their own account. */
   browserSessionOnly?: boolean;
   extensions?: SessionVerificationExtension[];
@@ -59,7 +61,7 @@ export function requireAuth(options: AuthOptions = {}) {
       return c.json(actionFailure("Unauthorized"), 401);
     }
 
-    if (c.get("grant")) {
+    if (c.get("grant") && !options.allowOAuthToken) {
       return refuseOAuthToken(c);
     }
 

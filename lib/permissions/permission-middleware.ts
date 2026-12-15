@@ -4,7 +4,7 @@ import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import "zod-openapi/extend";
 import type { AuthenticatedUserContext } from "../auth-middleware";
-import { refuseOAuthToken } from "../auth-middleware";
+import { listReachableTeamIds, refuseOAuthToken } from "../auth-middleware";
 import { actionFailure } from "@recommand/lib/utils";
 import type { ActorPrincipal } from "@core/data/principal-permissions";
 import { hasPrincipalPermission, listPrincipalTeamPermissionIds } from "@core/data/principal-permissions";
@@ -43,26 +43,27 @@ export const hasRequestPermission = async <E extends AuthenticatedUserContext>(c
 };
 
 /**
- * The teams the request's credential reaches, each with its name and the permissions the credential holds there,
- * or `undefined` when the request didn't authenticate with an API key: a signed-in user holds permissions per team,
- * and such a request names no team. An API key lists only its own team.
+ * The teams the request's credential reaches, each with its name and the team permissions the credential holds there,
+ * as the team routes check them, or `undefined` when the request authenticated with neither an API key nor an OAuth
+ * access token: a signed-in user holds permissions per team, and such a request names no team. An API key lists
+ * only its own team, an OAuth access token each team of its grant its user can still act in.
  */
 export const listRequestTeams = async <E extends AuthenticatedUserContext>(c: Context<E>) => {
-  const apiKey = c.get("apiKey");
   const user = c.var.user;
-  if (!apiKey || !user) {
+  if ((!c.get("apiKey") && !c.get("grant")) || !user) {
     return undefined;
   }
 
-  const [team, permissions] = await Promise.all([
-    getTeam(apiKey.teamId),
-    listPrincipalTeamPermissionIds(
-      { apiKeyId: apiKey.id, ownerIsAdmin: user.isAdmin, ownerUserId: user.id, teamId: apiKey.teamId, type: "api_key" },
-      apiKey.teamId
-    ),
-  ]);
+  return Promise.all(
+    (await listReachableTeamIds(c)).map(async (teamId) => {
+      const [team, permissions] = await Promise.all([
+        getTeam(teamId),
+        listPrincipalTeamPermissionIds(requestPrincipal(c, user, teamId), teamId),
+      ]);
 
-  return [{ id: apiKey.teamId, name: team.name, permissions: permissions.toSorted() }];
+      return { id: teamId, name: team.name, permissions: permissions.toSorted() };
+    })
+  );
 };
 
 /**
