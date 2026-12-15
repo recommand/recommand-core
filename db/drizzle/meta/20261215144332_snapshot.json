@@ -170,6 +170,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "query": {
+          "name": "query",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "status": {
           "name": "status",
           "type": "integer",
@@ -197,6 +203,18 @@
         "error_message": {
           "name": "error_message",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "request_body": {
+          "name": "request_body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "request_body_size": {
+          "name": "request_body_size",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         }

@@ -295,12 +295,18 @@ export const apiRequests = pgTable(
     // The route that answered, such as `/api/v1/documents/:documentId`
     route: text("route").notNull(),
     path: text("path").notNull(),
+    // The query string without its `?`, when there was one
+    query: text("query"),
     status: integer("status").notNull(),
     durationMs: integer("duration_ms").notNull(),
     // What the request was about, such as a document, when the route says so
     objectType: text("object_type"),
     objectId: text("object_id"),
     errorMessage: text("error_message"),
+    // The body of a failed request, with secrets and attachments taken out, when it was small enough to keep
+    requestBody: text("request_body"),
+    // The size of a failed request's body as sent, in bytes, kept or not
+    requestBodySize: integer("request_body_size"),
   },
   (table) => [
     index("api_requests_team_occurred_at_idx").on(table.teamId, table.occurredAt.desc()),

@@ -6,11 +6,14 @@ CREATE TABLE "api_requests" (
 	"method" text NOT NULL,
 	"route" text NOT NULL,
 	"path" text NOT NULL,
+	"query" text,
 	"status" integer NOT NULL,
 	"duration_ms" integer NOT NULL,
 	"object_type" text,
 	"object_id" text,
-	"error_message" text
+	"error_message" text,
+	"request_body" text,
+	"request_body_size" integer
 );
 --> statement-breakpoint
 ALTER TABLE "api_keys" ADD COLUMN "last_used_at" timestamp with time zone;--> statement-breakpoint
