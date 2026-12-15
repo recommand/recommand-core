@@ -1,4 +1,4 @@
-import { recordApiRequest } from "@core/data/api-requests";
+import { recordApiRequest, recordApiRequestWhenReady } from "@core/data/api-requests";
 import { keepRequestBody, MAX_READ_BODY_BYTES } from "@core/lib/api-request-body";
 import { observeApiResponses } from "@recommand/lib/request-id";
 import type { Context } from "hono";
@@ -75,12 +75,16 @@ export function startApiRequestLog() {
       return;
     }
     const contentType = c.req.header("content-type") ?? null;
-    void readBody(c).then((text) => {
-      const kept = text === null ? null : keepRequestBody(text, contentType);
-      recordApiRequest({ ...entry, requestBody: kept?.body ?? null, requestBodySize: kept?.size ?? null });
-    }).catch((error) => {
-      console.error("Could not keep the body of a failed API request", error);
-      recordApiRequest(entry);
-    });
+    recordApiRequestWhenReady(
+      readBody(c)
+        .then((text) => {
+          const kept = text === null ? null : keepRequestBody(text, contentType);
+          return { ...entry, requestBody: kept?.body ?? null, requestBodySize: kept?.size ?? null };
+        })
+        .catch((error) => {
+          console.error("Could not keep the body of a failed API request", error);
+          return entry;
+        })
+    );
   });
 }

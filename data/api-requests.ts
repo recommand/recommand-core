@@ -88,6 +88,20 @@ function flushSoon() {
   flushTimer.unref?.();
 }
 
+// Entries still being put together, such as while a failed request's body is read
+const preparing = new Set<Promise<void>>();
+
+/**
+ * Records a request once its entry is ready. A flush waits for it, so the
+ * entry is written with the requests made before it. Never throws.
+ */
+export function recordApiRequestWhenReady(entry: Promise<NewApiRequest>) {
+  const recorded: Promise<void> = entry
+    .then(recordApiRequest, (error) => console.error("Could not put together an API request log entry", error))
+    .finally(() => preparing.delete(recorded));
+  preparing.add(recorded);
+}
+
 /**
  * Writes the entries waiting to be written. Resolves once they are, or once
  * writing them failed. Entries the database refuses are left out and the rest
@@ -95,6 +109,7 @@ function flushSoon() {
  * the next try.
  */
 export async function flushApiRequests(): Promise<void> {
+  if (preparing.size > 0) await Promise.all(preparing);
   if (flushTimer) {
     clearTimeout(flushTimer);
     flushTimer = null;
