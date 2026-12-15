@@ -1,6 +1,6 @@
 import { apiKeys, apiRequests, teams } from "@core/db/schema";
 import { db } from "@recommand/db";
-import { and, count, desc, eq, gte, inArray, lt, or, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, lt, or, type SQL } from "drizzle-orm";
 import { subDays } from "date-fns";
 
 /** How long a recorded API request is kept, for every team. */
@@ -268,11 +268,24 @@ export type ApiRequestEntry = {
   errorMessage: string | null;
 };
 
-/** A team's recorded requests, newest first. */
+/** The orders a list of requests can be sorted in; a leading `-` sorts descending. */
+export const API_REQUEST_SORTS = ["occurredAt", "-occurredAt", "durationMs", "-durationMs"] as const;
+export type ApiRequestSort = (typeof API_REQUEST_SORTS)[number];
+
+function sortOrder(sort: ApiRequestSort): SQL[] {
+  const direction = sort.startsWith("-") ? desc : asc;
+  if (sort.endsWith("durationMs")) {
+    // Requests that took as long stay newest first
+    return [direction(apiRequests.durationMs), desc(apiRequests.occurredAt), desc(apiRequests.id)];
+  }
+  return [direction(apiRequests.occurredAt), direction(apiRequests.id)];
+}
+
+/** A team's recorded requests, newest first unless `sort` says otherwise. */
 export async function listApiRequests(
   teamId: string,
   filters: ApiRequestFilters,
-  { page, limit }: { page: number; limit: number }
+  { page, limit, sort = "-occurredAt" }: { page: number; limit: number; sort?: ApiRequestSort }
 ): Promise<{ requests: ApiRequestEntry[]; pagination: { page: number; limit: number; total: number; totalPages: number } }> {
   const where = and(...filterConditions(teamId, filters));
   const [requests, [{ total }]] = await Promise.all([
@@ -281,7 +294,7 @@ export async function listApiRequests(
       .from(apiRequests)
       .leftJoin(apiKeys, eq(apiKeys.id, apiRequests.apiKeyId))
       .where(where)
-      .orderBy(desc(apiRequests.occurredAt), desc(apiRequests.id))
+      .orderBy(...sortOrder(sort))
       .limit(limit)
       .offset((page - 1) * limit),
     db.select({ total: count() }).from(apiRequests).where(where),
