@@ -80,7 +80,8 @@ export function AuthLayout({
           )}
         >
           <div className={cn('flex', aside ? 'lg:hidden' : 'justify-center')}>
-            <AppLogo src={logoSrc} className={aside ? 'h-8 w-auto' : 'h-10 w-auto'} />
+            {/* The logo with the product name is about nine times as wide as it is high, so it stays low on a phone. */}
+            <AppLogo src={logoSrc} className={aside ? 'h-6 w-auto' : 'h-6 w-auto sm:h-8'} />
           </div>
           {children}
         </div>
@@ -104,33 +105,38 @@ function AuthAside({
 }) {
   const logo = appIdentity.sidebarLogo;
   return (
-    <aside className="relative hidden overflow-hidden bg-sidebar lg:sticky lg:top-0 lg:block lg:h-svh">
-      {config.imageSrc && (
-        <img src={config.imageSrc} alt="" className="absolute inset-0 size-full object-cover" aria-hidden />
-      )}
-      <div className="absolute top-8 left-8 bg-sidebar px-5 py-4">
-        {logo ? (
-          <img src={logo} alt={appIdentity.name} className="h-6 w-auto" />
-        ) : (
-          <span className="font-title text-xl text-sidebar-foreground">{appIdentity.name}</span>
+    <aside className="hidden bg-sidebar lg:sticky lg:top-0 lg:block lg:h-svh lg:overflow-y-auto">
+      {/* The logo, the card and the links take turns from top to bottom, so on a low screen the card pushes the links down instead of covering them. */}
+      <div className="relative flex min-h-full flex-col items-start gap-8 p-8">
+        {config.imageSrc && (
+          <img src={config.imageSrc} alt="" className="absolute inset-0 size-full object-cover" aria-hidden />
+        )}
+        <div className="relative bg-sidebar px-5 py-4">
+          {logo ? (
+            <img src={logo} alt={appIdentity.name} className="h-6 w-auto" />
+          ) : (
+            <span className="font-title text-xl text-sidebar-foreground">{appIdentity.name}</span>
+          )}
+        </div>
+        <div className="relative flex w-full grow items-center">
+          {content ?? (activeStep !== undefined && <GettingStartedSteps activeStep={activeStep} variant={steps} />)}
+        </div>
+        {config.links && config.links.length > 0 && (
+          <nav className="relative flex gap-5 bg-sidebar px-4 py-3">
+            {config.links.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                {...(link.external ? { target: '_blank', rel: 'noreferrer' } : {})}
+                className="text-micro font-semibold tracking-wide text-sidebar-foreground uppercase hover:underline"
+              >
+                {link.label}
+                {link.external && ' ↗'}
+              </a>
+            ))}
+          </nav>
         )}
       </div>
-      {content ?? (activeStep !== undefined && <GettingStartedSteps activeStep={activeStep} variant={steps} />)}
-      {config.links && config.links.length > 0 && (
-        <nav className="absolute bottom-8 left-8 flex gap-5 bg-sidebar px-4 py-3">
-          {config.links.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              {...(link.external ? { target: '_blank', rel: 'noreferrer' } : {})}
-              className="text-micro font-semibold tracking-wide text-sidebar-foreground uppercase hover:underline"
-            >
-              {link.label}
-              {link.external && ' ↗'}
-            </a>
-          ))}
-        </nav>
-      )}
     </aside>
   );
 }
@@ -198,7 +204,7 @@ function GettingStartedSteps({ activeStep, variant }: { activeStep: number; vari
 /** A card in the middle of the panel beside the sign-in pages, which pages fill through `asideContent`. */
 export function AuthAsideCard({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
-    <div className="absolute top-1/2 left-8 flex w-[420px] max-w-[calc(100%-4rem)] -translate-y-1/2 flex-col gap-6 border border-sidebar-border bg-sidebar p-6">
+    <div className="flex w-[420px] max-w-full flex-col gap-6 border border-sidebar-border bg-sidebar p-6">
       <div className="text-micro font-semibold tracking-wide text-sidebar-muted-foreground uppercase">{title}</div>
       {children}
     </div>
