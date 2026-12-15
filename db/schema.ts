@@ -274,6 +274,40 @@ export const oauthRefreshTokens = pgTable(
   (table) => [index("oauth_refresh_tokens_grant_id_idx").on(table.grantId)]
 );
 
+/**
+ * The requests made to the API with an API key, kept for a limited time (see
+ * `API_REQUEST_RETENTION_DAYS`). Bodies, headers and credentials are not kept.
+ */
+export const apiRequests = pgTable(
+  "api_requests",
+  {
+    // The request ID returned in the `Recommand-Request-Id` header
+    id: text("id").primaryKey(),
+    teamId: text("team_id")
+      .references(() => teams.id, { onDelete: "cascade" })
+      .notNull(),
+    // No foreign key: the entry outlives a deleted key
+    apiKeyId: text("api_key_id").notNull(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+    method: text("method").notNull(),
+    // The route that answered, such as `/api/v1/documents/:documentId`
+    route: text("route").notNull(),
+    path: text("path").notNull(),
+    status: integer("status").notNull(),
+    durationMs: integer("duration_ms").notNull(),
+    // What the request was about, such as a document, when the route says so
+    objectType: text("object_type"),
+    objectId: text("object_id"),
+    errorMessage: text("error_message"),
+  },
+  (table) => [
+    index("api_requests_team_occurred_at_idx").on(table.teamId, table.occurredAt.desc()),
+    index("api_requests_team_api_key_occurred_at_idx").on(table.teamId, table.apiKeyId, table.occurredAt.desc()),
+    index("api_requests_team_object_idx").on(table.teamId, table.objectType, table.objectId),
+    index("api_requests_occurred_at_idx").on(table.occurredAt),
+  ]
+);
+
 export const auditEvents = pgTable("audit_events", {
   id: text("id")
     .primaryKey()
