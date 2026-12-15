@@ -188,6 +188,18 @@ describe("API-key grants", () => {
     await pool.query("TRUNCATE users, teams, principal_global_permissions, principal_permissions CASCADE");
     await seed();
   });
+  test("creating and listing keys answer without the hash of their secret", async () => {
+    const created = await Promise.all((["basic", "jwt"] as const).map((type) => create(type, ["test.read"])));
+    const listed = (await (await app.request("/one/api-keys", { headers: await cookie() })).json()) as {
+      apiKeys: Record<string, unknown>[];
+    };
+    const keys: Record<string, unknown>[] = [...created.map(({ body }) => body.apiKey), ...listed.apiKeys];
+    expect(keys).toHaveLength(4);
+    keys.forEach((key) => {
+      expect(key).toHaveProperty("id");
+      expect(key).not.toHaveProperty("secretHash");
+    });
+  });
   (["basic", "jwt"] as const).forEach((type) => {
     test(`${type}: requires both a key grant and the owner's current permission`, async () => {
       const { response, body } = await create(type, ["test.read"]);

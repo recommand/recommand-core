@@ -20,7 +20,7 @@ import {
 
 export type ApiKey = typeof apiKeys.$inferSelect;
 /** An API key as clients see it: without the hash of its secret. */
-export type PublicApiKey = Omit<ApiKey, "secretHash">;
+type PublicApiKey = Omit<ApiKey, "secretHash">;
 export type ApiKeyWithPermissions = PublicApiKey & { permissionIds: string[] };
 
 const { secretHash: _secretHash, ...publicApiKeyColumns } = getTableColumns(apiKeys);
