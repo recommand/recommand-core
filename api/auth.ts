@@ -803,6 +803,7 @@ const verify = server.get(
   describeRoute({
     operationId: "verifyAuth",
     description: "Verify if the user is authenticated",
+    security: [{ httpBasic: [] }, { jwt: [] }, { oauth2: [] }],
     summary: "Verify Authentication",
     tags: ["Authentication"],
     responses: {

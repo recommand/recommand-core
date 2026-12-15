@@ -344,6 +344,23 @@ describe("GET /auth/verify with an OAuth access token", () => {
     expect(await verify(globalOnly)).toEqual({ body: { success: true, teams: [] }, status: 200 });
   });
 
+  test("lists for an admin's token only what the admin holds in the team", async () => {
+    const { accessToken } = await tokenFor("admin", ["one"], ["test.read", "test.write"]);
+    expect((await verify(accessToken)).body.teams).toEqual([{ id: "one", name: "One", permissions: ["test.read"] }]);
+    expect((await call("/one/write", accessToken)).status).toBe(403);
+  });
+
+  test("leaves out a permission no app can be granted, even when the grant holds it", async () => {
+    await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('member', 'one', 'test.never')");
+    const { accessToken, grant } = await tokenFor("member", ["one"], ["test.read"]);
+    await pool.query(
+      "INSERT INTO principal_permissions (principal_type, principal_id, team_id, permission_id) VALUES ('oauth_grant', $1, 'one', 'test.never')",
+      [grant.id]
+    );
+    expect((await verify(accessToken)).body.teams).toEqual([{ id: "one", name: "One", permissions: ["test.read"] }]);
+    expect((await call("/one/never", accessToken)).status).toBe(403);
+  });
+
   test("still keeps admin and user routes closed to the token", async () => {
     const { accessToken } = await tokenFor("admin", ["one"], ["test.read"]);
     expect((await verify(accessToken)).status).toBe(200);
