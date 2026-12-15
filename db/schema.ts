@@ -309,7 +309,15 @@ export const apiRequests = pgTable(
     requestBodySize: integer("request_body_size"),
   },
   (table) => [
-    index("api_requests_team_occurred_at_idx").on(table.teamId, table.occurredAt.desc()),
+    // The trailing columns let the summary of a period be read from the index alone
+    index("api_requests_team_occurred_at_idx").on(
+      table.teamId,
+      table.occurredAt.desc(),
+      table.status,
+      table.durationMs,
+      table.apiKeyId,
+      table.method
+    ),
     index("api_requests_team_api_key_occurred_at_idx").on(table.teamId, table.apiKeyId, table.occurredAt.desc()),
     index("api_requests_team_object_idx").on(table.teamId, table.objectType, table.objectId),
     index("api_requests_occurred_at_idx").on(table.occurredAt),
