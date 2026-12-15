@@ -411,7 +411,7 @@ Select all,Alles selecteren
 Select none,Niets selecteren
 Delete API keys,API-sleutels verwijderen
 Read API keys,API-sleutels bekijken
-See API keys and the permissions they hold,API-sleutels en hun rechten bekijken
+See API keys\, the permissions they hold and the requests made with them,API-sleutels\, hun rechten en de verzoeken die ermee zijn gedaan bekijken
 Manage API keys,API-sleutels beheren
 Create API keys and change their permissions,API-sleutels aanmaken en hun rechten wijzigen
 Read members,Teamleden bekijken

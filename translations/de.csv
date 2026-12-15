@@ -411,7 +411,7 @@ Select all,Alle auswählen
 Select none,Keine auswählen
 Delete API keys,API-Schlüssel löschen
 Read API keys,API-Schlüssel anzeigen
-See API keys and the permissions they hold,API-Schlüssel und ihre Berechtigungen anzeigen
+See API keys\, the permissions they hold and the requests made with them,API-Schlüssel\, ihre Berechtigungen und die damit gestellten Anfragen anzeigen
 Manage API keys,API-Schlüssel verwalten
 Create API keys and change their permissions,API-Schlüssel erstellen und ihre Berechtigungen ändern
 Read members,Mitglieder anzeigen
