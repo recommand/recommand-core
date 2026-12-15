@@ -13,6 +13,8 @@ export type ApiKeysUIConfig = {
   team?: (team: Team) => ReactNode;
   /** A path of the app's API that the "Try it" example calls. Defaults to the authentication check. */
   tryItPath?: string;
+  /** Where the app lists the requests made with a key. Without it, the page doesn't link to them. */
+  activityHref?: (apiKeyId: string) => string;
   /** The points under the list. */
   goodPractice?: { title: string; description: string }[];
 };
