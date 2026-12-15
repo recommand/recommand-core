@@ -465,6 +465,11 @@ function ApiKeyPanel({
           <DetailItem label={t`Last used`}>
             <span className="inline-flex flex-wrap items-center gap-x-2">
               {apiKey.lastUsedAt ? format(apiKey.lastUsedAt, "dateTime") : t`never`}
+              {config.activityHref && (
+                <Link className="text-xs font-medium text-primary hover:underline" to={config.activityHref(apiKey.id)}>
+                  {t`View activity`}
+                </Link>
+              )}
             </span>
           </DetailItem>
         </DetailList>
