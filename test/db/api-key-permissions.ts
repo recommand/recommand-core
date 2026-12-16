@@ -724,6 +724,17 @@ describe("Core team routes", () => {
     await pool.query("TRUNCATE users, teams, principal_global_permissions, principal_permissions CASCADE");
     await seed();
   });
+  test("only a browser session creates a team, not a key", async () => {
+    const { body } = await create("basic", []);
+    const postTeam = async (headers: Record<string, string>) => core.request("/auth/teams", {
+      body: JSON.stringify({ name: "Pet sitters" }),
+      headers: { ...headers, "Content-Type": "application/json" },
+      method: "POST",
+    });
+
+    expect((await postTeam(credentials(body.apiKey))).status).toBe(403);
+    expect((await postTeam(await cookie())).status).toBe(200);
+  });
   test("the table lists every team route Core mounts", () => {
     const mounted = new Set(core.routes.filter((route) => route.method !== "ALL" && route.path.includes(":teamId")).map((route) => `${route.method} ${route.path}`));
     expect([...mounted].toSorted()).toEqual(Object.keys(TEAM_ROUTE_PERMISSIONS).toSorted());
