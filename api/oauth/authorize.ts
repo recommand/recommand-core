@@ -1,6 +1,6 @@
 import { createAuthorizationCode } from "@core/data/oauth-authorization-codes";
 import { findClient } from "@core/data/oauth-clients";
-import { listMemberTeamPermissionIds, listOwnerGlobalPermissionIds } from "@core/data/permissions";
+import { listExplicitGlobalPermissionIds, listMemberTeamPermissionIds } from "@core/data/permissions";
 import { getUserTeams } from "@core/data/teams";
 import { describeErrorResponse, describeSuccessResponse, describeValidationErrorResponse, permissionScopeSchema } from "@core/lib/api-docs";
 import { audit } from "@core/lib/audit";
@@ -119,7 +119,7 @@ const listGlobalChoices = async (userId: string, globalPermissionIds: string[]) 
     return [];
   }
 
-  const held = new Set(await listOwnerGlobalPermissionIds(userId));
+  const held = new Set(await listExplicitGlobalPermissionIds(userId));
 
   return globalPermissionIds.filter((permissionId) => held.has(permissionId));
 };

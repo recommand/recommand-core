@@ -38,6 +38,7 @@ beforeEach(async () => {
     ('one', 'member'), ('two', 'member'), ('one', 'other')`);
   await pool.query(`INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES
     ('member', 'one', 'test.read'), ('member', 'one', 'test.write'), ('member', 'two', 'test.read'), ('other', 'one', 'test.read')`);
+  await pool.query("INSERT INTO user_global_permissions (user_id, permission_id) VALUES ('admin', 'test.global')");
   await pool.query(`INSERT INTO oauth_clients (id, kind, allowed_permissions, name, grant_types, redirect_uris, token_endpoint_auth_method, metadata_fetched_at) VALUES
     ('dcr_app', 'dynamic', NULL, 'Example', '{authorization_code}', '{https://app.example.com/callback}', 'none', NULL),
     ('https://cli.example.com/client.json', 'dynamic', NULL, NULL, '{authorization_code}', '{http://127.0.0.1/callback}', 'none', now()),

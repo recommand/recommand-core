@@ -224,6 +224,11 @@ describe("deciding on the request", () => {
     });
     expect((await decide([], ["test.support"], fpRequest, "member")).status).toBe(400);
 
+    // An admin holds every global permission, but an app only gets the ones they were given
+    expect((await show(fpRequest, "admin")).body.consent).toMatchObject({ permissions: [] });
+    expect((await decide([], ["test.support"], fpRequest, "admin")).status).toBe(400);
+
+    await pool.query("INSERT INTO user_global_permissions (user_id, permission_id) VALUES ('admin', 'test.support')");
     const adminConsent = await show(fpRequest, "admin");
     expect(adminConsent.body.consent).toMatchObject({
       client: { firstParty: true, name: "Support CLI" },

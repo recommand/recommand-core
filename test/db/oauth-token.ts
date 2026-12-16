@@ -234,6 +234,7 @@ describe("refreshing", () => {
 
   test("leaves out a global permission the client no longer allows", async () => {
     await pool.query("INSERT INTO users (id, email, password_hash, is_admin) VALUES ('admin', 'admin@example.com', 'unused', true)");
+    await pool.query("INSERT INTO user_global_permissions (user_id, permission_id) VALUES ('admin', 'test.global')");
     await pool.query(`INSERT INTO oauth_clients (id, kind, allowed_permissions, grant_types, redirect_uris, token_endpoint_auth_method) VALUES
       ('first_party_cli', 'first_party', '{test.global}', '{authorization_code,refresh_token}', '{${redirectUri}}', 'none')`);
     const code = await createAuthorizationCode({

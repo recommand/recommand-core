@@ -503,6 +503,18 @@ export const listOwnerGlobalPermissionIds = async (
     return getRegisteredPermissionsByScope("global").map((permission) => permission.id);
   }
 
+  return listExplicitGlobalPermissionIds(userId, reader);
+};
+
+/**
+ * The global permissions a user was given, without the admin bypass, for
+ * credentials that must never carry admin access, such as OAuth grants. A
+ * transaction passes itself, so it reads what it locked.
+ */
+export const listExplicitGlobalPermissionIds = async (
+  userId: string,
+  reader: PermissionReader = db,
+): Promise<string[]> => {
   const rows = await reader
     .select({ permissionId: userGlobalPermissions.permissionId })
     .from(userGlobalPermissions)

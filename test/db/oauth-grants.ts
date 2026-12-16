@@ -29,6 +29,7 @@ beforeEach(async () => {
   await pool.query(`INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES
     ('member', 'one', 'test.read'), ('member', 'one', 'test.write'), ('member', 'two', 'test.read'),
     ('admin', 'one', 'test.read')`);
+  await pool.query("INSERT INTO user_global_permissions (user_id, permission_id) VALUES ('admin', 'test.global')");
   await pool.query(`INSERT INTO oauth_clients (id, kind, allowed_permissions, grant_types, redirect_uris, token_endpoint_auth_method) VALUES
     ('dcr_any', 'dynamic', NULL, '{authorization_code}', '{https://app.example.com/callback}', 'none'),
     ('dcr_read', 'dynamic', '{test.read}', '{authorization_code}', '{https://app.example.com/callback}', 'none'),
@@ -122,6 +123,20 @@ describe("using a grant", () => {
     const { grant } = await grantFor("member", ["one"], ["test.read"]);
     await deleteGrant(grant.id);
     expect(await can(grant.id, "member", "one", "test.read")).toBe(false);
+  });
+
+  test("never lets an admin's grant hold a global permission through the admin bypass", async () => {
+    await pool.query("DELETE FROM user_global_permissions WHERE user_id = 'admin'");
+    await expect(grantFor("admin", [], ["test.global"], "first_party_cli")).rejects.toThrow("Nothing can be granted");
+
+    await pool.query("INSERT INTO user_global_permissions (user_id, permission_id) VALUES ('admin', 'test.global')");
+    const { grant } = await grantFor("admin", [], ["test.global"], "first_party_cli");
+    const canGlobally = () => hasPrincipalGlobalPermission({ grantId: grant.id, type: "oauth_grant", userId: "admin" }, "test.global");
+    expect(await canGlobally()).toBe(true);
+
+    await pool.query("DELETE FROM user_global_permissions WHERE user_id = 'admin'");
+    expect(await canGlobally()).toBe(false);
+    expect((await pool.query("SELECT is_admin FROM users WHERE id = 'admin'")).rows).toEqual([{ is_admin: true }]);
   });
 
   test("loses a global permission its client no longer allows, or once its client isn't first-party", async () => {
