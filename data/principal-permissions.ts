@@ -1,4 +1,4 @@
-import { listGrantPermissionIds } from "@core/data/oauth-grants";
+import { listGrantGlobalPermissionIds, listGrantPermissionIds } from "@core/data/oauth-grants";
 import { principalGlobalPermissions, principalPermissions } from "@core/db/schema";
 import { getDelegablePermission, getRegisteredPermission } from "@core/lib/permissions";
 import { db } from "@recommand/db";
@@ -117,7 +117,7 @@ export const hasPrincipalGlobalPermission = async (principal: ActorPrincipal, pe
   if (principal.type === "oauth_grant") {
     const granted = principal.globalPermissionIds
       ? principal.globalPermissionIds.includes(permissionId)
-      : (await listPrincipalGlobalPermissionIds("oauth_grant", principal.grantId)).includes(permissionId);
+      : (await listGrantGlobalPermissionIds(principal.grantId)).includes(permissionId);
     if (!granted) {
       return false;
     }

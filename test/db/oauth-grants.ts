@@ -121,6 +121,22 @@ describe("using a grant", () => {
     await deleteGrant(grant.id);
     expect(await can(grant.id, "member", "one", "test.read")).toBe(false);
   });
+
+  test("loses a global permission its client no longer allows, or once its client isn't first-party", async () => {
+    const { grant } = await grantFor("admin", [], ["test.global"], "first_party_cli");
+    const canGlobally = () => hasPrincipalGlobalPermission({ grantId: grant.id, type: "oauth_grant", userId: "admin" }, "test.global");
+
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = '{}' WHERE id = 'first_party_cli'");
+    expect(await canGlobally()).toBe(false);
+    expect(await listGrantGlobalPermissionIds(grant.id)).toEqual([]);
+
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = '{test.global}', kind = 'dynamic' WHERE id = 'first_party_cli'");
+    expect(await canGlobally()).toBe(false);
+    expect(await listGrantGlobalPermissionIds(grant.id)).toEqual([]);
+
+    await pool.query("UPDATE oauth_clients SET kind = 'first_party' WHERE id = 'first_party_cli'");
+    expect(await canGlobally()).toBe(true);
+  });
 });
 
 test("deleting a grant deletes its permissions", async () => {

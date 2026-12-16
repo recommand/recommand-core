@@ -195,15 +195,26 @@ export const listGrantPermissionIds = async (grantId: string): Promise<Map<strin
   );
 };
 
+/**
+ * The global permissions a grant holds that its client may still be granted: a
+ * client that is no longer first-party, or no longer lists a permission in its
+ * `allowedPermissions`, takes it from the grants it was already given.
+ */
 export const listGrantGlobalPermissionIds = async (grantId: string): Promise<string[]> => {
   const rows = await db
-    .select({ permissionId: principalGlobalPermissions.permissionId })
+    .select({
+      allowedPermissions: oauthClients.allowedPermissions,
+      kind: oauthClients.kind,
+      permissionId: principalGlobalPermissions.permissionId,
+    })
     .from(principalGlobalPermissions)
+    .innerJoin(oauthGrants, eq(oauthGrants.id, principalGlobalPermissions.principalId))
+    .innerJoin(oauthClients, eq(oauthClients.id, oauthGrants.clientId))
     .where(and(eq(principalGlobalPermissions.principalType, "oauth_grant"), eq(principalGlobalPermissions.principalId, grantId)));
 
   return rows
-    .map((row) => row.permissionId)
-    .filter((permissionId) => getRegisteredPermission(permissionId)?.scope === "global");
+    .filter((row) => getClientGrantablePermission(row.permissionId, row)?.scope === "global")
+    .map((row) => row.permissionId);
 };
 
 export type ConnectedApp = {
@@ -256,12 +267,14 @@ export const listConnectedApps = async (userId: string): Promise<ConnectedApp[]>
   return [...Map.groupBy(grants, (grant) => grant.client.id).values()].map((clientGrants) => {
     const grantIds = new Set(clientGrants.map((grant) => grant.id));
     const clientRows = rows.filter((row) => grantIds.has(row.grantId));
+    const { client } = clientGrants[0];
+    // Only what the grants can still use, as `listGrantGlobalPermissionIds` decides
     const clientGlobalRows = globalRows.filter(
-      (row) => grantIds.has(row.grantId) && getRegisteredPermission(row.permissionId)?.scope === "global"
+      (row) => grantIds.has(row.grantId) && getClientGrantablePermission(row.permissionId, client)?.scope === "global"
     );
 
     return {
-      client: clientGrants[0].client,
+      client,
       connectedAt: clientGrants.at(-1)!.createdAt,
       globalPermissionIds: [...new Set(clientGlobalRows.map((row) => row.permissionId))],
       lastUsedAt: clientGrants.flatMap((grant) => grant.lastUsedAt ?? []).toSorted((a, b) => b.getTime() - a.getTime())[0] ?? null,

@@ -10,6 +10,9 @@ const { createAuthorizationCode } = await import("../../data/oauth-authorization
 const { findGrant } = await import("../../data/oauth-grants");
 const { issueTokens } = await import("../../data/oauth-tokens");
 const { CLI_CLIENT_ID, ensureCliOAuthClient } = await import("../../lib/oauth/cli-client");
+const { registerPermission } = await import("../../lib/permissions");
+
+registerPermission({ delegation: "all", id: "test.global", name: "Global", prerequisiteActorPermissionIds: [], scope: "global" });
 
 const app = new Hono();
 app.route("/", oauthToken);
@@ -227,6 +230,28 @@ describe("refreshing", () => {
     const { rows } = await pool.query("SELECT resources FROM oauth_access_tokens");
     // The code's token, the narrowed refresh and the one that asked for nothing
     expect(rows.map((row) => row.resources).toSorted()).toEqual([[resources[0]], resources, [resources[1]]]);
+  });
+
+  test("leaves out a global permission the client no longer allows", async () => {
+    await pool.query("INSERT INTO users (id, email, password_hash, is_admin) VALUES ('admin', 'admin@example.com', 'unused', true)");
+    await pool.query(`INSERT INTO oauth_clients (id, kind, allowed_permissions, grant_types, redirect_uris, token_endpoint_auth_method) VALUES
+      ('first_party_cli', 'first_party', '{test.global}', '{authorization_code,refresh_token}', '{${redirectUri}}', 'none')`);
+    const code = await createAuthorizationCode({
+      clientId: "first_party_cli",
+      codeChallenge,
+      permissionIds: ["test.global"],
+      redirectUri,
+      resources: [],
+      teamIds: [],
+      userId: "admin",
+    });
+    const first = (await exchange(code, { client_id: "first_party_cli" })).body;
+    expect(first.scope).toBe("test.global");
+
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = '{}' WHERE id = 'first_party_cli'");
+    const second = (await refresh(first.refresh_token, "first_party_cli")).body;
+    expect(second.scope).toBe("");
+    expect(decodeJwt(second.access_token).scope).toBe("");
   });
 
   test("only works for the client it was issued to", async () => {
