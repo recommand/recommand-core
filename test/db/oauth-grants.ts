@@ -71,6 +71,8 @@ describe("creating a grant", () => {
     await expect(grantFor("member", ["one"], ["test.undelegated"])).rejects.toThrow("can't be granted");
     await expect(grantFor("member", ["one"], ["test.unknown"])).rejects.toThrow("can't be granted");
     await expect(grantFor("member", ["one"], ["test.read", "test.write"], "dcr_read")).rejects.toThrow("test.write");
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = '{test.read}' WHERE id = 'first_party_cli'");
+    await expect(grantFor("member", ["one"], ["test.read", "test.write"], "first_party_cli")).rejects.toThrow("test.write");
   });
 
   test("gives an admin only what they hold as a member", async () => {
@@ -136,6 +138,20 @@ describe("using a grant", () => {
 
     await pool.query("UPDATE oauth_clients SET kind = 'first_party' WHERE id = 'first_party_cli'");
     expect(await canGlobally()).toBe(true);
+  });
+
+  test("loses a team permission its first-party client no longer allows, and keeps each one while it allows any", async () => {
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = '{test.read,test.write}' WHERE id = 'first_party_cli'");
+    const { grant } = await grantFor("member", ["one"], ["test.read", "test.write"], "first_party_cli");
+
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = '{test.read}' WHERE id = 'first_party_cli'");
+    expect(await can(grant.id, "member", "one", "test.write")).toBe(false);
+    expect(await can(grant.id, "member", "one", "test.read")).toBe(true);
+    expect(await listGrantPermissionIds(grant.id)).toEqual(new Map([["one", ["test.read"]]]));
+
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = NULL WHERE id = 'first_party_cli'");
+    expect(await can(grant.id, "member", "one", "test.write")).toBe(true);
+    expect(await listGrantPermissionIds(grant.id)).toEqual(new Map([["one", ["test.read", "test.write"]]]));
   });
 });
 

@@ -55,7 +55,7 @@ export const hasPrincipalPermission = async (
 
     const granted = principal.permissionIds
       ? principal.permissionIds.includes(permissionId)
-      : await hasStoredPrincipalPermission("oauth_grant", principal.grantId, permissionId, teamId);
+      : ((await listGrantPermissionIds(principal.grantId)).get(teamId) ?? []).includes(permissionId);
     if (!granted) {
       return false;
     }
@@ -240,8 +240,7 @@ export const listPrincipalPermissionsForIds = async (
 export const hasStoredPrincipalPermission = async (
   principalType: PrincipalType,
   principalId: string,
-  permissionId: string,
-  teamId?: string
+  permissionId: string
 ): Promise<boolean> => {
   const [row] = await db
     .select({ permissionId: principalPermissions.permissionId })
@@ -250,8 +249,7 @@ export const hasStoredPrincipalPermission = async (
       and(
         eq(principalPermissions.principalType, principalType),
         eq(principalPermissions.principalId, principalId),
-        eq(principalPermissions.permissionId, permissionId),
-        teamId ? eq(principalPermissions.teamId, teamId) : undefined
+        eq(principalPermissions.permissionId, permissionId)
       )
     )
     .limit(1);
