@@ -4,10 +4,11 @@ import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import "zod-openapi/extend";
 import type { AuthenticatedUserContext } from "../auth-middleware";
-import { refuseOAuthToken } from "../auth-middleware";
+import { listReachableTeamIds, refuseOAuthToken } from "../auth-middleware";
 import { actionFailure } from "@recommand/lib/utils";
 import type { ActorPrincipal } from "@core/data/principal-permissions";
-import { hasPrincipalPermission } from "@core/data/principal-permissions";
+import { hasPrincipalPermission, listPrincipalTeamPermissionIds } from "@core/data/principal-permissions";
+import { getTeam } from "@core/data/teams";
 import { describeErrorResponse, insufficientPermission, insufficientPermissionBody } from "@core/lib/api-docs";
 import { verifySession } from "../session";
 import { audit } from "@core/lib/audit";
@@ -39,6 +40,30 @@ export const hasRequestPermission = async <E extends AuthenticatedUserContext>(c
   }
 
   return hasPrincipalPermission(requestPrincipal(c, user, teamId), teamId, permissionId);
+};
+
+/**
+ * The teams the request's credential reaches, each with its name and the team permissions the credential holds there,
+ * as the team routes check them, or `undefined` when the request authenticated with neither an API key nor an OAuth
+ * access token: a signed-in user holds permissions per team, and such a request names no team. An API key lists
+ * only its own team, an OAuth access token each team of its grant its user can still act in.
+ */
+export const listRequestTeams = async <E extends AuthenticatedUserContext>(c: Context<E>) => {
+  const user = c.var.user;
+  if ((!c.get("apiKey") && !c.get("grant")) || !user) {
+    return undefined;
+  }
+
+  return Promise.all(
+    (await listReachableTeamIds(c)).map(async (teamId) => {
+      const [team, permissions] = await Promise.all([
+        getTeam(teamId),
+        listPrincipalTeamPermissionIds(requestPrincipal(c, user, teamId), teamId),
+      ]);
+
+      return { id: teamId, name: team.name, permissions: permissions.toSorted() };
+    })
+  );
 };
 
 /**
