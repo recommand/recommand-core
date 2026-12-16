@@ -5,7 +5,7 @@ import {
   releaseIdempotencyKey,
   reserveIdempotencyKey,
 } from "@core/data/idempotency-keys";
-import { describeErrorResponse, validationErrorResponse } from "@core/lib/api-docs";
+import { bodySchemaMetadata, describeErrorResponse, validationErrorResponse } from "@core/lib/api-docs";
 import type { AuthenticatedTeamContext, AuthenticatedUserContext } from "@core/lib/auth-middleware";
 import { actionFailure } from "@recommand/lib/utils";
 import { zodResolver } from "@recommand/lib/zod-validator";
@@ -319,7 +319,7 @@ export const idempotencyKeyParameter = {
 export const idempotencyResponseHeaders = {
   "Idempotency-Key-Expires-At": {
     description:
-      "When the key stops holding this response, in ISO 8601. Sent when the request named an `Idempotency-Key`. After that, the same key starts a new request.",
+      "When the key stops holding this response. Sent when the request named an `Idempotency-Key`. After that, the same key starts a new request.",
     schema: { examples: ["2026-11-14T16:20:36.000Z"], format: "date-time", type: "string" as const },
   },
   "Idempotency-Replayed": {
@@ -347,11 +347,13 @@ export const describeIdempotentValidationErrorResponse = (description: string) =
     content: {
       "application/json": {
         schema: zodResolver(
-          validationErrorResponse.extend({
-            code: z.enum(["invalid_idempotency_key"]).optional().openapi({
-              description: "Set when the `Idempotency-Key` header isn't a valid key.",
-            }),
-          })
+          validationErrorResponse
+            .extend({
+              code: z.enum(["invalid_idempotency_key"]).optional().openapi({
+                description: "Set when the `Idempotency-Key` header isn't a valid key.",
+              }),
+            })
+            .openapi({ ref: "IdempotentValidationErrorResponse" })
         ),
       },
     },
@@ -360,13 +362,15 @@ export const describeIdempotentValidationErrorResponse = (description: string) =
   },
 });
 
-const idempotencyFailureResponse = z.object({
-  code: z
-    .enum(["idempotency_in_progress", "idempotency_outcome_unknown"])
-    .openapi({
-      description: "Why the request was refused.",
-    }),
-});
+const idempotencyFailureResponse = z
+  .object({
+    code: z
+      .enum(["idempotency_in_progress", "idempotency_outcome_unknown"])
+      .openapi({
+        description: "Why the request was refused.",
+      }),
+  })
+  .openapi({ ref: "IdempotencyErrorResponse" });
 
 /** The `409` an idempotent route answers, with its `Retry-After`. */
 export const describeIdempotencyConflictResponse = () => {
@@ -407,14 +411,16 @@ export const describeIdempotentUnprocessableResponse = (
   const response = describeErrorResponse(
     422,
     description,
-    bodySchema.extend({
-      code: z
-        .enum(["idempotency_conflict"])
-        .optional()
-        .openapi({
-          description: "Set when the `Idempotency-Key` was already used for a different request.",
-        }),
-    })
+    bodySchema
+      .extend({
+        code: z
+          .enum(["idempotency_conflict"])
+          .optional()
+          .openapi({
+            description: "Set when the `Idempotency-Key` was already used for a different request.",
+          }),
+      })
+      .openapi(bodySchemaMetadata(bodySchema))
   );
 
   return {

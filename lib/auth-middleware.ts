@@ -189,13 +189,15 @@ export const getTeamHeader = (c: Context): string | null => c.req.header(TEAM_HE
 export const refuseTeamMismatch = (c: Context) =>
   c.json({ ...actionFailure(`The ${TEAM_HEADER} header names another team than the request`), code: "team_mismatch" as const }, 400);
 
-const teamHeaderErrorBody = z.object({
-  code: z.enum(["team_mismatch", "team_required"]).openapi({
-    description:
-      "`team_required` when an OAuth grant that covers several teams names no team; `team_mismatch` when the header names another team than the request does.",
-    ref: "TeamSelectionErrorCode",
-  }).optional(),
-});
+const teamHeaderErrorBody = z
+  .object({
+    code: z.enum(["team_mismatch", "team_required"]).openapi({
+      description:
+        "`team_required` when an OAuth grant that covers several teams names no team; `team_mismatch` when the header names another team than the request does.",
+      ref: "TeamSelectionErrorCode",
+    }).optional(),
+  })
+  .openapi({ ref: "TeamSelectionErrorResponse" });
 
 /**
  * Documents the `Recommand-Team` header on every route `middleware` guards, with the answers it
