@@ -688,8 +688,6 @@ const TEAM_ROUTE_PERMISSIONS: Record<string, string> = {
   "GET /:teamId/api-keys": "core.api_keys.read",
   "GET /:teamId/api-keys/available-permissions": "core.api_keys.write",
   "GET /:teamId/api-keys/is-creation-permitted": "core.api_keys.read",
-  "GET /:teamId/event-types": "core.rules.read",
-  "GET /:teamId/event-types/:type": "core.rules.read",
   "GET /:teamId/rules": "core.rules.read",
   "GET /:teamId/rules/:id": "core.rules.read",
   "GET /:teamId/rules/:id/deliveries": "core.rules.read",
@@ -733,6 +731,14 @@ describe("Core team routes", () => {
       return [route, response.status, json.code, JSON.stringify(json.errors).includes(TEAM_ROUTE_PERMISSIONS[route]!)];
     }));
     expect(refusals).toEqual(Object.keys(TEAM_ROUTE_PERMISSIONS).map((route) => [route, 403, "insufficient_permission", true]));
+  });
+  (["basic", "jwt"] as const).forEach((type) => {
+    test(`${type}: a key without permissions reads the event types, which are the same for every team`, async () => {
+      const { body } = await create(type, []);
+      const headers = credentials(body.apiKey);
+      expect((await core.request("/event-types", { headers })).status).toBe(200);
+      expect((await core.request("/event-types/unknown", { headers })).status).toBe(404);
+    });
   });
   test("the creator of a team gets the member permissions and can manage it", async () => {
     const team = await createTeam("owner", { name: "Three" });
