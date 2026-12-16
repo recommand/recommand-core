@@ -191,6 +191,17 @@ export default function ApiKeyPage() {
         </KeyFact>
 
         <KeyFact label={t`Expires`}>{apiKey.expiresAt ? format(apiKey.expiresAt, "dateTime") : t`never`}</KeyFact>
+
+        <KeyFact label={t`Last used`}>
+          <span className="inline-flex flex-wrap items-center gap-x-2">
+            {apiKey.lastUsedAt ? format(apiKey.lastUsedAt, "dateTime") : t`never`}
+            {uiConfig.activityHref && (
+              <Link className="text-xs font-medium text-primary hover:underline" to={uiConfig.activityHref(apiKey.id)}>
+                {t`View activity`}
+              </Link>
+            )}
+          </span>
+        </KeyFact>
       </dl>
 
       <div className="grid items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_380px]">

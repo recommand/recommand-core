@@ -411,7 +411,7 @@ Select all,Tout sélectionner
 Select none,Ne rien sélectionner
 Delete API keys,Supprimer les clés API
 Read API keys,Consulter les clés API
-See API keys and the permissions they hold,Voir les clés API et leurs autorisations
+See API keys\, the permissions they hold and the requests made with them,Voir les clés API\, leurs autorisations et les requêtes effectuées avec elles
 Manage API keys,Gérer les clés API
 Create API keys and change their permissions,Créer des clés API et modifier leurs autorisations
 Read members,Consulter les membres
@@ -592,3 +592,5 @@ Custom range…,Période personnalisée…
 Pick the first day,Choisir le premier jour
 Loading more...,Chargement...
 Load more,Charger plus
+Last used,Dernière utilisation
+View activity,Voir l'activité

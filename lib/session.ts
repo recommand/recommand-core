@@ -4,7 +4,7 @@ import {
   setSignedCookie,
   deleteCookie,
 } from "@recommand/lib/api/cookie";
-import { checkApiKey, getApiKey, type ApiKey } from "@core/data/api-keys";
+import { checkApiKey, getApiKey, recordApiKeyUse, type ApiKey } from "@core/data/api-keys";
 import { verify, sign } from "./jwt";
 import { addMilliseconds } from "date-fns";
 import { db } from "@recommand/db";
@@ -152,6 +152,10 @@ export async function verifySession(c: Context, extensions: SessionVerificationE
   c.set("language", result.language ?? "en");
 
   // Add api key to context
+  if (result.apiKey && authenticationMethod === "apiKey") {
+    // Not awaited: the request doesn't wait for the write
+    void recordApiKeyUse(result.apiKey);
+  }
   if (result.apiKey) {
     c.set("apiKey", {
       id: result.apiKey.id,

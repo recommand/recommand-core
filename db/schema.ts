@@ -110,6 +110,8 @@ export const apiKeys = pgTable(
       .notNull(),
     secretHash: text("secret_hash").notNull(),
     expiresAt: timestamp("expires_at"),
+    // Written at most every few minutes, see `recordApiKeyUse`
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: autoUpdateTimestamp(),
   },
@@ -272,6 +274,54 @@ export const oauthRefreshTokens = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [index("oauth_refresh_tokens_grant_id_idx").on(table.grantId)]
+);
+
+/**
+ * The requests made to the API with an API key, kept for a limited time (see
+ * `API_REQUEST_RETENTION_DAYS`). Bodies, headers and credentials are not kept.
+ */
+export const apiRequests = pgTable(
+  "api_requests",
+  {
+    // The request ID returned in the `Recommand-Request-Id` header
+    id: text("id").primaryKey(),
+    teamId: text("team_id")
+      .references(() => teams.id, { onDelete: "cascade" })
+      .notNull(),
+    // No foreign key: the entry outlives a deleted key
+    apiKeyId: text("api_key_id").notNull(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+    method: text("method").notNull(),
+    // The route that answered, such as `/api/v1/documents/:documentId`
+    route: text("route").notNull(),
+    path: text("path").notNull(),
+    // The query string without its `?`, when there was one
+    query: text("query"),
+    status: integer("status").notNull(),
+    durationMs: integer("duration_ms").notNull(),
+    // What the request was about, such as a document, when the route says so
+    objectType: text("object_type"),
+    objectId: text("object_id"),
+    errorMessage: text("error_message"),
+    // The body of a failed request, with secrets and attachments taken out, when it was small enough to keep
+    requestBody: text("request_body"),
+    // The size of a failed request's body as sent, in bytes, kept or not
+    requestBodySize: integer("request_body_size"),
+  },
+  (table) => [
+    // The trailing columns let the summary of a period be read from the index alone
+    index("api_requests_team_occurred_at_idx").on(
+      table.teamId,
+      table.occurredAt.desc(),
+      table.status,
+      table.durationMs,
+      table.apiKeyId,
+      table.method
+    ),
+    index("api_requests_team_api_key_occurred_at_idx").on(table.teamId, table.apiKeyId, table.occurredAt.desc()),
+    index("api_requests_team_object_idx").on(table.teamId, table.objectType, table.objectId),
+    index("api_requests_occurred_at_idx").on(table.occurredAt),
+  ]
 );
 
 export const auditEvents = pgTable("audit_events", {

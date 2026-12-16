@@ -17,11 +17,13 @@ import teamLogo from "./api/team-logo";
 import manifest from "./api/manifest";
 import rules from "./api/rules";
 import { initializeApiKeyCronJobs } from "./data/api-key-cron";
+import { initializeApiRequestCronJobs } from "./data/api-requests-cron";
 import { initializeIdempotencyKeyCronJobs } from "./data/idempotency-keys-cron";
 import { initializeOAuthClientCronJobs } from "./data/oauth-client-cron";
 import { initializeRuleCronJobs } from "./data/rules/cron";
 import { initializeMetricsServer } from "./lib/metrics";
 import { forbidFraming } from "./lib/oauth/frame";
+import { startApiRequestLog } from "./lib/api-request-log";
 
 let logger: Logger;
 
@@ -34,6 +36,8 @@ export async function init(app: RecommandApp, server: Server) {
   await initializeRuleCronJobs(logger);
   initializeApiKeyCronJobs(logger);
   initializeOAuthClientCronJobs(logger);
+  initializeApiRequestCronJobs(logger);
+  startApiRequestLog();
   // The key set and the OAuth metadata live under `/.well-known/`, and the MCP server at `/mcp`,
   // outside the API's prefix
   server.route("/", jwks);

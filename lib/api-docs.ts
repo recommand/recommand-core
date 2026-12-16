@@ -81,8 +81,9 @@ export function describeSuccessResponse(
 }
 
 /**
- * The body of every error response: `success: false`, and the messages that say
- * what went wrong. `actionFailure` and the request validator both answer with it.
+ * The body of every error response: `success: false`, the messages that say
+ * what went wrong, and the ID of the request. `actionFailure` and the request
+ * validator both answer with it; the request ID middleware adds `requestId`.
  */
 const errorResponse = z
   .object({
@@ -91,6 +92,11 @@ const errorResponse = z
         "What went wrong, per field of the request. Messages about the request as a whole are under `root`, or under the empty key when the request validator rejects it.",
     }),
     success: z.literal(false),
+    requestId: z.string().openapi({
+      description:
+        "The ID of the request, also returned in the `Recommand-Request-Id` header. Include it when you contact support.",
+      examples: ["req_01JFB3Q4ZK8M2N6P7R9S0T1V2W"],
+    }),
   })
   .openapi({ ref: "ErrorResponse" });
 

@@ -94,7 +94,7 @@ registerPermission({
 [
   // An app could create a key of its own and keep access after it's disconnected
   { delegation: "never" as const, description: "Delete API keys, which stops every client that uses them", id: "core.api_keys.delete", name: "Delete API keys", resource: "API keys" },
-  { delegation: "never" as const, description: "See API keys and the permissions they hold", id: "core.api_keys.read", name: "Read API keys", resource: "API keys" },
+  { delegation: "never" as const, description: "See API keys, the permissions they hold and the requests made with them", id: "core.api_keys.read", name: "Read API keys", resource: "API keys" },
   { delegation: "never" as const, description: "Create API keys and change their permissions", id: "core.api_keys.write", name: "Manage API keys", resource: "API keys" },
   // Colleagues' email addresses: only when the user chooses to share them
   { delegation: "opt_in" as const, description: "See who is in the team, with their email addresses", id: "core.members.read", name: "Read members", resource: "Members" },
