@@ -173,13 +173,15 @@ export const principalGlobalPermissions = pgTable(
 
 export const oauthClientKinds = pgEnum("oauth_client_kinds", ["dynamic", "first_party"]);
 
+export const DYNAMIC_CLIENT_ID_PREFIX = "dcr_";
+
 export const oauthClients = pgTable("oauth_clients", {
   // A metadata document's URL, or the ID this server gives a registered client:
   // it can't choose one, so none looks like a URL or like a client this server
   // knows from elsewhere
   id: text("id")
     .primaryKey()
-    .$defaultFn(() => "dcr_" + ulid()),
+    .$defaultFn(() => DYNAMIC_CLIENT_ID_PREFIX + ulid()),
   // Null: every permission a client of this kind may be granted
   allowedPermissions: text("allowed_permissions").array(),
   // When a user first authorized the client, after which a registered client is never deleted

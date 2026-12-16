@@ -1,4 +1,4 @@
-import { oauthAuthorizationCodes, oauthClients, oauthGrants } from "@core/db/schema";
+import { DYNAMIC_CLIENT_ID_PREFIX, oauthAuthorizationCodes, oauthClients, oauthGrants } from "@core/db/schema";
 import type { ClientMetadata, ClientMetadataDocument, Fetch } from "@core/lib/oauth/client-metadata";
 import {
   ClientMetadataUnavailableError,
@@ -36,7 +36,10 @@ export const registerDynamicClient = async (metadata: ClientMetadata): Promise<O
 
 /**
  * Registers or updates a first-party OAuth client owned by a package. Keeps
- * `disabledAt` and `authorizedAt` intact if the client already exists.
+ * `disabledAt` and `authorizedAt` intact if the client already exists. Refuses
+ * an ID that dynamic registration or a metadata document could have taken, and
+ * never turns another kind of client into a first-party one: whoever registered
+ * it would get the first-party client's permissions.
  */
 export const upsertFirstPartyClient = async (input: {
   allowedPermissions: string[] | null;
@@ -47,6 +50,10 @@ export const upsertFirstPartyClient = async (input: {
   name: string;
   redirectUris: string[];
 }): Promise<OAuthClient> => {
+  if (input.id.startsWith(DYNAMIC_CLIENT_ID_PREFIX) || URL.canParse(input.id)) {
+    throw new Error(`A first-party client can't have the ID ${input.id}, which other clients could take`);
+  }
+
   const columns = {
     allowedPermissions: input.allowedPermissions,
     clientUri: input.clientUri ?? null,
@@ -60,8 +67,11 @@ export const upsertFirstPartyClient = async (input: {
   const [client] = await db
     .insert(oauthClients)
     .values({ ...columns, id: input.id })
-    .onConflictDoUpdate({ set: columns, target: oauthClients.id })
+    .onConflictDoUpdate({ set: columns, target: oauthClients.id, where: eq(oauthClients.kind, "first_party") })
     .returning();
+  if (!client) {
+    throw new Error(`The client ${input.id} already exists and isn't first-party`);
+  }
 
   return client;
 };
