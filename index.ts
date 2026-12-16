@@ -21,6 +21,7 @@ import { initializeIdempotencyKeyCronJobs } from "./data/idempotency-keys-cron";
 import { initializeOAuthClientCronJobs } from "./data/oauth-client-cron";
 import { initializeRuleCronJobs } from "./data/rules/cron";
 import { initializeMetricsServer } from "./lib/metrics";
+import { ensureCliOAuthClient } from "./lib/oauth/cli-client";
 import { forbidFraming } from "./lib/oauth/frame";
 
 let logger: Logger;
@@ -34,6 +35,7 @@ export async function init(app: RecommandApp, server: Server) {
   await initializeRuleCronJobs(logger);
   initializeApiKeyCronJobs(logger);
   initializeOAuthClientCronJobs(logger);
+  await ensureCliOAuthClient();
   // The key set and the OAuth metadata live under `/.well-known/`, and the MCP server at `/mcp`,
   // outside the API's prefix
   server.route("/", jwks);
