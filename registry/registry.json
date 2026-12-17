@@ -112,6 +112,23 @@
       ]
     },
     {
+      "name": "autocomplete",
+      "type": "registry:ui",
+      "dependencies": [
+        "@base-ui/react@^1.9.0"
+      ],
+      "registryDependencies": [
+        "@recommand/theme",
+        "@recommand/utils"
+      ],
+      "files": [
+        {
+          "path": "ui/autocomplete.tsx",
+          "type": "registry:ui"
+        }
+      ]
+    },
+    {
       "name": "avatar",
       "type": "registry:ui",
       "dependencies": [
