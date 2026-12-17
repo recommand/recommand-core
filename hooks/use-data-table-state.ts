@@ -7,6 +7,14 @@ import type {
   SortingState,
   Updater,
 } from "@tanstack/react-table";
+import { useUserStore } from "@core/lib/user-store";
+import {
+  applyRememberedParams,
+  paramsToRestore,
+  readRememberedParams,
+  writeRememberedParams,
+  type RememberedParams,
+} from "@core/lib/remembered-table-params";
 
 interface StoredPreferences {
   columnVisibility: VisibilityState;
@@ -29,9 +37,38 @@ interface UseDataTableStateOptions {
    * Other column filters last as long as the page.
    */
   urlFilters?: readonly string[];
+  /**
+   * Whether the table remembers its `urlFilters`, and its `rememberParams`,
+   * for the next visit. Default true. A table that opens without any of them
+   * in the URL, such as from a menu, gets the ones it last had in the active
+   * team. A URL that has any of them, such as a shared link, is followed as it
+   * is, and a table whose filters are cleared opens without them next time.
+   */
+  rememberFilters?: boolean;
+  /** Other URL parameters remembered together with the filters, such as the tab a list is on. */
+  rememberParams?: readonly string[];
 }
 
 const NO_URL_FILTERS: readonly string[] = [];
+const NO_REMEMBER_PARAMS: readonly string[] = [];
+
+function getLocalStorage(): Storage | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** The parameters in a signature that have a value. */
+function paramsFromSignature(signature: string): RememberedParams {
+  const params: RememberedParams = {};
+  for (const [id, values] of JSON.parse(signature) as [string, string[]][]) {
+    const kept = values.filter((value) => value !== "");
+    if (kept.length > 0) params[id] = kept;
+  }
+  return params;
+}
 
 /** The filters in the URL, in the same form for equal parameters, so it can key a memo. */
 function urlFilterSignature(params: URLSearchParams, ids: readonly string[]) {
@@ -59,6 +96,8 @@ export function useDataTableState(options: UseDataTableStateOptions) {
     defaultColumnVisibility = {},
     defaultColumnFilters = [],
     urlFilters = NO_URL_FILTERS,
+    rememberFilters = true,
+    rememberParams = NO_REMEMBER_PARAMS,
   } = options;
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -71,6 +110,9 @@ export function useDataTableState(options: UseDataTableStateOptions) {
   const urlFilterKey = urlFilters.join("\n");
   // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the IDs, not the array.
   const urlFilterIds = useMemo(() => [...urlFilters], [urlFilterKey]);
+  const rememberKey = [...urlFilters, ...rememberParams].join("\n");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the IDs, not the arrays.
+  const rememberIds = useMemo(() => [...new Set([...urlFilters, ...rememberParams])], [rememberKey]);
   const storageKey = `datatable-${tableId}`;
 
   // Load preferences from localStorage (only on initial mount)
@@ -252,6 +294,36 @@ export function useDataTableState(options: UseDataTableStateOptions) {
       // Ignore storage errors
     }
   }, [storageKey, columnVisibility, pageSize, defaultLimit]);
+
+  // Remembered filters are kept per team, as a filter can name something,
+  // such as a company or a label, that only exists in one team. They wait for
+  // the signed-in user, which also settles the active team.
+  const isUserLoaded = useUserStore((state) => state.user !== null);
+  const rememberScope = useUserStore((state) => state.activeTeam?.id ?? "");
+  const rememberSignature = urlFilterSignature(searchParams, rememberIds);
+  const openedTableRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!rememberFilters || !isUserLoaded || rememberIds.length === 0) return;
+    const current = paramsFromSignature(rememberSignature);
+    // Only when the table opens. Switching teams keeps what is on screen,
+    // which then counts as that team's last filters.
+    if (openedTableRef.current !== tableId) {
+      openedTableRef.current = tableId;
+      const restore = paramsToRestore(
+        current,
+        readRememberedParams(getLocalStorage(), tableId, rememberScope, rememberIds)
+      );
+      if (restore) {
+        updateSearchParams((params) => {
+          applyRememberedParams(params, rememberIds, restore);
+          params.delete("page");
+        });
+        // The restored URL is remembered once it renders
+        return;
+      }
+    }
+    writeRememberedParams(getLocalStorage(), tableId, rememberScope, current);
+  }, [rememberFilters, isUserLoaded, rememberIds, rememberSignature, tableId, rememberScope, updateSearchParams]);
 
   // TanStack Table compatible pagination state
   const paginationState: PaginationState = useMemo(
