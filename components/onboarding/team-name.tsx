@@ -39,7 +39,7 @@ export default function TeamNameOnboarding({ onComplete }: { onComplete: () => P
         toast.error(stringifyActionFailure(json.errors));
         return;
       }
-      // The new name shows wherever the team does, such as a playground made from it.
+      // The new name shows wherever the team does.
       setActiveTeam({ ...activeTeam, name: trimmed });
       await fetchUser();
       await onComplete();
