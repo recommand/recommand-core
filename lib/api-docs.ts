@@ -1,3 +1,4 @@
+import { actionFailure } from "@recommand/lib/utils";
 import { zodResolver } from "@recommand/lib/zod-validator";
 import z from "zod";
 import "zod-openapi/extend";
@@ -12,6 +13,14 @@ export const booleanQuerySchema = z.preprocess(
   (value) => (value === "true" ? true : value === "false" ? false : value),
   z.boolean()
 );
+
+/** Whether a permission applies in a team or across the platform. */
+export const permissionScopeSchema = z
+  .enum(["global", "team"])
+  .openapi({
+    description: "Whether the permission applies in a team, or across the platform.",
+    ref: "PermissionScope",
+  });
 
 /** The page a list endpoint returns alongside its items. */
 export const paginationResponse = z
@@ -95,9 +104,21 @@ const errorResponse = z
   .openapi({ ref: "ErrorResponse" });
 
 /**
+ * The description and component name given to a body schema with `.openapi()`,
+ * for a schema built from it: `extend` keeps neither.
+ */
+export const bodySchemaMetadata = (bodySchema: z.AnyZodObject): { description?: string; ref?: string } => {
+  const { description, ref } = bodySchema._def.zodOpenApi?.openapi ?? {};
+
+  return { description, ...(ref ? { ref } : {}) };
+};
+
+/**
  * A response with an error status, whose body is the error body with the
  * fields of `bodySchema` added, for a route that says more than the messages.
- * A description given to `bodySchema` with `.openapi()` describes the body.
+ * A description given to `bodySchema` with `.openapi()` describes the body, and a
+ * `ref` names it as a component, so clients generated from the document give it
+ * that name.
  */
 export function describeErrorResponse(
   status: number,
@@ -112,13 +133,30 @@ export function describeErrorResponse(
           schema: zodResolver(
             errorResponse
               .extend(bodySchema.shape)
-              .openapi({ description: bodySchema._def.zodOpenApi?.openapi?.description })
+              .openapi(bodySchemaMetadata(bodySchema))
           ),
         },
       },
     },
   };
 }
+
+// Optional, since an operation can refuse for other reasons too, such as a team
+// without access to its documents, and those answers carry no `code`
+export const insufficientPermissionBody = z
+  .object({
+    code: z.literal("insufficient_permission").optional().openapi({
+      description:
+        "Set when the credential lacks the permission the operation requires; the message names it. Other `403` responses of the operation come without it.",
+    }),
+  })
+  .openapi({ ref: "InsufficientPermissionErrorResponse" });
+
+/** The failure envelope for a credential that lacks a permission, with a code clients can act on. */
+export const insufficientPermission = (permissionId: string) => ({
+  ...actionFailure(`This operation needs the ${permissionId} permission.`),
+  code: "insufficient_permission" as const,
+});
 
 const inputDetail = z
   .object({

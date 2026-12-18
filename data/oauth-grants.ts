@@ -1,6 +1,6 @@
-import { listMemberTeamPermissionIds } from "@core/data/permissions";
-import { oauthClients, oauthGrants, principalPermissions, teamMembers, teams } from "@core/db/schema";
-import { getDelegablePermission, getDelegablePermissions } from "@core/lib/permissions";
+import { listExplicitGlobalPermissionIds, listMemberTeamPermissionIds } from "@core/data/permissions";
+import { oauthClients, oauthGrants, principalGlobalPermissions, principalPermissions, teamMembers, teams } from "@core/db/schema";
+import { getClientGrantablePermission, getDelegablePermissions, getRegisteredPermission } from "@core/lib/permissions";
 import { db } from "@recommand/db";
 import type { SQL } from "drizzle-orm";
 import { and, asc, desc, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
@@ -25,46 +25,61 @@ const LAST_USED_INTERVAL_MS = 10 * 60 * 1_000;
 /**
  * Records a user's consent for a client: the requested permissions in each team
  * the user picked. Per team, the grant gets the permissions the user holds there
- * as a member, so an admin's consent carries no admin access. A permission that
- * isn't delegable or that the client may not be granted, or a team the user
- * can't grant anything in, is refused rather than left out.
+ * as a member, and of the global ones those the user was given explicitly, so an
+ * admin's consent carries no admin access. A permission that isn't delegable or
+ * that the client may not be granted, or a team the user can't grant anything
+ * in, is refused rather than left out.
  */
 export const createGrant = async (input: {
   client: OAuthClient;
   permissionIds: string[];
   teamIds: string[];
   userId: string;
-}): Promise<{ grant: OAuthGrant; permissionIdsByTeam: Map<string, string[]> }> => {
+}): Promise<{ globalPermissionIds: string[]; grant: OAuthGrant; permissionIdsByTeam: Map<string, string[]> }> => {
   const permissionIds = [...new Set(input.permissionIds)];
   const teamIds = [...new Set(input.teamIds)];
-  if (permissionIds.length === 0 || teamIds.length === 0) {
-    throw new OAuthGrantError("A grant needs at least one team and one permission");
+  if (permissionIds.length === 0) {
+    throw new OAuthGrantError("A grant needs at least one permission");
   }
 
-  const refused = permissionIds.filter(
-    (permissionId) =>
-      !getDelegablePermission(permissionId) ||
-      (input.client.allowedPermissions !== null && !input.client.allowedPermissions.includes(permissionId))
-  );
+  const refused = permissionIds.filter((permissionId) => !getClientGrantablePermission(permissionId, input.client));
   if (refused.length > 0) {
     throw new OAuthGrantError(`These permissions can't be granted to this client: ${refused.join(", ")}`);
   }
 
-  return db.transaction(async (tx) => {
-    await lockMemberships(tx, input.userId, teamIds);
-    const permissionIdsByTeam = new Map(
-      await Promise.all(
-        teamIds.map(async (teamId): Promise<[string, string[]]> => {
-          // Empty for a team the user isn't a member of
-          const held = new Set(await listMemberTeamPermissionIds(input.userId, teamId, tx));
+  const teamPermissionIds = permissionIds.filter((permissionId) => getRegisteredPermission(permissionId)?.scope === "team");
+  const globalPermissionIds = permissionIds.filter((permissionId) => getRegisteredPermission(permissionId)?.scope === "global");
+  if ((teamIds.length > 0 && teamPermissionIds.length === 0) || (teamIds.length === 0 && globalPermissionIds.length === 0)) {
+    throw new OAuthGrantError("A grant needs at least one team and one permission");
+  }
 
-          return [teamId, permissionIds.filter((permissionId) => held.has(permissionId))];
-        })
-      )
-    );
-    const emptyTeamIds = [...permissionIdsByTeam].filter(([, granted]) => granted.length === 0).map(([teamId]) => teamId);
-    if (emptyTeamIds.length > 0) {
-      throw new OAuthGrantError(`Nothing can be granted in these teams: ${emptyTeamIds.join(", ")}`);
+  return db.transaction(async (tx) => {
+    let permissionIdsByTeam = new Map<string, string[]>();
+    if (teamIds.length > 0) {
+      await lockMemberships(tx, input.userId, teamIds);
+      permissionIdsByTeam = new Map(
+        await Promise.all(
+          teamIds.map(async (teamId): Promise<[string, string[]]> => {
+            // Empty for a team the user isn't a member of
+            const held = new Set(await listMemberTeamPermissionIds(input.userId, teamId, tx));
+
+            return [teamId, teamPermissionIds.filter((permissionId) => held.has(permissionId))];
+          })
+        )
+      );
+      const emptyTeamIds = [...permissionIdsByTeam].filter(([, granted]) => granted.length === 0).map(([teamId]) => teamId);
+      if (emptyTeamIds.length > 0) {
+        throw new OAuthGrantError(`Nothing can be granted in these teams: ${emptyTeamIds.join(", ")}`);
+      }
+    }
+
+    let grantedGlobalPermissionIds: string[] = [];
+    if (globalPermissionIds.length > 0) {
+      const heldGlobal = new Set(await listExplicitGlobalPermissionIds(input.userId, tx));
+      grantedGlobalPermissionIds = globalPermissionIds.filter((permissionId) => heldGlobal.has(permissionId));
+      if (grantedGlobalPermissionIds.length === 0) {
+        throw new OAuthGrantError("Nothing can be granted for the requested global permissions");
+      }
     }
 
     const [grant] = await tx
@@ -79,19 +94,30 @@ export const createGrant = async (input: {
       .update(oauthClients)
       .set({ authorizedAt: new Date() })
       .where(and(eq(oauthClients.id, input.client.id), isNull(oauthClients.authorizedAt)));
-    await tx.insert(principalPermissions).values(
-      [...permissionIdsByTeam].flatMap(([teamId, granted]) =>
-        granted.map((permissionId) => ({
+    const teamRows = [...permissionIdsByTeam].flatMap(([teamId, granted]) =>
+      granted.map((permissionId) => ({
+        grantedByUserId: input.userId,
+        permissionId,
+        principalId: grant.id,
+        principalType: "oauth_grant" as const,
+        teamId,
+      }))
+    );
+    if (teamRows.length > 0) {
+      await tx.insert(principalPermissions).values(teamRows);
+    }
+    if (grantedGlobalPermissionIds.length > 0) {
+      await tx.insert(principalGlobalPermissions).values(
+        grantedGlobalPermissionIds.map((permissionId) => ({
           grantedByUserId: input.userId,
           permissionId,
           principalId: grant.id,
           principalType: "oauth_grant" as const,
-          teamId,
         }))
-      )
-    );
+      );
+    }
 
-    return { grant, permissionIdsByTeam };
+    return { globalPermissionIds: grantedGlobalPermissionIds, grant, permissionIdsByTeam };
   });
 };
 
@@ -159,20 +185,60 @@ export const findGrant = async (grantId: string): Promise<OAuthGrant | null> => 
   return grant ?? null;
 };
 
+/**
+ * The team permissions a grant holds per team that its client may still be
+ * granted, as `listGrantGlobalPermissionIds` decides for global permissions. A
+ * JWT bearer grant has no client and keeps what any app can be granted.
+ */
 export const listGrantPermissionIds = async (grantId: string): Promise<Map<string, string[]>> => {
   const rows = await db
-    .select({ permissionId: principalPermissions.permissionId, teamId: principalPermissions.teamId })
+    .select({
+      allowedPermissions: oauthClients.allowedPermissions,
+      kind: oauthClients.kind,
+      permissionId: principalPermissions.permissionId,
+      teamId: principalPermissions.teamId,
+    })
     .from(principalPermissions)
+    .innerJoin(oauthGrants, eq(oauthGrants.id, principalPermissions.principalId))
+    .leftJoin(oauthClients, eq(oauthClients.id, oauthGrants.clientId))
     .where(and(eq(principalPermissions.principalType, "oauth_grant"), eq(principalPermissions.principalId, grantId)));
+  const granted = rows.filter(
+    (row) =>
+      getClientGrantablePermission(row.permissionId, { allowedPermissions: row.allowedPermissions, kind: row.kind ?? "dynamic" })
+        ?.scope === "team"
+  );
 
   return new Map(
-    [...Map.groupBy(rows, (row) => row.teamId)].map(([teamId, teamRows]) => [teamId, teamRows.map((row) => row.permissionId)])
+    [...Map.groupBy(granted, (row) => row.teamId)].map(([teamId, teamRows]) => [teamId, teamRows.map((row) => row.permissionId)])
   );
+};
+
+/**
+ * The global permissions a grant holds that its client may still be granted: a
+ * client that is no longer first-party, or no longer lists a permission in its
+ * `allowedPermissions`, takes it from the grants it was already given.
+ */
+export const listGrantGlobalPermissionIds = async (grantId: string): Promise<string[]> => {
+  const rows = await db
+    .select({
+      allowedPermissions: oauthClients.allowedPermissions,
+      kind: oauthClients.kind,
+      permissionId: principalGlobalPermissions.permissionId,
+    })
+    .from(principalGlobalPermissions)
+    .innerJoin(oauthGrants, eq(oauthGrants.id, principalGlobalPermissions.principalId))
+    .innerJoin(oauthClients, eq(oauthClients.id, oauthGrants.clientId))
+    .where(and(eq(principalGlobalPermissions.principalType, "oauth_grant"), eq(principalGlobalPermissions.principalId, grantId)));
+
+  return rows
+    .filter((row) => getClientGrantablePermission(row.permissionId, row)?.scope === "global")
+    .map((row) => row.permissionId);
 };
 
 export type ConnectedApp = {
   client: OAuthClient;
   connectedAt: Date;
+  globalPermissionIds: string[];
   lastUsedAt: Date | null;
   teams: { id: string; name: string; permissionIds: string[] }[];
 };
@@ -193,30 +259,44 @@ export const listConnectedApps = async (userId: string): Promise<ConnectedApp[]>
     return [];
   }
 
-  const rows = await db
-    .select({
-      grantId: principalPermissions.principalId,
-      permissionId: principalPermissions.permissionId,
-      teamId: teams.id,
-      teamName: teams.name,
-    })
-    .from(principalPermissions)
-    .innerJoin(teams, eq(teams.id, principalPermissions.teamId))
-    .where(
-      and(
-        eq(principalPermissions.principalType, "oauth_grant"),
-        inArray(principalPermissions.principalId, grants.map((grant) => grant.id))
-      )
-    )
-    .orderBy(teams.name, principalPermissions.permissionId);
+  const allGrantIds = grants.map((grant) => grant.id);
+  const [rows, globalRows] = await Promise.all([
+    db
+      .select({
+        grantId: principalPermissions.principalId,
+        permissionId: principalPermissions.permissionId,
+        teamId: teams.id,
+        teamName: teams.name,
+      })
+      .from(principalPermissions)
+      .innerJoin(teams, eq(teams.id, principalPermissions.teamId))
+      .where(and(eq(principalPermissions.principalType, "oauth_grant"), inArray(principalPermissions.principalId, allGrantIds)))
+      .orderBy(teams.name, principalPermissions.permissionId),
+    db
+      .select({
+        grantId: principalGlobalPermissions.principalId,
+        permissionId: principalGlobalPermissions.permissionId,
+      })
+      .from(principalGlobalPermissions)
+      .where(and(eq(principalGlobalPermissions.principalType, "oauth_grant"), inArray(principalGlobalPermissions.principalId, allGrantIds)))
+      .orderBy(principalGlobalPermissions.permissionId),
+  ]);
 
   return [...Map.groupBy(grants, (grant) => grant.client.id).values()].map((clientGrants) => {
     const grantIds = new Set(clientGrants.map((grant) => grant.id));
-    const clientRows = rows.filter((row) => grantIds.has(row.grantId));
+    const { client } = clientGrants[0];
+    // Only what the grants can still use, as `listGrantPermissionIds` and `listGrantGlobalPermissionIds` decide
+    const clientRows = rows.filter(
+      (row) => grantIds.has(row.grantId) && getClientGrantablePermission(row.permissionId, client)?.scope === "team"
+    );
+    const clientGlobalRows = globalRows.filter(
+      (row) => grantIds.has(row.grantId) && getClientGrantablePermission(row.permissionId, client)?.scope === "global"
+    );
 
     return {
-      client: clientGrants[0].client,
+      client,
       connectedAt: clientGrants.at(-1)!.createdAt,
+      globalPermissionIds: [...new Set(clientGlobalRows.map((row) => row.permissionId))],
       lastUsedAt: clientGrants.flatMap((grant) => grant.lastUsedAt ?? []).toSorted((a, b) => b.getTime() - a.getTime())[0] ?? null,
       teams: [...Map.groupBy(clientRows, (row) => row.teamId)].map(([teamId, teamRows]) => ({
         id: teamId,
@@ -248,6 +328,9 @@ const deleteGrantsWhere = async (condition: SQL, executor: typeof db | Transacti
   await tx
     .delete(principalPermissions)
     .where(and(eq(principalPermissions.principalType, "oauth_grant"), inArray(principalPermissions.principalId, grantIds)));
+  await tx
+    .delete(principalGlobalPermissions)
+    .where(and(eq(principalGlobalPermissions.principalType, "oauth_grant"), inArray(principalGlobalPermissions.principalId, grantIds)));
   await tx.delete(oauthGrants).where(inArray(oauthGrants.id, grantIds));
 
   return grantIds;
@@ -315,6 +398,17 @@ export const removeTeamFromGrants = async (
               and(
                 eq(principalPermissions.principalType, "oauth_grant"),
                 eq(principalPermissions.principalId, oauthGrants.id)
+              )
+            )
+        ),
+        notExists(
+          executor
+            .select({ permissionId: principalGlobalPermissions.permissionId })
+            .from(principalGlobalPermissions)
+            .where(
+              and(
+                eq(principalGlobalPermissions.principalType, "oauth_grant"),
+                eq(principalGlobalPermissions.principalId, oauthGrants.id)
               )
             )
         )

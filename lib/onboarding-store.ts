@@ -1,13 +1,6 @@
 import { create } from "zustand";
 import { useMemo } from "react";
 import { useUserStore } from "./user-store";
-import { useUIConfig } from "./ui-config-store";
-
-/**
- * Whether the active team is a test team, such as a playground, set by the
- * package that knows. Steps marked `skipInPlayground` are then left out.
- */
-export const ACTIVE_TEAM_IS_PLAYGROUND_UI_CONFIG = "core.activeTeamIsPlayground";
 
 export interface OnboardingStep {
   id: string;
@@ -24,8 +17,6 @@ export interface OnboardingStep {
   // How the step appears, once done, in the checklist on the overview that
   // follows sign-up. Without it the step shows there under its own title.
   checklist?: OnboardingChecklistEntry;
-  // Left out of the steps for a playground team, where it does not apply, such as billing.
-  skipInPlayground?: boolean;
   render: ({ onComplete }: { onComplete: () => Promise<void> }) => React.ReactNode;
 }
 
@@ -34,19 +25,27 @@ export interface OnboardingChecklistEntry {
   title?: string;
   // Left out of the checklist, for instance because another step names both.
   hidden?: boolean;
-  // Left out of a playground team's checklist, where the step does not apply.
-  hiddenInPlayground?: boolean;
   // What the step settled, such as the team's name, under its title.
   Detail?: React.ComponentType<{ teamId: string }>;
 }
 
+/**
+ * Whether a step applies to the active team. A package that knows a step does
+ * not apply to some teams sets a filter, and the step is left out of the steps
+ * and of anything listing them while the filter returns false for it.
+ */
+export type OnboardingStepFilter = (step: OnboardingStep) => boolean;
+
 interface OnboardingStore {
   steps: OnboardingStep[];
+  filters: Record<string, OnboardingStepFilter>;
   registerOnboardingStep: (step: OnboardingStep) => void;
+  setOnboardingStepFilter: (id: string, filter: OnboardingStepFilter | null) => void;
 }
 
-const useOnboardingStore = create<OnboardingStore>((set, get) => ({
+const useOnboardingStore = create<OnboardingStore>((set) => ({
   steps: [],
+  filters: {},
   registerOnboardingStep: (step: OnboardingStep) => {
     set((state) => {
       const existingIndex = state.steps.findIndex(
@@ -60,32 +59,47 @@ const useOnboardingStore = create<OnboardingStore>((set, get) => ({
       return { steps: [...state.steps, step] };
     });
   },
+  setOnboardingStepFilter: (id, filter) => {
+    set((state) => {
+      const filters = { ...state.filters };
+      if (filter) {
+        filters[id] = filter;
+      } else {
+        delete filters[id];
+      }
+      return { filters };
+    });
+  },
 }));
 
 export const useOnboardingSteps = (): OnboardingStep[] => {
   const steps = useOnboardingStore((state) => state.steps);
-  const isPlayground = useUIConfig<boolean>(ACTIVE_TEAM_IS_PLAYGROUND_UI_CONFIG, false);
+  const filters = useOnboardingStore((state) => state.filters);
   // Stable sort: equal (or absent) order preserves registration order.
-  return useMemo(
-    () =>
-      steps
-        .filter((step) => !(isPlayground && step.skipInPlayground))
-        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
-    [steps, isPlayground]
-  );
+  return useMemo(() => {
+    const applies = Object.values(filters);
+    return steps
+      .filter((step) => applies.every((filter) => filter(step)))
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  }, [steps, filters]);
 };
 
 export const useOnboardingActions = (): {
   registerOnboardingStep: (step: OnboardingStep) => void;
+  setOnboardingStepFilter: (id: string, filter: OnboardingStepFilter | null) => void;
 } => {
   const registerOnboardingStep = useOnboardingStore(
     (state) => state.registerOnboardingStep
   );
+  const setOnboardingStepFilter = useOnboardingStore(
+    (state) => state.setOnboardingStepFilter
+  );
   return useMemo(
     () => ({
       registerOnboardingStep,
+      setOnboardingStepFilter,
     }),
-    [registerOnboardingStep]
+    [registerOnboardingStep, setOnboardingStepFilter]
   );
 };
 
@@ -114,8 +128,8 @@ export const useUncompletedOnboardingSteps = (): OnboardingStep[] => {
 
 /**
  * Whether the user is signing up, setting up the account's first team, rather
- * than adding a team later. Going on with a playground during sign-up adds a
- * team too, but until one of the teams has finished its steps the user is
+ * than adding a team later. A package can add a team for the user during
+ * sign-up too, but until one of the teams has finished its steps the user is
  * still signing up.
  */
 export const useIsSigningUp = (): boolean => {

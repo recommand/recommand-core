@@ -4,25 +4,17 @@ import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import "zod-openapi/extend";
 import type { AuthenticatedUserContext } from "../auth-middleware";
-import { refuseOAuthToken } from "../auth-middleware";
+import { listReachableTeamIds, refuseOAuthToken } from "../auth-middleware";
 import { actionFailure } from "@recommand/lib/utils";
-import { hasGlobalPermission } from "@core/data/permissions";
 import type { ActorPrincipal } from "@core/data/principal-permissions";
-import { hasPrincipalPermission } from "@core/data/principal-permissions";
-import { describeErrorResponse } from "@core/lib/api-docs";
+import { hasPrincipalPermission, listPrincipalTeamPermissionIds } from "@core/data/principal-permissions";
+import { getTeam } from "@core/data/teams";
+import { describeErrorResponse, insufficientPermission, insufficientPermissionBody } from "@core/lib/api-docs";
 import { verifySession } from "../session";
 import { audit } from "@core/lib/audit";
-import { setBearerChallenge } from "@core/lib/oauth/bearer";
+import { presentsBearerToken, setBearerChallenge } from "@core/lib/oauth/bearer";
 import { getDelegablePermission } from "@core/lib/permissions";
-
-// Optional, since an operation can refuse for other reasons too, such as a team
-// without access to its documents, and those answers carry no `code`
-export const insufficientPermissionBody = z.object({
-  code: z.literal("insufficient_permission").optional().openapi({
-    description:
-      "Set when the credential lacks the permission the operation requires; the message names it. Other `403` responses of the operation come without it.",
-  }),
-});
+import { hasRequestGlobalPermission } from "@core/lib/permissions/request-global-permission";
 
 /**
  * Who a request acts as in a team, for a permission check: its OAuth grant, its
@@ -48,6 +40,30 @@ export const hasRequestPermission = async <E extends AuthenticatedUserContext>(c
   }
 
   return hasPrincipalPermission(requestPrincipal(c, user, teamId), teamId, permissionId);
+};
+
+/**
+ * The teams the request's credential reaches, each with its name and the team permissions the credential holds there,
+ * as the team routes check them, or `undefined` when the request authenticated with neither an API key nor an OAuth
+ * access token: a signed-in user holds permissions per team, and such a request names no team. An API key lists
+ * only its own team, an OAuth access token each team of its grant its user can still act in.
+ */
+export const listRequestTeams = async <E extends AuthenticatedUserContext>(c: Context<E>) => {
+  const user = c.var.user;
+  if ((!c.get("apiKey") && !c.get("grant")) || !user) {
+    return undefined;
+  }
+
+  return Promise.all(
+    (await listReachableTeamIds(c)).map(async (teamId) => {
+      const [team, permissions] = await Promise.all([
+        getTeam(teamId),
+        listPrincipalTeamPermissionIds(requestPrincipal(c, user, teamId), teamId),
+      ]);
+
+      return { id: teamId, name: team.name, permissions: permissions.toSorted() };
+    })
+  );
 };
 
 /**
@@ -120,12 +136,6 @@ export function requirePermission(permissionId: string) {
   return Object.assign(middleware, documentation);
 }
 
-/** The failure envelope for a credential that lacks a permission, with a code clients can act on. */
-export const insufficientPermission = (permissionId: string) => ({
-  ...actionFailure(`This operation needs the ${permissionId} permission.`),
-  code: "insufficient_permission" as const,
-});
-
 const lastTeamManagerBody = z.object({
   code: z.literal("last_team_manager").openapi({
     description: "The member is the team's only active manager.",
@@ -148,6 +158,7 @@ export const lastTeamManagerFailure = (message: string) => ({
   code: "last_team_manager" as const,
 });
 
+/** Lets the request through when its user, API key, or first-party OAuth grant holds the global permission. */
 export function requireGlobalPermission(permissionId: string) {
   return createMiddleware<AuthenticatedUserContext>(async (c, next) => {
     const session = await verifySession(c);
@@ -160,11 +171,13 @@ export function requireGlobalPermission(permissionId: string) {
         objectId: permissionId,
         reasonCode: "unauthenticated",
       });
+      setBearerChallenge(c, presentsBearerToken(c) ? { error: "invalid_token" } : {});
       return c.json(actionFailure("Unauthorized"), 401);
     }
 
-    // No OAuth client can be granted a global permission
-    if (c.get("grant")) {
+    const grant = c.get("grant");
+    // Only a first-party OAuth grant with global permissions can use a global route
+    if (grant && grant.globalPermissionIds.length === 0) {
       return refuseOAuthToken(c);
     }
 
@@ -181,7 +194,7 @@ export function requireGlobalPermission(permissionId: string) {
       return c.json(actionFailure("Unauthorized"), 401);
     }
 
-    if (!(await hasGlobalPermission(user.id, permissionId))) {
+    if (!(await hasRequestGlobalPermission(c, permissionId))) {
       await audit(c, {
         action: "authorize",
         subsystem: "core.permissions",
@@ -190,7 +203,8 @@ export function requireGlobalPermission(permissionId: string) {
         objectId: permissionId,
         reasonCode: "missing_permission",
       });
-      return c.json(actionFailure("Unauthorized"), 401);
+
+      return c.json(insufficientPermission(permissionId), 403);
     }
 
     await next();

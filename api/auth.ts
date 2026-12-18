@@ -11,7 +11,7 @@ import bcrypt from "bcrypt";
 import { createTeam, getUserTeams, updateTeam, deleteTeam, resolveTeamLogoUrl } from "@core/data/teams";
 import { isS3Enabled, isTeamLogoEnabled } from "@core/lib/s3";
 import { requireAdmin, requireAuth, requireTeamAccess } from "@core/lib/auth-middleware";
-import { requirePermission } from "@core/lib/permissions/permission-middleware";
+import { listRequestTeams, requirePermission } from "@core/lib/permissions/permission-middleware";
 import { withTranslation } from "@core/lib/translation-middleware";
 import { getCompletedOnboardingSteps } from "@core/data/onboarding";
 import { deleteUserGrants } from "@core/data/oauth-grants";
@@ -315,9 +315,11 @@ const getUsersEndpoint = server.get(
   }
 );
 
+// A key belongs to a team, so it can't create one: a new team would reach
+// beyond the team the key was made for
 const createTeamEndpoint = server.post(
   "/auth/teams",
-  requireAuth(),
+  requireAuth({ browserSessionOnly: true }),
   withTranslation(),
   zodValidator(
     "json",
@@ -772,18 +774,43 @@ const deleteTeamEndpoint = server.delete(
   }
 );
 
+const credentialTeamSchema = z
+  .object({
+    id: z.string().openapi({
+      description: "The team's id.",
+    }),
+    name: z.string().openapi({
+      description: "The team's name.",
+    }),
+    permissions: z.array(z.string()).openapi({
+      description:
+        "The ids of the team permissions the credential holds in this team, such as `core.api_keys.read`, sorted. A permission put on an API key, or granted to an OAuth client, counts only while the key's owner or the user who granted it holds it as well, as operations that require a permission check both.",
+    }),
+  })
+  .openapi({ ref: "CredentialTeam" });
+
+const verifyAuthResponse = z.object({
+  teams: z
+    .array(credentialTeamSchema)
+    .optional()
+    .openapi({
+      description:
+        "The teams the credential reaches, each with what it may do there. An API key lists its own team, and an OAuth access token each team of its grant. Absent for a signed-in browser session.",
+    }),
+});
+
 const verify = server.get(
   "/auth/verify",
-  requireAuth(),
+  requireAuth({ allowOAuthToken: true }),
   describeRoute({
     operationId: "verifyAuth",
     description: "Verify if the user is authenticated",
+    security: [{ httpBasic: [] }, { jwt: [] }, { oauth2: [] }],
     summary: "Verify Authentication",
     tags: ["Authentication"],
     responses: {
-      ...describeSuccessResponse("User is authenticated"),
+      ...describeSuccessResponse("User is authenticated", verifyAuthResponse),
       ...describeErrorResponse(401, "User is not authenticated"),
-      ...describeErrorResponse(403, "The request used an OAuth access token, which only team routes accept"),
       ...describeErrorResponse(500, "Internal server error"),
     },
   }),
@@ -791,7 +818,7 @@ const verify = server.get(
   async (c) => {
     const t = c.get("t");
     try {
-      return c.json(actionSuccess());
+      return c.json(actionSuccess({ teams: await listRequestTeams(c) }));
     } catch (e) {
       console.error(e);
       return c.json(actionFailure(t`Internal server error`), 500);

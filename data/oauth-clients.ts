@@ -1,4 +1,4 @@
-import { oauthAuthorizationCodes, oauthClients, oauthGrants } from "@core/db/schema";
+import { DYNAMIC_CLIENT_ID_PREFIX, oauthAuthorizationCodes, oauthClients, oauthGrants } from "@core/db/schema";
 import type { ClientMetadata, ClientMetadataDocument, Fetch } from "@core/lib/oauth/client-metadata";
 import {
   ClientMetadataUnavailableError,
@@ -30,6 +30,48 @@ export const registerDynamicClient = async (metadata: ClientMetadata): Promise<O
     .insert(oauthClients)
     .values({ ...toColumns(metadata), kind: "dynamic" })
     .returning();
+
+  return client;
+};
+
+/**
+ * Registers or updates a first-party OAuth client owned by a package. Keeps
+ * `disabledAt` and `authorizedAt` intact if the client already exists. Refuses
+ * an ID that dynamic registration or a metadata document could have taken, and
+ * never turns another kind of client into a first-party one: whoever registered
+ * it would get the first-party client's permissions.
+ */
+export const upsertFirstPartyClient = async (input: {
+  allowedPermissions: string[] | null;
+  clientUri?: string | null;
+  grantTypes: ("authorization_code" | "refresh_token")[];
+  id: string;
+  logoUri?: string | null;
+  name: string;
+  redirectUris: string[];
+}): Promise<OAuthClient> => {
+  if (input.id.startsWith(DYNAMIC_CLIENT_ID_PREFIX) || URL.canParse(input.id)) {
+    throw new Error(`A first-party client can't have the ID ${input.id}, which other clients could take`);
+  }
+
+  const columns = {
+    allowedPermissions: input.allowedPermissions,
+    clientUri: input.clientUri ?? null,
+    grantTypes: input.grantTypes,
+    kind: "first_party" as const,
+    logoUri: input.logoUri ?? null,
+    name: input.name,
+    redirectUris: input.redirectUris,
+    tokenEndpointAuthMethod: "none" as const,
+  };
+  const [client] = await db
+    .insert(oauthClients)
+    .values({ ...columns, id: input.id })
+    .onConflictDoUpdate({ set: columns, target: oauthClients.id, where: eq(oauthClients.kind, "first_party") })
+    .returning();
+  if (!client) {
+    throw new Error(`The client ${input.id} already exists and isn't first-party`);
+  }
 
   return client;
 };
@@ -123,6 +165,7 @@ export const deleteUnusedClients = async (): Promise<number> => {
     .delete(oauthClients)
     .where(
       and(
+        eq(oauthClients.kind, "dynamic"),
         isNull(oauthClients.disabledAt),
         or(isNotNull(oauthClients.metadataFetchedAt), isNull(oauthClients.authorizedAt)),
         lt(oauthClients.updatedAt, new Date(Date.now() - UNUSED_CLIENT_LIFETIME)),

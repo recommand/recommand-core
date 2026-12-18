@@ -9,6 +9,10 @@ const { default: oauthRevoke } = await import("../../api/oauth/revoke");
 const { createAuthorizationCode } = await import("../../data/oauth-authorization-codes");
 const { findGrant } = await import("../../data/oauth-grants");
 const { issueTokens } = await import("../../data/oauth-tokens");
+const { CLI_CLIENT_ID, ensureCliOAuthClient } = await import("../../lib/oauth/cli-client");
+const { registerPermission } = await import("../../lib/permissions");
+
+registerPermission({ delegation: "all", id: "test.global", name: "Global", prerequisiteActorPermissionIds: [], scope: "global" });
 
 const app = new Hono();
 app.route("/", oauthToken);
@@ -228,6 +232,51 @@ describe("refreshing", () => {
     expect(rows.map((row) => row.resources).toSorted()).toEqual([[resources[0]], resources, [resources[1]]]);
   });
 
+  test("leaves out a global permission the client no longer allows", async () => {
+    await pool.query("INSERT INTO users (id, email, password_hash, is_admin) VALUES ('admin', 'admin@example.com', 'unused', true)");
+    await pool.query("INSERT INTO user_global_permissions (user_id, permission_id) VALUES ('admin', 'test.global')");
+    await pool.query(`INSERT INTO oauth_clients (id, kind, allowed_permissions, grant_types, redirect_uris, token_endpoint_auth_method) VALUES
+      ('first_party_cli', 'first_party', '{test.global}', '{authorization_code,refresh_token}', '{${redirectUri}}', 'none')`);
+    const code = await createAuthorizationCode({
+      clientId: "first_party_cli",
+      codeChallenge,
+      permissionIds: ["test.global"],
+      redirectUri,
+      resources: [],
+      teamIds: [],
+      userId: "admin",
+    });
+    const first = (await exchange(code, { client_id: "first_party_cli" })).body;
+    expect(first.scope).toBe("test.global");
+
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = '{}' WHERE id = 'first_party_cli'");
+    const second = (await refresh(first.refresh_token, "first_party_cli")).body;
+    expect(second.scope).toBe("");
+    expect(decodeJwt(second.access_token).scope).toBe("");
+  });
+
+  test("leaves out a team permission the client no longer allows", async () => {
+    await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('member', 'one', 'core.rules.write')");
+    await pool.query(`INSERT INTO oauth_clients (id, kind, allowed_permissions, grant_types, redirect_uris, token_endpoint_auth_method) VALUES
+      ('first_party_cli', 'first_party', '{core.rules.read,core.rules.write}', '{authorization_code,refresh_token}', '{${redirectUri}}', 'none')`);
+    const code = await createAuthorizationCode({
+      clientId: "first_party_cli",
+      codeChallenge,
+      permissionIds: ["core.rules.read", "core.rules.write"],
+      redirectUri,
+      resources: [],
+      teamIds: ["one"],
+      userId: "member",
+    });
+    const first = (await exchange(code, { client_id: "first_party_cli" })).body;
+    expect(first.scope).toBe("core.rules.read core.rules.write");
+
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = '{core.rules.read}' WHERE id = 'first_party_cli'");
+    const second = (await refresh(first.refresh_token, "first_party_cli")).body;
+    expect(second).toMatchObject({ scope: "core.rules.read", teams: [{ id: "one", scope: "core.rules.read" }] });
+    expect(decodeJwt(second.access_token).scope).toBe("core.rules.read");
+  });
+
   test("only works for the client it was issued to", async () => {
     await pool.query("UPDATE oauth_clients SET grant_types = '{authorization_code,refresh_token}' WHERE id = 'dcr_other'");
     const first = (await exchange(await authorize())).body;
@@ -298,5 +347,33 @@ describe("revoking", () => {
   test("needs a known client and a token", async () => {
     expect((await revoke({ client_id: "dcr_unknown", token: "ort_x" })).status).toBe(400);
     expect(JSON.parse((await revoke({ client_id: "dcr_app" })).body).error).toBe("invalid_request");
+  });
+});
+
+describe("the Recommand CLI", () => {
+  test("stays logged in with a refresh token", async () => {
+    await ensureCliOAuthClient();
+    const cliRedirectUri = "http://127.0.0.1:53817/callback";
+    const code = await createAuthorizationCode({
+      clientId: CLI_CLIENT_ID,
+      codeChallenge,
+      permissionIds: ["core.rules.read"],
+      redirectUri: cliRedirectUri,
+      resources: [],
+      teamIds: ["one"],
+      userId: "member",
+    });
+    const { body } = await token({
+      client_id: CLI_CLIENT_ID,
+      code,
+      code_verifier: codeVerifier,
+      grant_type: "authorization_code",
+      redirect_uri: cliRedirectUri,
+    });
+    expect(body.refresh_token).toStartWith("ort_");
+
+    const refreshed = await refresh(body.refresh_token, CLI_CLIENT_ID);
+    expect(refreshed.status).toBe(200);
+    expect(refreshed.body.teams).toEqual([{ id: "one", name: "One", scope: "core.rules.read" }]);
   });
 });

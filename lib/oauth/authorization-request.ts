@@ -1,5 +1,5 @@
 import type { OAuthClient } from "@core/data/oauth-clients";
-import { getDelegablePermission, getDelegablePermissions } from "@core/lib/permissions";
+import { getClientGrantablePermission, getClientGrantablePermissions } from "@core/lib/permissions";
 import { ClientMetadataError } from "./client-metadata";
 import { isValidS256CodeChallenge } from "./pkce";
 import { matchesRedirectUri } from "./redirect-uri";
@@ -107,12 +107,12 @@ export const parseAuthorizationRequest = async (
     return fail("invalid_target", `Tokens can only be issued for ${supportedResources().join(", ")}`);
   }
 
-  const canBeGranted = (permissionId: string) =>
-    getDelegablePermission(permissionId) !== null &&
-    (client.allowedPermissions === null || client.allowedPermissions.includes(permissionId));
+  const canBeGranted = (permissionId: string) => getClientGrantablePermission(permissionId, client) !== null;
   const requested = (parameters.scope ?? "").split(" ").filter((scope) => scope && !OIDC_SCOPES.includes(scope));
   // Without a scope, the client is offered everything it can be granted, for the user to choose from
-  const permissionIds = (requested.length > 0 ? [...new Set(requested)] : getDelegablePermissions().map((permission) => permission.id)).filter(canBeGranted);
+  const permissionIds = (
+    requested.length > 0 ? [...new Set(requested)] : getClientGrantablePermissions(client).map((permission) => permission.id)
+  ).filter(canBeGranted);
   if (permissionIds.length === 0) {
     return fail("invalid_scope", "None of the requested permissions can be granted to this client");
   }

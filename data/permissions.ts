@@ -494,6 +494,37 @@ export const listOwnerTeamPermissionIds = async (
   return permissions.map((permission) => permission.permissionId);
 };
 
+/** The global permissions a user holds, as `hasGlobalPermission` decides them one at a time: an admin holds them all. */
+export const listOwnerGlobalPermissionIds = async (
+  userId: string,
+  reader: PermissionReader = db
+): Promise<string[]> => {
+  if (await isUserAdmin(userId, reader)) {
+    return getRegisteredPermissionsByScope("global").map((permission) => permission.id);
+  }
+
+  return listExplicitGlobalPermissionIds(userId, reader);
+};
+
+/**
+ * The global permissions a user was given, without the admin bypass, for
+ * credentials that must never carry admin access, such as OAuth grants. A
+ * transaction passes itself, so it reads what it locked.
+ */
+export const listExplicitGlobalPermissionIds = async (
+  userId: string,
+  reader: PermissionReader = db,
+): Promise<string[]> => {
+  const rows = await reader
+    .select({ permissionId: userGlobalPermissions.permissionId })
+    .from(userGlobalPermissions)
+    .where(eq(userGlobalPermissions.userId, userId));
+
+  return rows
+    .map((row) => row.permissionId)
+    .filter((permissionId) => getRegisteredPermission(permissionId)?.scope === "global");
+};
+
 /**
  * The team permissions a user holds as a member of the team, without the admin
  * bypass, for credentials that must never carry admin access, such as OAuth

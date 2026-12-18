@@ -1,4 +1,5 @@
 import { z } from "zod";
+import "zod-openapi/extend";
 
 export const conditionOperatorSchema = z.object({
   eq: z.unknown().optional(),
@@ -16,12 +17,12 @@ export const conditionOperatorSchema = z.object({
     value.contains !== undefined ||
     value.exists !== undefined,
   "At least one operator is required"
-);
+).openapi({ ref: "ConditionMatchInput" });
 
 export const versionedConditionSchema = z.object({
   version: z.literal(1),
   match: z.record(conditionOperatorSchema),
-});
+}).openapi({ ref: "RuleConditionInput" });
 
 export const webhookActionConfigSchema = z.object({
   url: z.string().url(),
@@ -29,25 +30,25 @@ export const webhookActionConfigSchema = z.object({
     (value) => (value === "" ? undefined : value),
     z.string().min(1).optional()
   ),
-});
+}).openapi({ ref: "WebhookRuleActionConfigInput" });
 
 export const emailActionConfigSchema = z.object({
   to: z.array(z.string().email()).min(1),
   attach: z.record(z.boolean()).optional(),
-});
+}).openapi({ ref: "EmailRuleActionConfigInput" });
 
 export const versionedActionSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("webhook"),
     version: z.literal(1),
     config: webhookActionConfigSchema,
-  }),
+  }).openapi({ ref: "WebhookRuleActionInput" }),
   z.object({
     type: z.literal("email"),
     version: z.literal(1),
     config: emailActionConfigSchema,
-  }),
-]);
+  }).openapi({ ref: "EmailRuleActionInput" }),
+]).openapi({ ref: "RuleActionInput" });
 
 export const ruleSchema = z.object({
   id: z.string(),

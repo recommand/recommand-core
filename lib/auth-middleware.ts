@@ -6,10 +6,11 @@ import { actionFailure } from "@recommand/lib/utils";
 import { z } from "zod";
 import "zod-openapi/extend";
 import { getTeam, isMember, type Team } from "@core/data/teams";
-import { describeErrorResponse } from "@core/lib/api-docs";
+import { describeErrorResponse, insufficientPermission } from "@core/lib/api-docs";
 import { audit } from "@core/lib/audit";
 import type { RequestGrant } from "@core/lib/oauth/bearer";
 import { presentsBearerToken, setBearerChallenge } from "@core/lib/oauth/bearer";
+import { hasRequestGlobalPermission } from "@core/lib/permissions/request-global-permission";
 
 export type AuthenticatedUserContext = {
   Variables: {
@@ -36,6 +37,8 @@ export type AuthenticatedTeamContext = {
 };
 
 export type AuthOptions = {
+  /** An OAuth access token passes too: for a route that only answers about the credential itself, or reads the same for every team, so needs neither a team nor a permission. */
+  allowOAuthToken?: boolean;
   /** Only a signed-in browser session passes, not an API key: for what a user manages about their own account. */
   browserSessionOnly?: boolean;
   extensions?: SessionVerificationExtension[];
@@ -55,10 +58,17 @@ export function requireAuth(options: AuthOptions = {}) {
         objectId: c.req.path,
         reasonCode: "unauthenticated",
       });
+      // Tells a client where to find the API's metadata (RFC 9728, section 5.1), and one whose
+      // bearer token didn't authenticate it that the token is invalid (RFC 6750, section 3)
+      // https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/WWW-Authenticate
+      // https://www.rfc-editor.org/rfc/rfc6750#section-3
+      // https://www.rfc-editor.org/rfc/rfc9728#section-5.1
+      setBearerChallenge(c, presentsBearerToken(c) ? { error: "invalid_token" } : {});
+
       return c.json(actionFailure("Unauthorized"), 401);
     }
 
-    if (c.get("grant")) {
+    if (c.get("grant") && !options.allowOAuthToken) {
       return refuseOAuthToken(c);
     }
 
@@ -80,6 +90,10 @@ export function requireAuth(options: AuthOptions = {}) {
   });
 }
 
+/**
+ * Lets an admin through: their browser session, or an API key of theirs that
+ * holds `core.admin`. An OAuth access token never passes.
+ */
 export function requireAdmin() {
   return createMiddleware<AuthenticatedUserContext>(async (c, next) => {
     // Verify user's session
@@ -113,6 +127,20 @@ export function requireAdmin() {
         reasonCode: "not_admin",
       });
       return c.json(actionFailure("Unauthorized"), 401);
+    }
+
+    // An admin's API key acts as an admin only when the key itself was given `core.admin`
+    if (c.get("apiKey") && !(await hasRequestGlobalPermission(c, "core.admin"))) {
+      await audit(c, {
+        action: "authorize",
+        objectId: "core.admin",
+        objectType: "core.global_permission",
+        outcome: "denied",
+        reasonCode: "missing_permission",
+        subsystem: "core.auth",
+      });
+
+      return c.json(insufficientPermission("core.admin"), 403);
     }
 
     // Successfully authenticated, continue to next middleware
@@ -170,13 +198,15 @@ export const getTeamHeader = (c: Context): string | null => c.req.header(TEAM_HE
 export const refuseTeamMismatch = (c: Context) =>
   c.json({ ...actionFailure(`The ${TEAM_HEADER} header names another team than the request`), code: "team_mismatch" as const }, 400);
 
-const teamHeaderErrorBody = z.object({
-  code: z.enum(["team_mismatch", "team_required"]).openapi({
-    description:
-      "`team_required` when an OAuth grant that covers several teams names no team; `team_mismatch` when the header names another team than the request does.",
-    ref: "TeamSelectionErrorCode",
-  }).optional(),
-});
+const teamHeaderErrorBody = z
+  .object({
+    code: z.enum(["team_mismatch", "team_required"]).openapi({
+      description:
+        "`team_required` when an OAuth grant that covers several teams names no team; `team_mismatch` when the header names another team than the request does.",
+      ref: "TeamSelectionErrorCode",
+    }).optional(),
+  })
+  .openapi({ ref: "TeamSelectionErrorResponse" });
 
 /**
  * Documents the `Recommand-Team` header on every route `middleware` guards, with the answers it

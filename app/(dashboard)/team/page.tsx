@@ -210,7 +210,7 @@ function TeamTab({
     const json = await response.json();
     if (!json.success) throw new Error(t(stringifyActionFailure(json.errors)));
     toast.success(t`Team deleted successfully`);
-    // Back to the team used before it, such as the one a playground was made from
+    // Back to the team used before it
     leaveTeam(activeTeam.id);
     navigate("/");
   };

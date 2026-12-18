@@ -1,5 +1,4 @@
-import { requireTeamAccess } from "@core/lib/auth-middleware";
-import { requirePermission } from "@core/lib/permissions/permission-middleware";
+import { requireAuth } from "@core/lib/auth-middleware";
 import { Server } from "@recommand/lib/api";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { zodValidator } from "@recommand/lib/zod-validator";
@@ -9,7 +8,6 @@ import { getEventTypeDefinition } from "../../data/rules/events";
 import { describeErrorResponse, describeSuccessResponse } from "../../lib/api-docs";
 import {
   eventTypeParamSchema,
-  eventTypeParamSchemaWithTeamId,
   eventTypeResponseSchema,
   type GetEventTypeContext,
   mapEventTypeDefinition,
@@ -24,26 +22,19 @@ const getEventTypeRouteDescription = describeRoute({
   tags: ["Rules"],
   responses: {
     ...describeSuccessResponse("Successfully retrieved event type", eventTypeResponseSchema.openapi({ description: "The event type, with what a rule written for it can use." })),
+    ...describeErrorResponse(401, "The request has no valid credentials"),
     ...describeErrorResponse(404, "Event type not found"),
     ...describeErrorResponse(500, "Failed to load event type"),
   },
+  security: [{ httpBasic: [] }, { jwt: [] }, { oauth2: [] }],
 });
 
-const _getEventTypeMinimal = server.get(
+// The event types are the same for every team, so reading one takes any credential, not a team or a permission
+const _getEventType = server.get(
   "/event-types/:type",
-  requireTeamAccess({ documentTeamHeader: true }),
-  requirePermission("core.rules.read"),
+  requireAuth({ allowOAuthToken: true }),
   getEventTypeRouteDescription,
   zodValidator("param", eventTypeParamSchema),
-  _getEventTypeImplementation
-);
-
-const _getEventType = server.get(
-  "/:teamId/event-types/:type",
-  requireTeamAccess(),
-  requirePermission("core.rules.read"),
-  describeRoute({ hide: true }),
-  zodValidator("param", eventTypeParamSchemaWithTeamId),
   _getEventTypeImplementation
 );
 
@@ -61,6 +52,6 @@ async function _getEventTypeImplementation(c: GetEventTypeContext) {
   }
 }
 
-export type GetEventType = typeof _getEventType | typeof _getEventTypeMinimal;
+export type GetEventType = typeof _getEventType;
 
 export default server;

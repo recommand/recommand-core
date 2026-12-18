@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { pool, useTestDatabase } from "./harness";
 
 const { deleteExpiredAuthorizationCodes } = await import("../../data/oauth-authorization-codes");
-const { deleteUnusedClients, findClient } = await import("../../data/oauth-clients");
+const { deleteUnusedClients, findClient, upsertFirstPartyClient } = await import("../../data/oauth-clients");
 
 const clientId = "https://client.example/oauth/metadata.json";
 const document = {
@@ -93,3 +93,55 @@ test("clients nobody uses are deleted after 30 days, the others stay", async () 
   expect(rows.map((row) => row.id)).toEqual(["dcr_authorized", "dcr_authorizing", "dcr_disabled", "dcr_granted", "dcr_recent"]);
 });
 
+test("first-party clients are upserted cleanly and never deleted as unused", async () => {
+  const created = await upsertFirstPartyClient({
+    allowedPermissions: ["admin.support"],
+    grantTypes: ["authorization_code", "refresh_token"],
+    id: "recommand_support_cli",
+    name: "Support CLI",
+    redirectUris: ["http://127.0.0.1/callback"],
+  });
+  expect(created.kind).toBe("first_party");
+  expect(created.allowedPermissions).toEqual(["admin.support"]);
+
+  await pool.query("UPDATE oauth_clients SET disabled_at = now(), updated_at = now() - interval '60 days' WHERE id = 'recommand_support_cli'");
+  const updated = await upsertFirstPartyClient({
+    allowedPermissions: ["admin.support", "peppol.billing"],
+    grantTypes: ["authorization_code", "refresh_token"],
+    id: "recommand_support_cli",
+    name: "Recommand Support CLI",
+    redirectUris: ["http://127.0.0.1/callback", "http://[::1]/callback"],
+  });
+  expect(updated.name).toBe("Recommand Support CLI");
+  expect(updated.disabledAt).not.toBeNull();
+  expect(await findClient("recommand_support_cli")).toBeNull();
+
+  await pool.query("UPDATE oauth_clients SET disabled_at = NULL, updated_at = now() - interval '60 days' WHERE id = 'recommand_support_cli'");
+  expect(await deleteUnusedClients()).toBe(0);
+  expect((await findClient("recommand_support_cli"))?.id).toBe("recommand_support_cli");
+});
+
+describe("a first-party client", () => {
+  const upsert = (id: string) =>
+    upsertFirstPartyClient({
+      allowedPermissions: ["admin.support"],
+      grantTypes: ["authorization_code"],
+      id,
+      name: "Support CLI",
+      redirectUris: ["http://127.0.0.1/callback"],
+    });
+
+  test("can't take an ID dynamic registration or a metadata document could have", async () => {
+    await expect(upsert("dcr_01JZ0000000000000000000000")).rejects.toThrow("which other clients could take");
+    await expect(upsert(clientId)).rejects.toThrow("which other clients could take");
+    expect((await pool.query("SELECT id FROM oauth_clients")).rows).toEqual([]);
+  });
+
+  test("never turns another kind of client into a first-party one", async () => {
+    await pool.query(`INSERT INTO oauth_clients (id, kind, grant_types, redirect_uris, token_endpoint_auth_method) VALUES
+      ('recommand_support_cli', 'dynamic', '{authorization_code}', '{https://app.example.com/callback}', 'none')`);
+    await expect(upsert("recommand_support_cli")).rejects.toThrow("isn't first-party");
+    const { rows } = await pool.query("SELECT allowed_permissions, kind FROM oauth_clients");
+    expect(rows).toEqual([{ allowed_permissions: null, kind: "dynamic" }]);
+  });
+});

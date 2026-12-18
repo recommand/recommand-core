@@ -54,6 +54,9 @@ interface MenuStore {
   items: MenuItem[];
   groups: MenuGroup[];
   registerMenuItem: (item: MenuItem) => void;
+  // Removes an item, for one that only applies to some teams: register it when
+  // the active team has it, and remove it when the user switches away.
+  unregisterMenuItem: (id: string) => void;
   registerMenuGroup: (group: MenuGroup) => void;
 }
 
@@ -70,6 +73,13 @@ const useMenuStore = create<MenuStore>((set) => ({
       }
       return { items: [...state.items, item] };
     });
+  },
+  unregisterMenuItem: (id: string) => {
+    set((state) =>
+      state.items.some((item) => item.id === id)
+        ? { items: state.items.filter((item) => item.id !== id) }
+        : state,
+    );
   },
   registerMenuGroup: (group: MenuGroup) => {
     set((state) => {
@@ -127,16 +137,19 @@ export const useGroupedMenuItems = (): Record<string, MenuItem[]> => {
 
 export const useMenuItemActions = (): {
   registerMenuItem: (item: MenuItem) => void;
+  unregisterMenuItem: (id: string) => void;
   registerMenuGroup: (group: MenuGroup) => void;
 } => {
   const registerMenuItem = useMenuStore((state) => state.registerMenuItem);
+  const unregisterMenuItem = useMenuStore((state) => state.unregisterMenuItem);
   const registerMenuGroup = useMenuStore((state) => state.registerMenuGroup);
   return useMemo(
     () => ({
       registerMenuItem,
+      unregisterMenuItem,
       registerMenuGroup,
     }),
-    [registerMenuItem, registerMenuGroup],
+    [registerMenuItem, unregisterMenuItem, registerMenuGroup],
   );
 };
 

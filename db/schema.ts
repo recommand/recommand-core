@@ -148,7 +148,32 @@ export const principalPermissions = pgTable(
   ]
 );
 
-export const oauthClientKinds = pgEnum("oauth_client_kinds", ["dynamic"]);
+// A principal's global permissions, which apply in no team in particular. The
+// primary key starts with the principal, so it serves the lookups by principal.
+export const principalGlobalPermissions = pgTable(
+  "principal_global_permissions",
+  {
+    principalType: principalTypes("principal_type").notNull(),
+    principalId: text("principal_id").notNull(),
+    permissionId: text("permission_id").notNull(),
+    grantedByUserId: text("granted_by_user_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: autoUpdateTimestamp(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [
+        table.principalType,
+        table.principalId,
+        table.permissionId,
+      ],
+    }),
+  ]
+);
+
+export const oauthClientKinds = pgEnum("oauth_client_kinds", ["dynamic", "first_party"]);
+
+export const DYNAMIC_CLIENT_ID_PREFIX = "dcr_";
 
 export const oauthClients = pgTable("oauth_clients", {
   // A metadata document's URL, or the ID this server gives a registered client:
@@ -156,7 +181,7 @@ export const oauthClients = pgTable("oauth_clients", {
   // knows from elsewhere
   id: text("id")
     .primaryKey()
-    .$defaultFn(() => "dcr_" + ulid()),
+    .$defaultFn(() => DYNAMIC_CLIENT_ID_PREFIX + ulid()),
   // Null: every permission a client of this kind may be granted
   allowedPermissions: text("allowed_permissions").array(),
   // When a user first authorized the client, after which a registered client is never deleted

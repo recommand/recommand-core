@@ -7,6 +7,10 @@ process.env.JWT_SECRET = "oauth-authorize-test-only-signing-key";
 process.env.BASE_URL = "https://recommand.example.com";
 const { createSession } = await import("../../lib/session");
 const { default: oauthAuthorize } = await import("../../api/oauth/authorize");
+const { registerPermission } = await import("../../lib/permissions");
+const { CLI_CLIENT_ID, ensureCliOAuthClient } = await import("../../lib/oauth/cli-client");
+
+registerPermission({ id: "test.support", name: "Support", prerequisiteActorPermissionIds: [], scope: "global" });
 
 const app = new Hono<AuthenticatedUserContext>();
 app.get("/login/:userId", async (c) => {
@@ -36,8 +40,9 @@ beforeEach(async () => {
   await pool.query("INSERT INTO team_members (team_id, user_id) VALUES ('one', 'member'), ('three', 'member')");
   await pool.query(`INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES
     ('member', 'one', 'core.rules.read'), ('member', 'one', 'core.rules.write'), ('member', 'three', 'core.rules.read')`);
-  await pool.query(`INSERT INTO oauth_clients (id, kind, name, grant_types, redirect_uris, token_endpoint_auth_method) VALUES
-    ('dcr_app', 'dynamic', 'Example', '{authorization_code}', '{https://app.example.com/callback}', 'none')`);
+  await pool.query(`INSERT INTO oauth_clients (id, kind, allowed_permissions, name, grant_types, redirect_uris, token_endpoint_auth_method) VALUES
+    ('dcr_app', 'dynamic', NULL, 'Example', '{authorization_code}', '{https://app.example.com/callback}', 'none'),
+    ('first_party_cli', 'first_party', '{test.support}', 'Support CLI', '{authorization_code,refresh_token}', '{http://127.0.0.1/callback}', 'none')`);
 });
 
 const cookie = async (userId = "member") => {
@@ -50,10 +55,10 @@ const show = async (parameters: Record<string, string> = request, userId = "memb
 
   return { body: (await response.json()) as any, headers: response.headers, status: response.status };
 };
-const decide = async (teamIds: string[] | null, permissionIds?: string[], parameters: Record<string, string> = request) => {
+const decide = async (teamIds: string[] | null, permissionIds?: string[], parameters: Record<string, string> = request, userId = "member") => {
   const response = await app.request("/oauth/authorize", {
     body: JSON.stringify({ parameters, permissionIds, teamIds }),
-    headers: { ...(await cookie()), "Content-Type": "application/json" },
+    headers: { ...(await cookie(userId)), "Content-Type": "application/json" },
     method: "POST",
   });
 
@@ -202,6 +207,84 @@ describe("deciding on the request", () => {
     expect(await codes()).toEqual([]);
     const { rows } = await pool.query("SELECT action, outcome, reason_code FROM audit_events WHERE subsystem = 'core.oauth'");
     expect(rows).toEqual([{ action: "authorize", outcome: "denied", reason_code: "user_denied" }]);
+  });
+
+  test("authorizes a first-party client for global permissions without requiring a team", async () => {
+    const fpRequest = {
+      ...request,
+      client_id: "first_party_cli",
+      redirect_uri: "http://127.0.0.1:4567/callback",
+      scope: "test.support",
+    };
+    const memberConsent = await show(fpRequest, "member");
+    expect(memberConsent.body.consent).toMatchObject({
+      client: { firstParty: true, name: "Support CLI" },
+      permissions: [],
+      teams: [],
+    });
+    expect((await decide([], ["test.support"], fpRequest, "member")).status).toBe(400);
+
+    // An admin holds every global permission, but an app only gets the ones they were given
+    expect((await show(fpRequest, "admin")).body.consent).toMatchObject({ permissions: [] });
+    expect((await decide([], ["test.support"], fpRequest, "admin")).status).toBe(400);
+
+    await pool.query("INSERT INTO user_global_permissions (user_id, permission_id) VALUES ('admin', 'test.support')");
+    const adminConsent = await show(fpRequest, "admin");
+    expect(adminConsent.body.consent).toMatchObject({
+      client: { firstParty: true, name: "Support CLI" },
+      permissions: [{ delegation: "all", id: "test.support", name: "Support", scope: "global" }],
+      teams: [],
+    });
+    const approved = await decide([], ["test.support"], fpRequest, "admin");
+    expect(approved.status).toBe(200);
+    expect(new URL(approved.body.redirectTo).searchParams.get("code")).toBeTruthy();
+    const [stored] = await codes();
+    expect(stored).toMatchObject({
+      client_id: "first_party_cli",
+      permission_ids: ["test.support"],
+      team_ids: [],
+      user_id: "admin",
+    });
+  });
+
+  test("offers and grants a first-party client only the team permissions it allows", async () => {
+    const fpRequest = { ...request, client_id: "first_party_cli", redirect_uri: "http://127.0.0.1:4567/callback" };
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = '{core.rules.read}' WHERE id = 'first_party_cli'");
+    const { body } = await show(fpRequest);
+    expect(body.consent.permissions.map((permission: { id: string }) => permission.id)).toEqual(["core.rules.read"]);
+    expect(body.consent.teams.find((team: { id: string }) => team.id === "one").permissionIds).toEqual(["core.rules.read"]);
+    expect((await decide(["one"], ["core.rules.read", "core.rules.write"], fpRequest)).status).toBe(200);
+    expect((await codes())[0].permission_ids).toEqual(["core.rules.read"]);
+
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = NULL WHERE id = 'first_party_cli'");
+    const unlimited = await show(fpRequest);
+    expect(unlimited.body.consent.permissions.map((permission: { id: string }) => permission.id)).toEqual(["core.rules.read", "core.rules.write"]);
+  });
+});
+
+describe("the Recommand CLI", () => {
+  const cliRequest = { ...request, client_id: CLI_CLIENT_ID, redirect_uri: "http://127.0.0.1:53817/callback" };
+
+  beforeEach(async () => {
+    await ensureCliOAuthClient();
+  });
+
+  test("is a first-party client that receives the code on any loopback port", async () => {
+    const { body, status } = await show(cliRequest);
+    expect(status).toBe(200);
+    expect(body.consent).toMatchObject({ client: { firstParty: true, name: "Recommand CLI" }, isLoopbackRedirect: true });
+    expect((await show({ ...cliRequest, redirect_uri: "http://[::1]:49152/callback" })).status).toBe(200);
+  });
+
+  test("refuses a redirect URI that isn't on a loopback address", async () => {
+    const { body, status } = await show({ ...cliRequest, redirect_uri: "https://app.example.com/callback" });
+    expect(status).toBe(400);
+    expect(body.redirectTo).toBeUndefined();
+  });
+
+  test("is never granted a global permission", async () => {
+    const { body } = await show({ ...cliRequest, scope: "test.support" }, "admin");
+    expect(new URL(body.redirectTo).searchParams.get("error")).toBe("invalid_scope");
   });
 });
 

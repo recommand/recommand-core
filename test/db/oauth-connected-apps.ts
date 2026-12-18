@@ -15,6 +15,7 @@ const { registerPermission } = await import("../../lib/permissions");
 
 registerPermission({ delegation: "all", id: "test.read", name: "Read", prerequisiteActorPermissionIds: [] });
 registerPermission({ delegation: "all", id: "test.write", name: "Write", prerequisiteActorPermissionIds: [] });
+registerPermission({ id: "test.global", name: "Global", prerequisiteActorPermissionIds: [], scope: "global" });
 
 const app = new Hono<AuthenticatedUserContext>();
 app.get("/login/:userId", async (c) => {
@@ -27,18 +28,21 @@ app.route("/", connectedApps);
 
 useTestDatabase();
 beforeEach(async () => {
-  await pool.query("TRUNCATE users, teams, oauth_clients, principal_permissions, audit_events CASCADE");
+  await pool.query("TRUNCATE users, teams, oauth_clients, principal_permissions, principal_global_permissions, audit_events CASCADE");
   await pool.query(`INSERT INTO users (id, email, password_hash, is_admin) VALUES
     ('member', 'member@example.com', 'unused', false),
-    ('other', 'other@example.com', 'unused', false)`);
+    ('other', 'other@example.com', 'unused', false),
+    ('admin', 'admin@example.com', 'unused', true)`);
   await pool.query("INSERT INTO teams (id, name) VALUES ('one', 'One'), ('two', 'Two')");
   await pool.query(`INSERT INTO team_members (team_id, user_id) VALUES
     ('one', 'member'), ('two', 'member'), ('one', 'other')`);
   await pool.query(`INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES
     ('member', 'one', 'test.read'), ('member', 'one', 'test.write'), ('member', 'two', 'test.read'), ('other', 'one', 'test.read')`);
-  await pool.query(`INSERT INTO oauth_clients (id, kind, name, grant_types, redirect_uris, token_endpoint_auth_method, metadata_fetched_at) VALUES
-    ('dcr_app', 'dynamic', 'Example', '{authorization_code}', '{https://app.example.com/callback}', 'none', NULL),
-    ('https://cli.example.com/client.json', 'dynamic', NULL, '{authorization_code}', '{http://127.0.0.1/callback}', 'none', now())`);
+  await pool.query("INSERT INTO user_global_permissions (user_id, permission_id) VALUES ('admin', 'test.global')");
+  await pool.query(`INSERT INTO oauth_clients (id, kind, allowed_permissions, name, grant_types, redirect_uris, token_endpoint_auth_method, metadata_fetched_at) VALUES
+    ('dcr_app', 'dynamic', NULL, 'Example', '{authorization_code}', '{https://app.example.com/callback}', 'none', NULL),
+    ('https://cli.example.com/client.json', 'dynamic', NULL, NULL, '{authorization_code}', '{http://127.0.0.1/callback}', 'none', now()),
+    ('first_party_cli', 'first_party', '{test.global}', 'Support CLI', '{authorization_code,refresh_token}', '{http://127.0.0.1/callback}', 'none', NULL)`);
 });
 
 const grantFor = async (userId: string, teamIds: string[], permissionIds: string[], clientId = "dcr_app") => {
@@ -111,8 +115,9 @@ describe("listing connected apps", () => {
     const { rows } = await pool.query("SELECT created_at, last_used_at FROM oauth_grants WHERE id = $1", [first.id]);
     expect(body.apps).toEqual([
       {
-        client: { host: null, id: "dcr_app", name: "Example", uri: null },
+        client: { firstParty: false, host: null, id: "dcr_app", name: "Example", uri: null },
         connectedAt: rows[0].created_at.toISOString(),
+        globalPermissions: [],
         lastUsedAt: rows[0].last_used_at.toISOString(),
         teams: [
           {
@@ -127,6 +132,36 @@ describe("listing connected apps", () => {
         ],
       },
     ]);
+  });
+
+  test("shows and disconnects a first-party app with global permissions", async () => {
+    await grantFor("admin", [], ["test.global"], "first_party_cli");
+    const { body } = await list(await cookie("admin"));
+    expect(body.apps).toMatchObject([
+      {
+        client: { firstParty: true, host: null, id: "first_party_cli", name: "Support CLI", uri: null },
+        globalPermissions: [{ delegation: "all", id: "test.global", name: "Global", resource: null }],
+        teams: [],
+      },
+    ]);
+    expect(await disconnect("first_party_cli", "admin")).toBe(200);
+    expect((await list(await cookie("admin"))).body.apps).toEqual([]);
+  });
+
+  test("leaves out a global permission the first-party app no longer allows", async () => {
+    await grantFor("admin", [], ["test.global"], "first_party_cli");
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = '{}' WHERE id = 'first_party_cli'");
+    const { body } = await list(await cookie("admin"));
+    expect(body.apps).toMatchObject([{ client: { id: "first_party_cli" }, globalPermissions: [], teams: [] }]);
+  });
+
+  test("leaves out a team permission the first-party app no longer allows", async () => {
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = '{test.read,test.write}' WHERE id = 'first_party_cli'");
+    await grantFor("member", ["one"], ["test.read", "test.write"], "first_party_cli");
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = '{test.read}' WHERE id = 'first_party_cli'");
+    const { body } = await list(await cookie());
+    expect(body.apps).toMatchObject([{ client: { id: "first_party_cli" }, teams: [{ id: "one", permissions: [{ id: "test.read" }] }] }]);
+    expect(body.apps[0].teams[0].permissions).toHaveLength(1);
   });
 
   test("shows when each app last used its access", async () => {

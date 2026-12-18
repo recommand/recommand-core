@@ -20,6 +20,7 @@ const { requireGlobalPermission, requirePermission } = await import("../../lib/p
 registerPermission({ delegation: "all", id: "test.read", name: "Read", prerequisiteActorPermissionIds: [] });
 registerPermission({ delegation: "all", id: "test.write", name: "Write", prerequisiteActorPermissionIds: [] });
 registerPermission({ id: "test.global", name: "Global", prerequisiteActorPermissionIds: [], scope: "global" });
+registerPermission({ id: "test.global_other", name: "Global other", prerequisiteActorPermissionIds: [], scope: "global" });
 registerPermission({ delegation: "never", id: "test.never", name: "Never", prerequisiteActorPermissionIds: [] });
 
 const app = new Hono<AuthenticatedUserContext>();
@@ -27,6 +28,7 @@ const ok = (c: any) => c.json({ team: c.get("team")?.id ?? null });
 app.get("/me", requireAuth(), ok);
 app.get("/admin", requireAdmin(), ok);
 app.get("/global", requireGlobalPermission("test.global"), ok);
+app.get("/global-other", requireGlobalPermission("test.global_other"), ok);
 app.get("/team", requireTeamAccess(), ok);
 // A path that names something of a team rather than the team, like a company
 const things: Record<string, string> = { "thing-one": "one", "thing-two": "two" };
@@ -42,7 +44,7 @@ const metadata = 'resource_metadata="https://recommand.example.com/.well-known/o
 
 useTestDatabase();
 beforeEach(async () => {
-  await pool.query("TRUNCATE users, teams, oauth_clients, principal_permissions, audit_events CASCADE");
+  await pool.query("TRUNCATE users, teams, oauth_clients, principal_permissions, principal_global_permissions, audit_events CASCADE");
   await pool.query(`INSERT INTO users (id, email, password_hash, is_admin) VALUES
     ('member', 'member@example.com', 'unused', false),
     ('admin', 'admin@example.com', 'unused', true)`);
@@ -53,13 +55,14 @@ beforeEach(async () => {
     ('member', 'one', 'core.rules.read'), ('member', 'one', 'core.rules.write'), ('member', 'one', 'core.api_keys.read'),
     ('admin', 'one', 'test.read')`);
   await pool.query(`INSERT INTO user_global_permissions (user_id, permission_id) VALUES ('admin', 'test.global')`);
-  await pool.query(`INSERT INTO oauth_clients (id, kind, grant_types, redirect_uris, token_endpoint_auth_method) VALUES
-    ('dcr_app', 'dynamic', '{authorization_code}', '{https://app.example.com/callback}', 'none')`);
+  await pool.query(`INSERT INTO oauth_clients (id, kind, allowed_permissions, grant_types, redirect_uris, token_endpoint_auth_method) VALUES
+    ('dcr_app', 'dynamic', NULL, '{authorization_code}', '{https://app.example.com/callback}', 'none'),
+    ('first_party_cli', 'first_party', '{test.global,test.global_other}', '{authorization_code,refresh_token}', '{http://127.0.0.1/callback}', 'none')`);
 });
 
-const tokenFor = async (userId: string, teamIds: string[], permissionIds: string[], resources: string[] = []) => {
+const tokenFor = async (userId: string, teamIds: string[], permissionIds: string[], resources: string[] = [], clientId = "dcr_app") => {
   const { grant } = await createGrant({
-    client: (await findClient("dcr_app"))!,
+    client: (await findClient(clientId))!,
     permissionIds,
     teamIds,
     userId,
@@ -204,12 +207,62 @@ describe("an OAuth access token", () => {
     expect((await call("/one/read", accessToken)).status).toBe(200);
   });
 
+  test("from a first-party client reaches only its granted global permissions, and still never admin or user routes", async () => {
+    const { accessToken, grant } = await tokenFor("admin", [], ["test.global"], [], "first_party_cli");
+    expect((await call("/global", accessToken)).status).toBe(200);
+    const missing = await call("/global-other", accessToken);
+    expect(missing.status).toBe(403);
+    expect((await missing.json()).code).toBe("insufficient_permission");
+    expect((await call("/admin", accessToken)).status).toBe(403);
+    expect((await call("/me", accessToken)).status).toBe(403);
+    expect((await call("/one/access", accessToken)).status).toBe(403);
+
+    // Stops working if the user loses the global permission, even while still an admin, or the grant is deleted
+    await pool.query("DELETE FROM user_global_permissions WHERE user_id = 'admin'");
+    expect((await call("/global", accessToken)).status).toBe(403);
+
+    await pool.query("INSERT INTO user_global_permissions (user_id, permission_id) VALUES ('admin', 'test.global')");
+    expect((await call("/global", accessToken)).status).toBe(200);
+    await deleteGrant(grant.id);
+    const revoked = await call("/global", accessToken);
+    expect(revoked.status).toBe(401);
+    expect(revoked.headers.get("WWW-Authenticate")).toContain('error="invalid_token"');
+  });
+
+  test("from a first-party client loses a team permission the client no longer allows", async () => {
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = '{test.read,test.write}' WHERE id = 'first_party_cli'");
+    const { accessToken } = await tokenFor("member", ["one"], ["test.read", "test.write"], [], "first_party_cli");
+    expect((await call("/one/write", accessToken)).status).toBe(200);
+
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = '{test.read}' WHERE id = 'first_party_cli'");
+    const refused = await call("/one/write", accessToken);
+    expect(refused.status).toBe(403);
+    expect((await refused.json()).code).toBe("insufficient_permission");
+    expect((await call("/one/read", accessToken)).status).toBe(200);
+
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = NULL WHERE id = 'first_party_cli'");
+    expect((await call("/one/write", accessToken)).status).toBe(200);
+  });
+
   test("is refused where it would act for the user instead of a team, and can't get at API keys", async () => {
     const { accessToken } = await tokenFor("member", ["one"], ["test.read"]);
     expect((await call("/me", accessToken)).status).toBe(403);
     expect((await call("/one/api-keys", accessToken)).status).toBe(403);
     // The member holds it, but a key would outlive the grant
     await expect(tokenFor("member", ["one"], ["core.api_keys.read"])).rejects.toThrow();
+  });
+
+  test("reads the event types without a team or a permission, as they're the same for every team", async () => {
+    const { accessToken } = await tokenFor("member", ["one", "two"], ["test.read"]);
+    expect((await call("/event-types", accessToken)).status).toBe(200);
+    expect((await call("/event-types/unknown", accessToken)).status).toBe(404);
+
+    const withoutCredentials = await call("/event-types");
+    expect(withoutCredentials.status).toBe(401);
+    expect(withoutCredentials.headers.get("WWW-Authenticate")).toBe(`Bearer ${metadata}`);
+    const withInvalidToken = await call("/event-types", "not-a-token");
+    expect(withInvalidToken.status).toBe(401);
+    expect(withInvalidToken.headers.get("WWW-Authenticate")).toBe(`Bearer ${metadata}, error="invalid_token"`);
   });
 
   test("is only accepted when meant for this API", async () => {
@@ -265,6 +318,81 @@ describe("an OAuth access token", () => {
     const { accessToken } = await tokenFor("member", ["one"], ["test.read"]);
     const response = await app.request("/one/access", { headers: { Authorization: `bearer ${accessToken}` } });
     expect(response.status).toBe(200);
+  });
+});
+
+describe("GET /auth/verify with an OAuth access token", () => {
+  const verify = async (token: string) => {
+    const response = await core.request("/auth/verify", { headers: { Authorization: `Bearer ${token}` } });
+
+    return { body: await response.json(), status: response.status };
+  };
+
+  test("lists the team of a grant for one team, with the permissions the token holds there", async () => {
+    const { accessToken } = await tokenFor("member", ["one"], ["test.read", "test.write"]);
+    expect(await verify(accessToken)).toEqual({
+      body: { success: true, teams: [{ id: "one", name: "One", permissions: ["test.read", "test.write"] }] },
+      status: 200,
+    });
+  });
+
+  test("lists every team of a grant for several, each with only what its user holds there", async () => {
+    const { accessToken } = await tokenFor("member", ["one", "two"], ["test.read", "test.write"]);
+    const { body, status } = await verify(accessToken);
+    expect(status).toBe(200);
+    expect(body.teams.toSorted((a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id))).toEqual([
+      { id: "one", name: "One", permissions: ["test.read", "test.write"] },
+      { id: "two", name: "Two", permissions: ["test.read"] },
+    ]);
+    expect((await call("/two/write", accessToken)).status).toBe(403);
+  });
+
+  test("leaves out a permission the user lost, as the team routes refuse it", async () => {
+    const { accessToken } = await tokenFor("member", ["one"], ["test.read", "test.write"]);
+    await pool.query("DELETE FROM user_permissions WHERE user_id = 'member' AND team_id = 'one' AND permission_id = 'test.read'");
+    expect((await verify(accessToken)).body.teams).toEqual([{ id: "one", name: "One", permissions: ["test.write"] }]);
+    expect((await call("/one/read", accessToken)).status).toBe(403);
+  });
+
+  test("leaves out a team its user left", async () => {
+    const { accessToken } = await tokenFor("member", ["one", "two"], ["test.read"]);
+    await pool.query("DELETE FROM team_members WHERE user_id = 'member' AND team_id = 'two'");
+    expect((await verify(accessToken)).body.teams).toEqual([{ id: "one", name: "One", permissions: ["test.read"] }]);
+  });
+
+  test("never lists a global permission", async () => {
+    await pool.query(`INSERT INTO oauth_clients (id, kind, allowed_permissions, grant_types, redirect_uris, token_endpoint_auth_method) VALUES
+      ('first_party_both', 'first_party', '{test.read,test.global}', '{authorization_code}', '{http://127.0.0.1/callback}', 'none')`);
+    const { accessToken } = await tokenFor("admin", ["one"], ["test.read", "test.global"], [], "first_party_both");
+    expect((await call("/global", accessToken)).status).toBe(200);
+    expect((await verify(accessToken)).body.teams).toEqual([{ id: "one", name: "One", permissions: ["test.read"] }]);
+
+    const { accessToken: globalOnly } = await tokenFor("admin", [], ["test.global"], [], "first_party_cli");
+    expect(await verify(globalOnly)).toEqual({ body: { success: true, teams: [] }, status: 200 });
+  });
+
+  test("lists for an admin's token only what the admin holds in the team", async () => {
+    const { accessToken } = await tokenFor("admin", ["one"], ["test.read", "test.write"]);
+    expect((await verify(accessToken)).body.teams).toEqual([{ id: "one", name: "One", permissions: ["test.read"] }]);
+    expect((await call("/one/write", accessToken)).status).toBe(403);
+  });
+
+  test("leaves out a permission no app can be granted, even when the grant holds it", async () => {
+    await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('member', 'one', 'test.never')");
+    const { accessToken, grant } = await tokenFor("member", ["one"], ["test.read"]);
+    await pool.query(
+      "INSERT INTO principal_permissions (principal_type, principal_id, team_id, permission_id) VALUES ('oauth_grant', $1, 'one', 'test.never')",
+      [grant.id]
+    );
+    expect((await verify(accessToken)).body.teams).toEqual([{ id: "one", name: "One", permissions: ["test.read"] }]);
+    expect((await call("/one/never", accessToken)).status).toBe(403);
+  });
+
+  test("still keeps admin and user routes closed to the token", async () => {
+    const { accessToken } = await tokenFor("admin", ["one"], ["test.read"]);
+    expect((await verify(accessToken)).status).toBe(200);
+    expect((await call("/admin", accessToken)).status).toBe(403);
+    expect((await call("/me", accessToken)).status).toBe(403);
   });
 });
 

@@ -9,6 +9,8 @@ process.env.BASE_URL = "https://recommand.example.com";
 registerPermission({ delegation: "all", id: "test.read", name: "Read", prerequisiteActorPermissionIds: [] });
 registerPermission({ delegation: "opt_in", id: "test.write", name: "Write", prerequisiteActorPermissionIds: [] });
 registerPermission({ id: "test.undelegated", name: "Undelegated", prerequisiteActorPermissionIds: [] });
+registerPermission({ id: "test.global", name: "Global", prerequisiteActorPermissionIds: [], scope: "global" });
+registerPermission({ id: "test.other_global", name: "Other global", prerequisiteActorPermissionIds: [], scope: "global" });
 
 const client: OAuthClient = {
   allowedPermissions: null,
@@ -99,6 +101,30 @@ describe("an authorization request", () => {
       request: { permissionIds: ["test.read", "test.write"] },
     });
     expect(await parse({ ...valid, scope: "test.read" }, { ...client, allowedPermissions: ["test.write"] })).toMatchObject({
+      error: "invalid_scope",
+    });
+    // A dynamic client can never request global permissions, even if allowedPermissions names one
+    expect(await parse({ ...valid, scope: "test.global" }, { ...client, allowedPermissions: ["test.global"] })).toMatchObject({
+      error: "invalid_scope",
+    });
+  });
+
+  test("allows a first-party client to request only the global permissions listed in allowedPermissions", async () => {
+    const firstParty: OAuthClient = {
+      ...client,
+      allowedPermissions: ["test.global"],
+      id: "recommand_support_cli",
+      kind: "first_party",
+      redirectUris: ["http://127.0.0.1/callback"],
+    };
+    const fpValid = { ...valid, client_id: firstParty.id, redirect_uri: "http://127.0.0.1:4567/callback" };
+    expect(await parse({ ...fpValid, scope: "test.global test.other_global" }, firstParty)).toMatchObject({
+      request: { permissionIds: ["test.global"] },
+    });
+    expect(await parse(fpValid, firstParty)).toMatchObject({
+      request: { permissionIds: ["test.global"] },
+    });
+    expect(await parse({ ...fpValid, scope: "test.global" }, { ...firstParty, allowedPermissions: null })).toMatchObject({
       error: "invalid_scope",
     });
   });
