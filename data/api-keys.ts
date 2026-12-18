@@ -1,6 +1,6 @@
 import { apiKeys, principalGlobalPermissions, principalPermissions, teams, users } from "@core/db/schema";
 import { db } from "@recommand/db";
-import { and, eq, getTableColumns, inArray, lte } from "drizzle-orm";
+import { and, count, eq, getTableColumns, gt, inArray, isNull, lte, or } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import { addSeconds } from "date-fns";
 import { sign } from "@core/lib/jwt";
@@ -24,6 +24,21 @@ type PublicApiKey = Omit<ApiKey, "secretHash">;
 export type ApiKeyWithPermissions = PublicApiKey & { permissionIds: string[] };
 
 const { secretHash: _secretHash, ...publicApiKeyColumns } = getTableColumns(apiKeys);
+
+/** How many of the user's API keys in the team have not expired. */
+export async function countActiveApiKeys(userId: string, teamId: string): Promise<number> {
+    const [row] = await db
+        .select({ count: count() })
+        .from(apiKeys)
+        .where(
+            and(
+                eq(apiKeys.userId, userId),
+                eq(apiKeys.teamId, teamId),
+                or(isNull(apiKeys.expiresAt), gt(apiKeys.expiresAt, new Date()))
+            )
+        );
+    return row?.count ?? 0;
+}
 
 export async function getApiKeys(userId: string, teamId: string): Promise<ApiKeyWithPermissions[]> {
     const rows = await db
