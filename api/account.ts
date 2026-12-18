@@ -164,6 +164,7 @@ const sessionSchema = z
 
 const _getSessions = server.get(
   "/account/sessions",
+  requireAuth({ browserSessionOnly: true }),
   describeRoute({
     description: "List the user's active sessions, most recently used first.",
     hide: true,
@@ -177,7 +178,6 @@ const _getSessions = server.get(
     summary: "List Sessions",
     tags: ["Account"],
   }),
-  requireAuth({ browserSessionOnly: true }),
   withTranslation(),
   async (c) => {
     const t = c.get("t");
@@ -203,6 +203,7 @@ const _getSessions = server.get(
 
 const _revokeSession = server.delete(
   "/account/sessions/:sessionId",
+  requireAuth({ browserSessionOnly: true }),
   describeRoute({
     description: "Sign out one of the user's sessions.",
     hide: true,
@@ -217,7 +218,6 @@ const _revokeSession = server.delete(
     summary: "Sign Out a Session",
     tags: ["Account"],
   }),
-  requireAuth({ browserSessionOnly: true }),
   withTranslation(),
   async (c) => {
     const t = c.get("t");
@@ -250,6 +250,7 @@ const _revokeSession = server.delete(
 
 const _revokeOtherSessions = server.delete(
   "/account/sessions",
+  requireAuth({ browserSessionOnly: true }),
   describeRoute({
     description: "Sign out every session of the user except the one making the request.",
     hide: true,
@@ -263,7 +264,6 @@ const _revokeOtherSessions = server.delete(
     summary: "Sign Out Other Sessions",
     tags: ["Account"],
   }),
-  requireAuth({ browserSessionOnly: true }),
   withTranslation(),
   async (c) => {
     const t = c.get("t");

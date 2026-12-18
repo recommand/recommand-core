@@ -4,7 +4,7 @@ import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import "zod-openapi/extend";
 import type { AuthenticatedUserContext } from "../auth-middleware";
-import { listReachableTeamIds, refuseOAuthToken } from "../auth-middleware";
+import { describeMiddleware, listReachableTeamIds, refuseOAuthToken, unauthorizedResponse } from "../auth-middleware";
 import { actionFailure } from "@recommand/lib/utils";
 import type { ActorPrincipal } from "@core/data/principal-permissions";
 import { hasPrincipalPermission, listPrincipalTeamPermissionIds } from "@core/data/principal-permissions";
@@ -160,7 +160,7 @@ export const lastTeamManagerFailure = (message: string) => ({
 
 /** Lets the request through when its user, API key, or first-party OAuth grant holds the global permission. */
 export function requireGlobalPermission(permissionId: string) {
-  return createMiddleware<AuthenticatedUserContext>(async (c, next) => {
+  const middleware = createMiddleware<AuthenticatedUserContext>(async (c, next) => {
     const session = await verifySession(c);
     if (!session?.userId) {
       await audit(c, {
@@ -209,4 +209,6 @@ export function requireGlobalPermission(permissionId: string) {
 
     await next();
   });
+
+  return describeMiddleware(middleware, { responses: unauthorizedResponse });
 }

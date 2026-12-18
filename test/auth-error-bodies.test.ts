@@ -1,29 +1,24 @@
 import { describe, expect, it, mock } from "bun:test";
-import type { MiddlewareHandler } from "hono";
 import { Hono } from "hono";
 import { generateSpecs } from "hono-openapi";
 
 // Describing the routes doesn't touch the database or sign tokens, which the middlewares' modules load
 mock.module("@recommand/db", () => ({ db: {} }));
 process.env.JWT_SECRET ??= "test-only-signing-key-not-for-deployment";
-const { withTeamHeader } = await import("../lib/auth-middleware");
+const { requireTeamAccess } = await import("../lib/auth-middleware");
 const { requirePermission } = await import("../lib/permissions/permission-middleware");
-
-const passThrough: MiddlewareHandler = async (_c, next) => {
-  await next();
-};
 
 const generateNotesDocument = () =>
   generateSpecs(
     new Hono().get(
       "/notes",
-      withTeamHeader(passThrough),
+      requireTeamAccess({ documentTeamHeader: true }),
       requirePermission("notes.read"),
       (c) => c.json({ notes: [], success: true })
     )
   );
 
-describe("withTeamHeader", () => {
+describe("requireTeamAccess", () => {
   it("names the body of the `400` it documents as a component", async () => {
     const document = await generateNotesDocument();
 

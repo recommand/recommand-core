@@ -1,5 +1,6 @@
 import type { Context, MiddlewareHandler } from "hono";
 import { createMiddleware } from "hono/factory";
+import type { DescribeRouteOptions } from "hono-openapi";
 import { describeRoute } from "hono-openapi";
 import { verifySession, type AuthenticationMethod, type SessionVerificationExtension } from "./session";
 import { actionFailure } from "@recommand/lib/utils";
@@ -36,6 +37,19 @@ export type AuthenticatedTeamContext = {
   };
 };
 
+/**
+ * Gives `middleware` an OpenAPI description, which every route it guards gains. `describeRoute()`
+ * returns a middleware that carries its description as a symbol property, which `Object.assign`
+ * copies onto `middleware`. A middleware carries one description, so `spec` has to hold all of it.
+ * The descriptions of a route's handlers are merged in order, one response status at a time, so a
+ * route that describes a response after the middleware has the last word.
+ */
+export const describeMiddleware = <M extends object>(middleware: M, spec: DescribeRouteOptions): M =>
+  Object.assign(middleware, describeRoute(spec));
+
+/** The `401` an authentication middleware answers a request it can't authenticate with, for its description. */
+export const unauthorizedResponse = describeErrorResponse(401, "Unauthorized");
+
 export type AuthOptions = {
   /** An OAuth access token passes too: for a route that only answers about the credential itself, or reads the same for every team, so needs neither a team nor a permission. */
   allowOAuthToken?: boolean;
@@ -45,7 +59,7 @@ export type AuthOptions = {
 };
 
 export function requireAuth(options: AuthOptions = {}) {
-  return createMiddleware<AuthenticatedUserContext>(async (c, next) => {
+  const middleware = createMiddleware<AuthenticatedUserContext>(async (c, next) => {
     // Verify user's session
     const session = await verifySession(c, options.extensions);
     // Fetch user data
@@ -88,6 +102,8 @@ export function requireAuth(options: AuthOptions = {}) {
     // Successfully authenticated, continue to next middleware
     await next();
   });
+
+  return describeMiddleware(middleware, { responses: unauthorizedResponse });
 }
 
 /**
@@ -149,17 +165,16 @@ export function requireAdmin(): MiddlewareHandler<AuthenticatedUserContext> {
     await next();
   });
 
-  // The description travels as a symbol property of describeRoute's middleware, which Object.assign copies
-  return Object.assign(
-    middleware,
-    describeRoute({
-      responses: describeErrorResponse(
+  return describeMiddleware(middleware, {
+    responses: {
+      ...unauthorizedResponse,
+      ...describeErrorResponse(
         403,
         "The user isn't an admin, their API key lacks the `core.admin` permission, or the request uses an OAuth access token.",
         insufficientPermissionBody
       ),
-    })
-  );
+    },
+  });
 }
 
 /**
@@ -223,32 +238,26 @@ const teamHeaderErrorBody = z
   .openapi({ ref: "TeamSelectionErrorResponse" });
 
 /**
- * Documents the `Recommand-Team` header on every route `middleware` guards, with the answers it
- * can lead to. A route that documents its own `400` or `404` keeps its description.
- * `describeRoute()` returns a middleware that carries its description as a symbol
- * property, which `Object.assign` copies onto `middleware`.
+ * Documents the `Recommand-Team` header, with the answers it can lead to. A route that documents
+ * its own `400` or `404` keeps its description.
  */
-export const withTeamHeader = <M extends object>(middleware: M): M =>
-  Object.assign(
-    middleware,
-    describeRoute({
-      parameters: [
-        {
-          description:
-            "The team to act in. An OAuth grant that covers several teams has to name one, or gets `400` with `team_required`; a team the grant doesn't cover answers `404`. A credential bound to one team, such as an API key, may only name its own.",
-          example: "team_01JQZ8X0M4T7RB6K9V2NDHW3PA",
-          in: "header",
-          name: TEAM_HEADER,
-          required: false,
-          schema: { type: "string" },
-        },
-      ],
-      responses: {
-        ...describeErrorResponse(400, "The request names no team, or names two different ones", teamHeaderErrorBody),
-        ...describeErrorResponse(404, "The team the request names doesn't exist, or the credential can't act in it"),
-      },
-    })
-  );
+const teamHeaderDescription = {
+  parameters: [
+    {
+      description:
+        "The team to act in. An OAuth grant that covers several teams has to name one, or gets `400` with `team_required`; a team the grant doesn't cover answers `404`. A credential bound to one team, such as an API key, may only name its own.",
+      example: "team_01JQZ8X0M4T7RB6K9V2NDHW3PA",
+      in: "header",
+      name: TEAM_HEADER,
+      required: false,
+      schema: { type: "string" },
+    },
+  ],
+  responses: {
+    ...describeErrorResponse(400, "The request names no team, or names two different ones", teamHeaderErrorBody),
+    ...describeErrorResponse(404, "The team the request names doesn't exist, or the credential can't act in it"),
+  },
+} satisfies DescribeRouteOptions;
 
 export type TeamAccessDenialReason = "not_in_grant" | "not_team_member" | "team_id_mismatch" | "unauthenticated";
 
@@ -411,5 +420,11 @@ export function requireTeamAccess(options: TeamAccessOptions = {}) {
     }
   );
 
-  return options.documentTeamHeader ? withTeamHeader(middleware) : middleware;
+  // A middleware carries one description, so the `401` joins the `Recommand-Team` header's
+  return describeMiddleware(
+    middleware,
+    options.documentTeamHeader
+      ? { ...teamHeaderDescription, responses: { ...teamHeaderDescription.responses, ...unauthorizedResponse } }
+      : { responses: unauthorizedResponse }
+  );
 }
