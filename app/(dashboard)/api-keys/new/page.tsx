@@ -172,7 +172,7 @@ export default function NewApiKeyPage() {
           </section>
 
           <div className="flex">
-            <Button onClick={() => runUnguarded(() => navigate(`/api-keys?key=${created.id}`))} size="lg">
+            <Button onClick={() => runUnguarded(() => navigate(`/api-keys?key=${created.id}`))} size="sm">
               {t`I have stored it`}
             </Button>
           </div>
@@ -360,10 +360,10 @@ export default function NewApiKeyPage() {
             </p>
 
             <div className="flex shrink-0 gap-2">
-              <ButtonLink render={<Link to="/api-keys" />} size="lg" variant="outline">
+              <ButtonLink render={<Link to="/api-keys" />} size="sm" variant="outline">
                 {t`Cancel`}
               </ButtonLink>
-              <AsyncButton disabled={!canCreate} onClick={create} size="lg">
+              <AsyncButton disabled={!canCreate} onClick={create} size="sm">
                 {t`Create key`}
               </AsyncButton>
             </div>
