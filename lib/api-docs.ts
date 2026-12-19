@@ -22,6 +22,19 @@ export const permissionScopeSchema = z
     ref: "PermissionScope",
   });
 
+/**
+ * An enum the API answers with and may gain values, published open: the known values or any
+ * other string, so a client generated from the document takes a value added later instead of
+ * failing on it. The server's own type keeps only the known values, since a plain string is
+ * not assignable to the branded one.
+ *
+ * oagen reads an enum beside a string in an `anyOf` as open, so a value added to it is no
+ * breaking change.
+ * @see https://github.com/workos/oagen/blob/ce49d9b31f7345a6d310d8821bc45f116101625d/docs/cli.md?plain=1#L377
+ */
+export const openEnum = <Schema extends z.ZodTypeAny>(schema: Schema) =>
+  z.union([schema, z.string().brand<"UnknownEnumValue">()]);
+
 /** The page a list endpoint returns alongside its items. */
 export const paginationResponse = z
   .object({
