@@ -692,6 +692,8 @@ describe("verify-auth", () => {
 // Every team route Core mounts, with the permission it requires
 const TEAM_ROUTE_PERMISSIONS: Record<string, string> = {
   "DELETE /:teamId/api-keys/:apiKeyId": "core.api_keys.delete",
+  "DELETE /:teamId/installations/:installationId": "core.installations.manage",
+  "DELETE /:teamId/installations/:installationId/tokens/:tokenId": "core.installations.manage",
   "DELETE /:teamId/rules/:id": "core.rules.delete",
   "DELETE /auth/teams/:teamId": "core.team.manage",
   "DELETE /auth/teams/:teamId/logo": "core.team.manage",
@@ -700,6 +702,8 @@ const TEAM_ROUTE_PERMISSIONS: Record<string, string> = {
   "GET /:teamId/api-keys": "core.api_keys.read",
   "GET /:teamId/api-keys/available-permissions": "core.api_keys.write",
   "GET /:teamId/api-keys/is-creation-permitted": "core.api_keys.read",
+  "GET /:teamId/events/:eventId/data": "core.events.read",
+  "GET /:teamId/installations": "core.installations.manage",
   "GET /:teamId/rules": "core.rules.read",
   "GET /:teamId/rules/:id": "core.rules.read",
   "GET /:teamId/rules/:id/deliveries": "core.rules.read",
@@ -710,12 +714,15 @@ const TEAM_ROUTE_PERMISSIONS: Record<string, string> = {
   "GET /auth/teams/:teamId/permissions": "core.team.manage",
   "PATCH /:teamId/rules/:id": "core.rules.write",
   "POST /:teamId/api-keys": "core.api_keys.write",
+  "POST /:teamId/installations": "core.installations.manage",
+  "POST /:teamId/installations/:installationId/tokens": "core.installations.manage",
   "POST /:teamId/rules": "core.rules.write",
   "POST /:teamId/rules/:id/deliveries/:ruleActionDeliveryId/retry": "core.rules.write",
   "POST /auth/teams/:teamId/logo": "core.team.manage",
   "POST /auth/teams/:teamId/members": "core.team.manage",
   "POST /auth/teams/:teamId/members/:userId/permissions": "core.team.manage",
   "PUT /:teamId/api-keys/:apiKeyId/permissions": "core.api_keys.write",
+  "PUT /:teamId/installations/:installationId/permissions": "core.installations.manage",
   "PUT /auth/teams/:teamId": "core.team.manage",
 };
 
@@ -766,11 +773,11 @@ describe("Core team routes", () => {
   test("the creator of a team gets the member permissions and can manage it", async () => {
     const team = await createTeam("owner", { name: "Three" });
     const { rows } = await pool.query("SELECT permission_id FROM user_permissions WHERE team_id = $1 ORDER BY permission_id", [team.id]);
-    expect(rows.map((row) => row.permission_id)).toEqual([...CORE_MEMBER_PERMISSIONS, "core.team.manage"].toSorted());
+    expect(rows.map((row) => row.permission_id)).toEqual([...CORE_MEMBER_PERMISSIONS, "core.installations.manage", "core.team.manage"].toSorted());
   });
   test("an admin can put every team and global permission on a key", async () => {
     const response = await app.request("/one/api-keys/available-permissions", { headers: await cookie("admin") });
     const ids = ((await response.json()) as any).permissions.map((permission: any) => permission.id);
-    expect(ids).toEqual([...CORE_MEMBER_PERMISSIONS, "core.admin", "core.team.manage", "test.global", "test.other", "test.read", "test.write"].toSorted());
+    expect(ids).toEqual([...CORE_MEMBER_PERMISSIONS, "core.admin", "core.events.read", "core.installations.manage", "core.team.manage", "test.global", "test.other", "test.read", "test.write"].toSorted());
   });
 });
