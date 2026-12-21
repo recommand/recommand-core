@@ -323,6 +323,13 @@
       "when": 1793319283283,
       "tag": "20261030001443_goofy_paibok",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1797864158210,
+      "tag": "20261221144238_installation_principals",
+      "breakpoints": true
     }
   ]
 }
