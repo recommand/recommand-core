@@ -79,7 +79,8 @@ const _mcp = server.all(MCP_PATH, describeRoute({ hide: true }), async (c) => {
   }
 
   const session = await verifySession(c);
-  if (!session || c.get("authenticationMethod") === "cookie") {
+  // An installation or a service has no user to act for
+  if (!session?.userId || c.get("authenticationMethod") === "cookie") {
     await audit(c, {
       action: "authorize",
       objectId: MCP_PATH,
