@@ -607,6 +607,18 @@ A team always keeps a manager\, so you can't leave yet. Open another member and 
 A team always keeps a manager\, so this member can't be removed yet. Give another member Manage team first.,Een team houdt altijd een beheerder\, dus dit lid kan nog niet worden verwijderd. Geef eerst een ander lid Team beheren.
 1 person · roles and permissions apply to every company in this team,1 persoon · rollen en machtigingen gelden voor elk bedrijf in dit team
 {0} people · roles and permissions apply to every company in this team,{0} personen · rollen en machtigingen gelden voor elk bedrijf in dit team
+1 role · a member can hold several,1 rol · een lid kan er meerdere hebben
+{0} roles · a member can hold several,{0} rollen · een lid kan er meerdere hebben
+New role,Nieuwe rol
+Every role can be changed. A role can only be deleted once nobody holds it.,Elke rol kan worden aangepast. Een rol kan pas worden verwijderd als niemand hem nog heeft.
+This team has no roles. Members hold their permissions individually.,Dit team heeft geen rollen. Leden hebben hun machtigingen afzonderlijk.
 This team already has a role with that name.,Dit team heeft al een rol met die naam.
 Members still hold this role. Take it from them first.,Er zijn nog leden met deze rol. Neem de rol eerst bij hen weg.
 This permission is given to one member at a time and can't be part of a role.,Deze machtiging wordt per lid gegeven en kan geen deel zijn van een rol.
+Role,Rol
+Search roles,Rollen zoeken
+Failed to load the roles,Rollen laden mislukt
+Only team managers can see and change roles.,Alleen teambeheerders kunnen rollen bekijken en aanpassen.
+A role is a set of permissions. A member can hold several.,Een rol is een reeks machtigingen. Een lid kan er meerdere hebben.
+No role matches your search.,Geen rol komt overeen met je zoekopdracht.
+Nobody,Niemand

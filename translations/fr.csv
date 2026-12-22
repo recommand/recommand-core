@@ -607,6 +607,18 @@ A team always keeps a manager\, so you can't leave yet. Open another member and 
 A team always keeps a manager\, so this member can't be removed yet. Give another member Manage team first.,Une équipe garde toujours un gestionnaire\, ce membre ne peut donc pas encore être retiré. Donnez d'abord Gérer l'équipe à un autre membre.
 1 person · roles and permissions apply to every company in this team,1 personne · les rôles et autorisations s'appliquent à chaque entreprise de cette équipe
 {0} people · roles and permissions apply to every company in this team,{0} personnes · les rôles et autorisations s'appliquent à chaque entreprise de cette équipe
+1 role · a member can hold several,1 rôle · un membre peut en avoir plusieurs
+{0} roles · a member can hold several,{0} rôles · un membre peut en avoir plusieurs
+New role,Nouveau rôle
+Every role can be changed. A role can only be deleted once nobody holds it.,Chaque rôle peut être modifié. Un rôle ne peut être supprimé que lorsque plus personne ne l'a.
+This team has no roles. Members hold their permissions individually.,Cette équipe n'a aucun rôle. Les membres ont leurs autorisations individuellement.
 This team already has a role with that name.,Cette équipe a déjà un rôle portant ce nom.
 Members still hold this role. Take it from them first.,Des membres ont encore ce rôle. Retirez-le-leur d'abord.
 This permission is given to one member at a time and can't be part of a role.,Cette autorisation est accordée membre par membre et ne peut pas faire partie d'un rôle.
+Role,Rôle
+Search roles,Rechercher des rôles
+Failed to load the roles,Échec du chargement des rôles
+Only team managers can see and change roles.,Seuls les gestionnaires de l'équipe peuvent voir et modifier les rôles.
+A role is a set of permissions. A member can hold several.,Un rôle est un ensemble d'autorisations. Un membre peut en avoir plusieurs.
+No role matches your search.,Aucun rôle ne correspond à votre recherche.
+Nobody,Personne

@@ -607,6 +607,18 @@ A team always keeps a manager\, so you can't leave yet. Open another member and 
 A team always keeps a manager\, so this member can't be removed yet. Give another member Manage team first.,Ein Team behält immer einen Verwalter\, daher kann dieses Mitglied noch nicht entfernt werden. Geben Sie zuerst einem anderen Mitglied „Team verwalten“.
 1 person · roles and permissions apply to every company in this team,1 Person · Rollen und Berechtigungen gelten für jedes Unternehmen in diesem Team
 {0} people · roles and permissions apply to every company in this team,{0} Personen · Rollen und Berechtigungen gelten für jedes Unternehmen in diesem Team
+1 role · a member can hold several,1 Rolle · ein Mitglied kann mehrere haben
+{0} roles · a member can hold several,{0} Rollen · ein Mitglied kann mehrere haben
+New role,Neue Rolle
+Every role can be changed. A role can only be deleted once nobody holds it.,Jede Rolle kann geändert werden. Eine Rolle kann erst gelöscht werden\, wenn niemand sie mehr hat.
+This team has no roles. Members hold their permissions individually.,Dieses Team hat keine Rollen. Mitglieder haben ihre Berechtigungen einzeln.
 This team already has a role with that name.,Dieses Team hat bereits eine Rolle mit diesem Namen.
 Members still hold this role. Take it from them first.,Mitglieder haben diese Rolle noch. Nehmen Sie sie ihnen zuerst weg.
 This permission is given to one member at a time and can't be part of a role.,Diese Berechtigung wird einzeln pro Mitglied vergeben und kann nicht Teil einer Rolle sein.
+Role,Rolle
+Search roles,Rollen suchen
+Failed to load the roles,Rollen konnten nicht geladen werden
+Only team managers can see and change roles.,Nur Teamverwalter können Rollen sehen und ändern.
+A role is a set of permissions. A member can hold several.,Eine Rolle ist eine Reihe von Berechtigungen. Ein Mitglied kann mehrere haben.
+No role matches your search.,Keine Rolle entspricht Ihrer Suche.
+Nobody,Niemand
