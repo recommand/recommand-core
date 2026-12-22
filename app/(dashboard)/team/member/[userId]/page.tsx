@@ -9,6 +9,7 @@ import { PageTemplate } from "@core/components/page-template";
 import { PermissionSaveBar } from "@core/components/permissions/save-bar";
 import { rc } from "@recommand/lib/client";
 import type { Permissions } from "@core/api/permissions";
+import type { Roles } from "@core/api/roles";
 import type { TeamMembers } from "@core/api/team-members";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "@core/components/ui/sonner";
@@ -16,9 +17,10 @@ import { stringifyActionFailure } from "@recommand/lib/utils";
 import { useActiveTeam, useUser } from "@core/hooks/user";
 import { useUserStore } from "@core/lib/user-store";
 import { Copy } from "lucide-react";
-import { useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { Button } from "@core/components/ui/button";
 import { Checkbox } from "@core/components/ui/checkbox";
+import { RoleChecklist } from "@core/components/permissions/role-checklist";
 import { Spinner } from "@core/components/ui/spinner";
 import { useDateFormat } from "@core/hooks/use-date-format";
 import { useTranslation } from "@core/hooks/use-translation";
@@ -27,10 +29,13 @@ import type { ReactNode } from "react";
 
 const permissionsClient = rc<Permissions>("core");
 const teamMembersClient = rc<TeamMembers>("core");
+const rolesClient = rc<Roles>("core");
 /** The permission the routes that grant and revoke permissions require. */
 const TEAM_MANAGE_PERMISSION = "core.team.manage";
 
 type Member = { email: string; joinedAt: string };
+
+type Role = { description: string; id: string; name: string; permissionIds: string[] };
 
 type ActionResult = { success: boolean; errors?: { [key: string]: string[] | undefined } };
 
@@ -57,6 +62,11 @@ export default function UserPermissionsPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [savedGlobalIds, setSavedGlobalIds] = useState<string[]>([]);
   const [selectedGlobalIds, setSelectedGlobalIds] = useState<string[]>([]);
+  const [roles, setRoles] = useState<Role[]>([]);
+  const [savedRoleIds, setSavedRoleIds] = useState<string[]>([]);
+  const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>([]);
+  // Whether this member is the only one with a confirmed email who manages the team
+  const [isOnlyManager, setIsOnlyManager] = useState(false);
   const [member, setMember] = useState<Member | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -68,7 +78,7 @@ export default function UserPermissionsPage() {
     }
 
     try {
-      const [permissionsRes, userPermissionsRes, teamMembersRes, globalPermissionsRes, userGlobalPermissionsRes] =
+      const [permissionsRes, userPermissionsRes, teamMembersRes, rolesRes, globalPermissionsRes, userGlobalPermissionsRes] =
         await Promise.all([
           permissionsClient["auth"]["teams"][":teamId"]["permissions"].$get({
             param: { teamId: activeTeam.id },
@@ -77,6 +87,9 @@ export default function UserPermissionsPage() {
             param: { teamId: activeTeam.id, userId },
           }),
           teamMembersClient["auth"]["teams"][":teamId"]["members"].$get({
+            param: { teamId: activeTeam.id },
+          }),
+          rolesClient["auth"]["teams"][":teamId"]["roles"].$get({
             param: { teamId: activeTeam.id },
           }),
           isAdmin ? permissionsClient["auth"]["permissions"]["global"].$get() : Promise.resolve(null),
@@ -103,7 +116,17 @@ export default function UserPermissionsPage() {
         const found = teamMembersJson.members.find((m) => m.userId === userId);
         if (found) {
           setMember({ email: found.user.email, joinedAt: String(found.createdAt) });
+          const roleIds = found.roles.map((role) => role.id);
+          setSavedRoleIds(roleIds);
+          setSelectedRoleIds(roleIds);
         }
+        const managers = teamMembersJson.members.filter((m) => m.isManager && m.user.emailVerified && !m.user.isAdmin);
+        setIsOnlyManager(managers.length === 1 && managers[0]?.userId === userId);
+      }
+
+      const rolesJson = await rolesRes.json();
+      if (rolesJson.success && "roles" in rolesJson) {
+        setRoles(rolesJson.roles.map(({ description, id, name, permissionIds }) => ({ description, id, name, permissionIds })));
       }
 
       if (globalPermissionsRes) {
@@ -141,19 +164,37 @@ export default function UserPermissionsPage() {
     return permission ? t(permission.name) : permissionId;
   };
 
+  // What the ticked roles give. It shows before saving, so a role's effect is visible while choosing.
+  const lockedBy: Record<string, string[]> = {};
+  roles
+    .filter((role) => selectedRoleIds.includes(role.id))
+    .forEach((role) =>
+      role.permissionIds.forEach((permissionId) => {
+        lockedBy[permissionId] = [...(lockedBy[permissionId] ?? []), role.name];
+      })
+    );
+  const roleNameOf = (roleId: string) => roles.find((role) => role.id === roleId)?.name ?? roleId;
+  const addedRoleIds = selectedRoleIds.filter((id) => !savedRoleIds.includes(id));
+  const removedRoleIds = savedRoleIds.filter((id) => !selectedRoleIds.includes(id));
+  const rolesChanged = addedRoleIds.length > 0 || removedRoleIds.length > 0;
+  const effectiveCount = listedPermissions.filter(
+    (permission) => selectedIds.includes(permission.id) || lockedBy[permission.id]
+  ).length;
+
   const granted = selectedIds.filter((id) => !savedIds.includes(id));
   const revoked = savedIds.filter((id) => !selectedIds.includes(id));
   const grantedGlobal = selectedGlobalIds.filter((id) => !savedGlobalIds.includes(id));
   const revokedGlobal = savedGlobalIds.filter((id) => !selectedGlobalIds.includes(id));
-  const isDirty = !sameIds(savedIds, selectedIds) || !sameIds(savedGlobalIds, selectedGlobalIds);
+  const isDirty = !sameIds(savedIds, selectedIds) || !sameIds(savedGlobalIds, selectedGlobalIds) || rolesChanged;
   const { prompt, runUnguarded } = useUnsavedChanges(isDirty);
-  const removesOwnPermissions = isSelf && (revoked.length > 0 || revokedGlobal.length > 0);
+  const removesOwnPermissions = isSelf && (revoked.length > 0 || revokedGlobal.length > 0 || removedRoleIds.length > 0);
   // Administrators keep every permission, so only others lose the way back here
   const removesOwnTeamManagement = isSelf && !isAdmin && revoked.includes(TEAM_MANAGE_PERMISSION);
 
   const discard = () => {
     setSelectedIds(savedIds);
     setSelectedGlobalIds(savedGlobalIds);
+    setSelectedRoleIds(savedRoleIds);
   };
 
   const save = async () => {
@@ -178,6 +219,13 @@ export default function UserPermissionsPage() {
           .$delete({ param: { teamId: activeTeam.id, userId, permissionId } })
           .then(succeed);
       const results = await Promise.allSettled([
+        ...(rolesChanged
+          ? [
+              rolesClient["auth"]["teams"][":teamId"]["members"][":userId"]["roles"]
+                .$put({ param: { teamId: activeTeam.id, userId }, json: { roleIds: selectedRoleIds } })
+                .then(succeed),
+            ]
+          : []),
         ...granted.map((permissionId) =>
           permissionsClient["auth"]["teams"][":teamId"]["members"][":userId"]["permissions"]
             .$post({ param: { teamId: activeTeam.id, userId }, json: { permissionId } })
@@ -295,6 +343,32 @@ export default function UserPermissionsPage() {
 
       <div className="grid items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-6">
+          <section aria-labelledby="member-roles" className="flex flex-col gap-2.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col gap-0.5">
+                <h2 className="text-base font-title" id="member-roles">
+                  {t`Roles`}
+                </h2>
+
+                <p className="text-sm text-muted-foreground">
+                  {t`A role gives a set of permissions. Tick as many as apply: they add up.`}
+                </p>
+              </div>
+
+              <Button nativeButton={false} render={<Link to="/team/roles" />} size="sm" variant="ghost">
+                {t`Manage roles`}
+              </Button>
+            </div>
+
+            {roles.length === 0 ? (
+              <p className="rounded-lg border px-4 py-3 text-sm text-muted-foreground">
+                {t`This team has no roles. Give permissions individually below, or make a role in the team settings.`}
+              </p>
+            ) : (
+              <RoleChecklist disabled={isSaving} onChange={setSelectedRoleIds} roles={roles} savedValue={savedRoleIds} value={selectedRoleIds} />
+            )}
+          </section>
+
           <section aria-labelledby="member-permissions" className="flex flex-col gap-2.5">
             <div className="flex flex-col gap-0.5">
               <h2 className="text-base font-title" id="member-permissions">
@@ -302,7 +376,9 @@ export default function UserPermissionsPage() {
               </h2>
 
               <p className="text-sm text-muted-foreground">
-                {t`${listedPermissions.filter((permission) => selectedIds.includes(permission.id)).length} of ${listedPermissions.length}. Tick a group to give all of it, or open it to choose per permission. Nothing changes until you save.`}
+                {roles.length > 0
+                  ? t`${effectiveCount} of ${listedPermissions.length}, through roles and individually. What a role gives is ticked and can't be unticked here: take the role away or change the role. Nothing changes until you save.`
+                  : t`${effectiveCount} of ${listedPermissions.length}. Tick a group to give all of it, or open it to choose per permission. Nothing changes until you save.`}
               </p>
             </div>
 
@@ -310,6 +386,7 @@ export default function UserPermissionsPage() {
               disabled={isSaving}
               idPrefix="member"
               initialIds={savedIds}
+              lockedBy={lockedBy}
               onChange={(ids) =>
                 // The list leaves managing the team out, so its choice is kept as it is
                 setSelectedIds([...ids, ...selectedIds.filter((id) => id === MANAGE_TEAM)])
@@ -320,21 +397,21 @@ export default function UserPermissionsPage() {
           </section>
 
           <PermissionSaveBar
-            added={[...granted, ...grantedGlobal].map(nameOf)}
+            added={[...addedRoleIds.map((id) => t`the ${roleNameOf(id)} role`), ...[...granted, ...grantedGlobal].map(nameOf)]}
             disabled={isSaving}
             onDiscard={discard}
             onSave={
               removesOwnPermissions
                 ? async () => {
                     setOwnRemoval({
-                      names: [...revoked, ...revokedGlobal].map(nameOf).join(", "),
+                      names: [...removedRoleIds.map((id) => t`the ${roleNameOf(id)} role`), ...[...revoked, ...revokedGlobal].map(nameOf)].join(", "),
                       managesTeam: removesOwnTeamManagement,
                     });
                     setIsConfirmingOwnRemoval(true);
                   }
                 : save
             }
-            removed={[...revoked, ...revokedGlobal].map(nameOf)}
+            removed={[...removedRoleIds.map((id) => t`the ${roleNameOf(id)} role`), ...[...revoked, ...revokedGlobal].map(nameOf)]}
           />
         </div>
 
@@ -356,6 +433,7 @@ export default function UserPermissionsPage() {
                 disabled={isSaving}
                 idPrefix="member"
                 initiallyChecked={savedIds.includes(MANAGE_TEAM)}
+                onlyManager={isOnlyManager ? (isSelf ? "self" : "other") : undefined}
                 onChange={(checked) =>
                   setSelectedIds(
                     checked
