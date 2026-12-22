@@ -595,6 +595,11 @@ Load more,Charger plus
 Role not found,Rôle introuvable
 No roles,Aucun rôle
 Roles,Rôles
+A role gives a set of permissions. Tick as many as apply: they add up.,Un rôle accorde un ensemble d'autorisations. Cochez-en autant que nécessaire : elles s'additionnent.
+Manage roles,Gérer les rôles
+This team has no roles. Give permissions individually below\, or make a role in the team settings.,Cette équipe n'a aucun rôle. Accordez les autorisations individuellement ci-dessous\, ou créez un rôle dans les paramètres de l'équipe.
+{0} of {1}\, through roles and individually. What a role gives is ticked and can't be unticked here: take the role away or change the role. Nothing changes until you save.,{0} sur {1}\, par les rôles et individuellement. Ce qu'un rôle accorde est coché et ne peut pas être décoché ici : retirez le rôle ou modifiez-le. Rien ne change avant l'enregistrement.
+the {0} role,le rôle {0}
 Only manager,Seul gestionnaire
 Manages the team,Gère l'équipe
 1 individual permission,1 autorisation individuelle
@@ -612,6 +617,10 @@ A team always keeps a manager\, so this member can't be removed yet. Give anothe
 New role,Nouveau rôle
 Every role can be changed. A role can only be deleted once nobody holds it.,Chaque rôle peut être modifié. Un rôle ne peut être supprimé que lorsque plus personne ne l'a.
 This team has no roles. Members hold their permissions individually.,Cette équipe n'a aucun rôle. Les membres ont leurs autorisations individuellement.
+via {0},via {0}
+{0} via {1},{0} via {1}
+A team always keeps a manager\, so you can't untick this or leave the team. Give Manage team to another member first.,Une équipe garde toujours un gestionnaire\, vous ne pouvez donc ni décocher ceci ni quitter l'équipe. Donnez d'abord Gérer l'équipe à un autre membre.
+A team always keeps a manager\, so this can't be unticked and the member can't be removed. Give Manage team to another member first.,Une équipe garde toujours un gestionnaire\, ceci ne peut donc pas être décoché et le membre ne peut pas être retiré. Donnez d'abord Gérer l'équipe à un autre membre.
 This team already has a role with that name.,Cette équipe a déjà un rôle portant ce nom.
 Members still hold this role. Take it from them first.,Des membres ont encore ce rôle. Retirez-le-leur d'abord.
 This permission is given to one member at a time and can't be part of a role.,Cette autorisation est accordée membre par membre et ne peut pas faire partie d'un rôle.
@@ -658,3 +667,4 @@ A role is a set of permissions. A member can hold several.,Un rôle est un ensem
 No role matches your search.,Aucun rôle ne correspond à votre recherche.
 Nobody,Personne
 Back to roles,Retour aux rôles
+{0} of {1} held,{0} sur {1} attribués

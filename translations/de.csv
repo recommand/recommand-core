@@ -595,6 +595,11 @@ Load more,Mehr laden
 Role not found,Rolle nicht gefunden
 No roles,Keine Rollen
 Roles,Rollen
+A role gives a set of permissions. Tick as many as apply: they add up.,Eine Rolle vergibt eine Reihe von Berechtigungen. Haken Sie so viele an wie nötig: Sie ergänzen sich.
+Manage roles,Rollen verwalten
+This team has no roles. Give permissions individually below\, or make a role in the team settings.,Dieses Team hat keine Rollen. Vergeben Sie unten einzelne Berechtigungen oder legen Sie in den Teameinstellungen eine Rolle an.
+{0} of {1}\, through roles and individually. What a role gives is ticked and can't be unticked here: take the role away or change the role. Nothing changes until you save.,{0} von {1}\, über Rollen und einzeln. Was eine Rolle vergibt\, ist angehakt und lässt sich hier nicht abwählen: Nehmen Sie die Rolle weg oder ändern Sie die Rolle. Erst beim Speichern ändert sich etwas.
+the {0} role,die Rolle {0}
 Only manager,Einziger Verwalter
 Manages the team,Verwaltet das Team
 1 individual permission,1 einzelne Berechtigung
@@ -612,6 +617,10 @@ A team always keeps a manager\, so this member can't be removed yet. Give anothe
 New role,Neue Rolle
 Every role can be changed. A role can only be deleted once nobody holds it.,Jede Rolle kann geändert werden. Eine Rolle kann erst gelöscht werden\, wenn niemand sie mehr hat.
 This team has no roles. Members hold their permissions individually.,Dieses Team hat keine Rollen. Mitglieder haben ihre Berechtigungen einzeln.
+via {0},über {0}
+{0} via {1},{0} über {1}
+A team always keeps a manager\, so you can't untick this or leave the team. Give Manage team to another member first.,Ein Team behält immer einen Verwalter\, daher können Sie dies nicht abwählen und das Team nicht verlassen. Geben Sie zuerst einem anderen Mitglied „Team verwalten“.
+A team always keeps a manager\, so this can't be unticked and the member can't be removed. Give Manage team to another member first.,Ein Team behält immer einen Verwalter\, daher lässt sich dies nicht abwählen und das Mitglied nicht entfernen. Geben Sie zuerst einem anderen Mitglied „Team verwalten“.
 This team already has a role with that name.,Dieses Team hat bereits eine Rolle mit diesem Namen.
 Members still hold this role. Take it from them first.,Mitglieder haben diese Rolle noch. Nehmen Sie sie ihnen zuerst weg.
 This permission is given to one member at a time and can't be part of a role.,Diese Berechtigung wird einzeln pro Mitglied vergeben und kann nicht Teil einer Rolle sein.
@@ -658,3 +667,4 @@ A role is a set of permissions. A member can hold several.,Eine Rolle ist eine R
 No role matches your search.,Keine Rolle entspricht Ihrer Suche.
 Nobody,Niemand
 Back to roles,Zurück zu den Rollen
+{0} of {1} held,{0} von {1} vergeben

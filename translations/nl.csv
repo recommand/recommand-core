@@ -595,6 +595,11 @@ Load more,Meer laden
 Role not found,Rol niet gevonden
 No roles,Geen rollen
 Roles,Rollen
+A role gives a set of permissions. Tick as many as apply: they add up.,Een rol geeft een reeks machtigingen. Vink er zoveel aan als nodig: ze tellen op.
+Manage roles,Rollen beheren
+This team has no roles. Give permissions individually below\, or make a role in the team settings.,Dit team heeft geen rollen. Geef hieronder machtigingen afzonderlijk\, of maak een rol in de teaminstellingen.
+{0} of {1}\, through roles and individually. What a role gives is ticked and can't be unticked here: take the role away or change the role. Nothing changes until you save.,{0} van {1}\, via rollen en afzonderlijk. Wat een rol geeft\, is aangevinkt en kun je hier niet uitvinken: neem de rol weg of pas de rol aan. Er verandert niets tot je opslaat.
+the {0} role,de rol {0}
 Only manager,Enige beheerder
 Manages the team,Beheert het team
 1 individual permission,1 afzonderlijke machtiging
@@ -612,6 +617,10 @@ A team always keeps a manager\, so this member can't be removed yet. Give anothe
 New role,Nieuwe rol
 Every role can be changed. A role can only be deleted once nobody holds it.,Elke rol kan worden aangepast. Een rol kan pas worden verwijderd als niemand hem nog heeft.
 This team has no roles. Members hold their permissions individually.,Dit team heeft geen rollen. Leden hebben hun machtigingen afzonderlijk.
+via {0},via {0}
+{0} via {1},{0} via {1}
+A team always keeps a manager\, so you can't untick this or leave the team. Give Manage team to another member first.,Een team houdt altijd een beheerder\, dus je kunt dit niet uitvinken en het team niet verlaten. Geef eerst een ander lid Team beheren.
+A team always keeps a manager\, so this can't be unticked and the member can't be removed. Give Manage team to another member first.,Een team houdt altijd een beheerder\, dus dit kan niet worden uitgevinkt en het lid kan niet worden verwijderd. Geef eerst een ander lid Team beheren.
 This team already has a role with that name.,Dit team heeft al een rol met die naam.
 Members still hold this role. Take it from them first.,Er zijn nog leden met deze rol. Neem de rol eerst bij hen weg.
 This permission is given to one member at a time and can't be part of a role.,Deze machtiging wordt per lid gegeven en kan geen deel zijn van een rol.
@@ -658,3 +667,4 @@ A role is a set of permissions. A member can hold several.,Een rol is een reeks 
 No role matches your search.,Geen rol komt overeen met je zoekopdracht.
 Nobody,Niemand
 Back to roles,Terug naar rollen
+{0} of {1} held,{0} van {1} toegekend
