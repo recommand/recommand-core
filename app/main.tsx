@@ -118,6 +118,15 @@ export default function Main({ children }: { children: React.ReactNode }) {
             order: 0,
         });
 
+        // Only those who manage the team may read its roles
+        registerMenuItem({
+            id: `${SETTINGS_MENU_PREFIX}roles`,
+            title: t`Roles`,
+            href: '/team/roles',
+            order: 5,
+            requiredPermission: 'core.team.manage',
+        });
+
         registerMenuItem({
             id: 'user.session.account',
             title: t`Account`,
