@@ -28,6 +28,8 @@ export function NavUser({
     name: string;
     email: string;
     avatar: string;
+    /** The names of the roles the user holds in the active team. Shown in place of the email address. */
+    roles?: string[];
   };
   userMenuItems: Record<string, MenuItem[]>;
 }) {
@@ -53,7 +55,9 @@ export function NavUser({
             </Avatar>
             <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
               <span className="truncate text-sm text-sidebar-accent-foreground">{user.name}</span>
-              <span className="truncate text-xs text-sidebar-muted-foreground">{user.email}</span>
+              <span className="truncate text-xs text-sidebar-muted-foreground">
+                {user.roles?.length ? user.roles.join(', ') : user.email}
+              </span>
             </div>
             <ChevronsUpDown className="ml-auto size-4 text-sidebar-muted-foreground group-data-[collapsible=icon]:hidden" />
           </DropdownMenuTrigger>

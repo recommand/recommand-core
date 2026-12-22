@@ -592,3 +592,87 @@ Custom range…,Aangepaste periode…
 Pick the first day,Kies de eerste dag
 Loading more...,Meer laden...
 Load more,Meer laden
+Role not found,Rol niet gevonden
+No roles,Geen rollen
+{0} · manages the team,{0} · beheert het team
+Roles,Rollen
+A role gives a set of permissions. Tick as many as apply: they add up.,Een rol geeft een reeks machtigingen. Vink er zoveel aan als nodig: ze tellen op.
+Manage roles,Rollen beheren
+This team has no roles. Give permissions individually below\, or make a role in the team settings.,Dit team heeft geen rollen. Geef hieronder machtigingen afzonderlijk\, of maak een rol in de teaminstellingen.
+{0} of {1}\, through roles and individually. What a role gives is ticked and can't be unticked here: take the role away or change the role. Nothing changes until you save.,{0} van {1}\, via rollen en afzonderlijk. Wat een rol geeft\, is aangevinkt en kun je hier niet uitvinken: neem de rol weg of pas de rol aan. Er verandert niets tot je opslaat.
+the {0} role,de rol {0}
+Only manager,Enige beheerder
+Manages the team,Beheert het team
+1 individual permission,1 afzonderlijke machtiging
+{0} individual permissions,{0} afzonderlijke machtigingen
+Manage what {0} can do,Beheren wat {0} mag doen
+Manage roles and permissions,Rollen en machtigingen beheren
+You're the only team manager,Je bent de enige teambeheerder
+The only team manager,De enige teambeheerder
+A team always keeps a manager\, so you can't leave yet. Open another member and give them Manage team first.,Een team houdt altijd een beheerder\, dus je kunt nog niet vertrekken. Open een ander lid en geef dat eerst Team beheren.
+A team always keeps a manager\, so this member can't be removed yet. Give another member Manage team first.,Een team houdt altijd een beheerder\, dus dit lid kan nog niet worden verwijderd. Geef eerst een ander lid Team beheren.
+1 person · roles and permissions apply to every company in this team,1 persoon · rollen en machtigingen gelden voor elk bedrijf in dit team
+{0} people · roles and permissions apply to every company in this team,{0} personen · rollen en machtigingen gelden voor elk bedrijf in dit team
+1 role · a member can hold several,1 rol · een lid kan er meerdere hebben
+{0} roles · a member can hold several,{0} rollen · een lid kan er meerdere hebben
+New role,Nieuwe rol
+Every role can be changed. A role can only be deleted once nobody holds it.,Elke rol kan worden aangepast. Een rol kan pas worden verwijderd als niemand hem nog heeft.
+This team has no roles. Members hold their permissions individually.,Dit team heeft geen rollen. Leden hebben hun machtigingen afzonderlijk.
+This team has no roles\, so the member starts without permissions. Give them on the member's page.,Dit team heeft geen rollen\, dus het lid begint zonder machtigingen. Geef ze op de pagina van het lid.
+Without a role the member starts without permissions.,Zonder rol begint het lid zonder machtigingen.
+Starts with 1 permission. Managing the team is given separately\, on the member's page.,Begint met 1 machtiging. Het team beheren wordt apart gegeven\, op de pagina van het lid.
+Starts with {0} permissions. Managing the team is given separately\, on the member's page.,Begint met {0} machtigingen. Het team beheren wordt apart gegeven\, op de pagina van het lid.
+via {0},via {0}
+{0} via {1},{0} via {1}
+A team always keeps a manager\, so you can't untick this or leave the team. Give Manage team to another member first.,Een team houdt altijd een beheerder\, dus je kunt dit niet uitvinken en het team niet verlaten. Geef eerst een ander lid Team beheren.
+A team always keeps a manager\, so this can't be unticked and the member can't be removed. Give Manage team to another member first.,Een team houdt altijd een beheerder\, dus dit kan niet worden uitgevinkt en het lid kan niet worden verwijderd. Geef eerst een ander lid Team beheren.
+This team already has a role with that name.,Dit team heeft al een rol met die naam.
+Members still hold this role. Take it from them first.,Er zijn nog leden met deze rol. Neem de rol eerst bij hen weg.
+This permission is given to one member at a time and can't be part of a role.,Deze machtiging wordt per lid gegeven en kan geen deel zijn van een rol.
+Failed to load the role,Rol laden mislukt
+Failed to save the role,Rol opslaan mislukt
+Role created,Rol aangemaakt
+Role saved,Rol opgeslagen
+Failed to delete the role,Rol verwijderen mislukt
+Role deleted,Rol verwijderd
+Role,Rol
+This role doesn't exist in this team. It may have been deleted.,Deze rol bestaat niet in dit team. Mogelijk is hij verwijderd.
+1 permission added,1 machtiging toegevoegd
+{0} permissions added,{0} machtigingen toegevoegd
+1 permission removed,1 machtiging verwijderd
+{0} permissions removed,{0} machtigingen verwijderd
+{0} and {1},{0} en {1}
+A new role with 1 permission. Nobody holds it until you give it to a member.,Een nieuwe rol met 1 machtiging. Niemand heeft de rol tot je hem aan een lid geeft.
+A new role with {0} permissions. Nobody holds it until you give it to a member.,Een nieuwe rol met {0} machtigingen. Niemand heeft de rol tot je hem aan een lid geeft.
+Only the name or description changes.,Alleen de naam of beschrijving verandert.
+{0}. Nobody holds this role yet.,{0}. Niemand heeft deze rol nog.
+{0}\, for the 1 member who holds this role\, as soon as you save.,{0}\, voor het ene lid met deze rol\, zodra je opslaat.
+{0}\, for the {1} members who hold this role\, as soon as you save.,{0}\, voor de {1} leden met deze rol\, zodra je opslaat.
+Role: {0},Rol: {0}
+A role is a set of permissions you give to members of {0}. A member can hold several.,Een rol is een reeks machtigingen die je aan leden van {0} geeft. Een lid kan er meerdere hebben.
+Such as Accountant,Bijvoorbeeld Boekhouder
+What it is for,Waarvoor hij dient
+One line that helps choose the right role,Eén regel die helpt de juiste rol te kiezen
+{0} of {1}. Tick a group to give all of it\, or open it to choose per permission.,{0} van {1}. Vink een groep aan om alles te geven\, of open hem om per machtiging te kiezen.
+Create role,Rol aanmaken
+Managing the team isn't part of any role,Het team beheren hoort bij geen enkele rol
+It is given to one member at a time\, on that member's page\, so changing a role can never leave the team without a manager.,Het wordt per lid gegeven\, op de pagina van dat lid\, zodat een rol aanpassen het team nooit zonder beheerder kan achterlaten.
+Members with this role,Leden met deze rol
+Nobody holds it. Give it on a member's page or when you invite someone.,Niemand heeft deze rol. Geef hem op de pagina van een lid of wanneer je iemand uitnodigt.
+A change to this role applies to them\, and to their API keys\, at once.,Een wijziging aan deze rol geldt meteen voor hen en voor hun API-sleutels.
+Delete role,Rol verwijderen
+Nobody holds it\, so nobody loses anything,Niemand heeft deze rol\, dus niemand verliest iets
+1 member holds it. Take it from them first.,1 lid heeft deze rol. Neem de rol eerst weg.
+{0} members hold it. Take it from them first.,{0} leden hebben deze rol. Neem de rol eerst bij hen weg.
+The role "{0}" is removed from this team. Nobody holds it\, so nobody loses a permission. This can't be undone.,De rol "{0}" wordt uit dit team verwijderd. Niemand heeft de rol\, dus niemand verliest een machtiging. Dit kan niet ongedaan worden gemaakt.
+No role,Geen rol
+Search roles,Rollen zoeken
+No role by that name.,Geen rol met die naam.
+Failed to load the roles,Rollen laden mislukt
+Only team managers can see and change roles.,Alleen teambeheerders kunnen rollen bekijken en aanpassen.
+A role is a set of permissions. A member can hold several.,Een rol is een reeks machtigingen. Een lid kan er meerdere hebben.
+No role matches your search.,Geen rol komt overeen met je zoekopdracht.
+Nobody,Niemand
+Back to roles,Terug naar rollen
+Someone without an account gets an email to set a password. They can do what the roles you choose allow; change that later on the member's page.,Wie nog geen account heeft\, krijgt een e-mail om een wachtwoord in te stellen. Die persoon mag wat de gekozen rollen toelaten; pas dat later aan op de pagina van het lid.
+{0} of {1} held,{0} van {1} toegekend

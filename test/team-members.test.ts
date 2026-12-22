@@ -5,6 +5,7 @@ const sqlite = new Database(':memory:');
 sqlite.exec('CREATE TABLE team_members (team_id TEXT, user_id TEXT)');
 sqlite.exec("CREATE TABLE user_permissions (team_id TEXT, user_id TEXT, permission_id TEXT DEFAULT 'test.read')");
 // Removal first checks that the team keeps a manager
+sqlite.exec("CREATE TABLE team_member_roles (team_id TEXT, user_id TEXT, role_id TEXT DEFAULT 'role_test')");
 sqlite.exec('CREATE TABLE teams (id TEXT)');
 sqlite.exec('CREATE TABLE users (id TEXT, email_verified INTEGER, is_admin INTEGER)');
 sqlite.exec('CREATE TABLE api_keys (id TEXT, team_id TEXT, user_id TEXT)');
@@ -53,7 +54,7 @@ const { removeTeamMember } = await import('../data/team-members');
 beforeEach(() => {
   emitted.mockClear();
   failDeletion = false;
-  ['team_members', 'user_permissions'].forEach((table) => {
+  ['team_members', 'user_permissions', 'team_member_roles'].forEach((table) => {
     sqlite.exec(`DELETE FROM ${table}`);
     members.forEach(([team, user]) => {
       sqlite.prepare(`INSERT INTO ${table} (team_id, user_id) VALUES (?, ?)`).run(team, user);
@@ -67,7 +68,7 @@ beforeEach(() => {
 });
 test("removal deletes only the member's keys, their grants and permissions in the selected team", async () => {
   await removeTeamMember('one', 'alice');
-  ['team_members', 'api_keys', 'user_permissions'].forEach((table) => {
+  ['team_members', 'api_keys', 'user_permissions', 'team_member_roles'].forEach((table) => {
     expect(
       sqlite.prepare(`SELECT team_id, user_id FROM ${table} ORDER BY team_id, user_id`).values(),
     ).toEqual([
@@ -84,7 +85,7 @@ test("removal deletes only the member's keys, their grants and permissions in th
 test('failed removal rolls back credential deletion and does not emit success', async () => {
   failDeletion = true;
   await expect(removeTeamMember('one', 'alice')).rejects.toThrow();
-  ['team_members', 'api_keys', 'user_permissions', 'principal_permissions'].forEach((table) => {
+  ['team_members', 'api_keys', 'user_permissions', 'principal_permissions', 'team_member_roles'].forEach((table) => {
     expect(sqlite.prepare(`SELECT COUNT(*) FROM ${table}`).values()[0]).toEqual([3]);
   });
   expect(emitted).not.toHaveBeenCalled();

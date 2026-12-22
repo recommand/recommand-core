@@ -34,6 +34,8 @@ interface UserState {
 
   // Permissions per team (keyed by teamId)
   teamPermissions: Record<string, string[]>;
+  // The names of the roles the user holds, per team
+  teamRoleNames: Record<string, string[]>;
   globalPermissions: string[];
 
   // Feature flags from server
@@ -87,6 +89,7 @@ function transformUserData(data: any): UserWithoutPassword & {
   teams?: Team[];
   completedOnboardingSteps: MinimalCompletedOnboardingStep[];
   teamPermissions?: Record<string, string[]>;
+  teamRoleNames?: Record<string, string[]>;
   globalPermissions?: string[];
 } {
   return {
@@ -102,6 +105,7 @@ function transformUserData(data: any): UserWithoutPassword & {
     })),
     completedOnboardingSteps: data.completedOnboardingSteps,
     teamPermissions: data.teamPermissions,
+    teamRoleNames: data.teamRoleNames,
     globalPermissions: data.globalPermissions,
   };
 }
@@ -120,6 +124,7 @@ export const useUserStore = create<UserState>((set, get) => ({
   teamsAreLoaded: false,
   activeTeam: null,
   teamPermissions: {},
+  teamRoleNames: {},
   globalPermissions: [],
   features: { s3Enabled: false, teamLogoEnabled: false },
 
@@ -137,6 +142,7 @@ export const useUserStore = create<UserState>((set, get) => ({
           isLoading: false,
           completedOnboardingSteps: transformedUser.completedOnboardingSteps,
           teamPermissions: transformedUser.teamPermissions ?? {},
+          teamRoleNames: transformedUser.teamRoleNames ?? {},
           globalPermissions: transformedUser.globalPermissions ?? [],
           features: (userData.data as any).features ?? { s3Enabled: false, teamLogoEnabled: false },
         });
@@ -227,6 +233,7 @@ export const useUserStore = create<UserState>((set, get) => ({
           activeTeam: null,
           teams: [],
           teamPermissions: {},
+          teamRoleNames: {},
           globalPermissions: [],
         });
         setStoredActiveTeamId(null);

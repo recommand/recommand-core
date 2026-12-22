@@ -1,10 +1,45 @@
 import { removeTeamFromGrants } from "@core/data/oauth-grants";
 import { assertTeamKeepsManager } from "@core/data/permissions";
-import { apiKeys, principalPermissions, teamMembers, userPermissions, users } from "@core/db/schema";
+import { RoleNotFoundError } from "@core/data/roles";
+import { insertMemberRoles } from "@core/data/starting-roles";
+import { apiKeys, principalPermissions, teamMemberRoles, teamMembers, teamRoles, userPermissions, users } from "@core/db/schema";
 import { emitBackendEvent, CORE_BACKEND_EVENTS } from "@core/lib/backend-events";
-import { getTeamJoinPermissions } from "@core/lib/permissions";
+import { getRegisteredPermission, getTeamJoinPermissions } from "@core/lib/permissions";
 import { db } from "@recommand/db";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
+
+export type TeamMemberWithRoles = MinimalTeamMember & {
+  /** How many permissions the member holds directly, next to their roles. Managing the team isn't counted. */
+  individualPermissionCount: number;
+  /** Holds the permission to manage the team. It is only ever granted directly. */
+  isManager: boolean;
+  roles: { id: string; name: string }[];
+};
+
+/** The team's members with the roles each holds, for the member list. */
+export async function getTeamMembersWithRoles(teamId: string): Promise<TeamMemberWithRoles[]> {
+  const members = await getMinimalTeamMembers(teamId);
+  const held = await db
+    .select({ id: teamRoles.id, name: teamRoles.name, userId: teamMemberRoles.userId })
+    .from(teamMemberRoles)
+    .innerJoin(teamRoles, eq(teamRoles.id, teamMemberRoles.roleId))
+    .where(eq(teamMemberRoles.teamId, teamId))
+    .orderBy(asc(teamRoles.createdAt), asc(teamRoles.id));
+  const direct = (
+    await db
+      .select({ permissionId: userPermissions.permissionId, userId: userPermissions.userId })
+      .from(userPermissions)
+      .where(eq(userPermissions.teamId, teamId))
+  ).filter((grant) => getRegisteredPermission(grant.permissionId)?.scope === "team");
+  const managesTeam = (grant: { permissionId: string }) => grant.permissionId === "core.team.manage";
+
+  return members.map((member) => ({
+    ...member,
+    individualPermissionCount: direct.filter((grant) => grant.userId === member.userId && !managesTeam(grant)).length,
+    isManager: direct.some((grant) => grant.userId === member.userId && managesTeam(grant)),
+    roles: held.filter((role) => role.userId === member.userId).map(({ id, name }) => ({ id, name })),
+  }));
+}
 
 export type MinimalTeamMember = typeof teamMembers.$inferSelect & {
   user: {
@@ -40,12 +75,38 @@ export async function getMinimalTeamMembers(teamId: string): Promise<MinimalTeam
     .where(eq(teamMembers.teamId, teamId));
 }
 
-export async function addTeamMember(teamId: string, userId: string) {
+/**
+ * Adds a member. Given roles, the member gets those and nothing else. Without any said, they get
+ * the permissions every member got before roles existed, granted directly.
+ */
+export async function addTeamMember(
+  teamId: string,
+  userId: string,
+  { assignedByUserId = null, roleIds }: { assignedByUserId?: string | null; roleIds?: string[] } = {},
+) {
   const res = await db.transaction(async (tx) => {
     const members = await tx
       .insert(teamMembers)
       .values({ teamId, userId })
       .returning();
+    if (roleIds) {
+      // Locked, so a role being deleted either goes first and is missing here, or waits and finds it held
+      const roles = roleIds.length > 0
+        ? await tx
+            .select({ id: teamRoles.id })
+            .from(teamRoles)
+            .where(and(eq(teamRoles.teamId, teamId), inArray(teamRoles.id, roleIds)))
+            .for("share")
+        : [];
+      const missing = roleIds.find((roleId) => !roles.some((role) => role.id === roleId));
+      if (missing) {
+        throw new RoleNotFoundError(missing);
+      }
+      await insertMemberRoles(tx, { assignedByUserId, roleIds, teamId, userId });
+
+      return members;
+    }
+
     const joinPermissions = getTeamJoinPermissions();
     if (joinPermissions.length > 0) {
       await tx
@@ -85,6 +146,8 @@ export async function removeTeamMember(teamId: string, userId: string) {
 
     await tx.delete(userPermissions)
       .where(and(eq(userPermissions.teamId, teamId), eq(userPermissions.userId, userId)));
+    await tx.delete(teamMemberRoles)
+      .where(and(eq(teamMemberRoles.teamId, teamId), eq(teamMemberRoles.userId, userId)));
     await removeTeamFromGrants(teamId, { executor: tx, userId });
 
     return tx.delete(teamMembers)
