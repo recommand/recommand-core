@@ -199,7 +199,9 @@ describe("describeIdempotentValidationErrorResponse and describeIdempotencyConfl
       properties: { code: { enum: ["invalid_idempotency_key"] } },
     });
     expect(document.components?.schemas?.IdempotencyErrorResponse).toMatchObject({
-      properties: { code: { enum: ["idempotency_in_progress", "idempotency_outcome_unknown"] } },
+      properties: {
+        code: { anyOf: [{ enum: ["idempotency_in_progress", "idempotency_outcome_unknown"] }, { type: "string" }] },
+      },
     });
   });
 });

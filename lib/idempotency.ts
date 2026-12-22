@@ -5,7 +5,7 @@ import {
   releaseIdempotencyKey,
   reserveIdempotencyKey,
 } from "@core/data/idempotency-keys";
-import { bodySchemaMetadata, describeErrorResponse, validationErrorResponse } from "@core/lib/api-docs";
+import { bodySchemaMetadata, describeErrorResponse, openEnum, validationErrorResponse } from "@core/lib/api-docs";
 import type { AuthenticatedTeamContext, AuthenticatedUserContext } from "@core/lib/auth-middleware";
 import { actionFailure } from "@recommand/lib/utils";
 import { zodResolver } from "@recommand/lib/zod-validator";
@@ -364,11 +364,9 @@ export const describeIdempotentValidationErrorResponse = (description: string) =
 
 const idempotencyFailureResponse = z
   .object({
-    code: z
-      .enum(["idempotency_in_progress", "idempotency_outcome_unknown"])
-      .openapi({
-        description: "Why the request was refused.",
-      }),
+    code: openEnum(z.enum(["idempotency_in_progress", "idempotency_outcome_unknown"])).openapi({
+      description: "Why the request was refused.",
+    }),
   })
   .openapi({ ref: "IdempotencyErrorResponse" });
 

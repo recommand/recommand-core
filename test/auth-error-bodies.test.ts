@@ -26,7 +26,7 @@ describe("requireTeamAccess", () => {
       content: { "application/json": { schema: { $ref: "#/components/schemas/TeamSelectionErrorResponse" } } },
     });
     expect(document.components?.schemas?.TeamSelectionErrorResponse).toMatchObject({
-      properties: { code: { $ref: "#/components/schemas/TeamSelectionErrorCode" } },
+      properties: { code: { anyOf: [{ $ref: "#/components/schemas/TeamSelectionErrorCode" }, { type: "string" }] } },
     });
   });
 });
