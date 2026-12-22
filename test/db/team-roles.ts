@@ -4,10 +4,12 @@ import type { AuthenticatedUserContext } from "../../lib/auth-middleware";
 import { pool, useTestDatabase } from "./harness";
 
 process.env.JWT_SECRET = "team-roles-test-only-signing-key";
-const { memberPermission, registerPermission, getRolePermissions } = await import("../../lib/permissions");
+const { memberPermission, registerPermission, registerStartingRole, getRolePermissions } = await import("../../lib/permissions");
 ["documents.read", "documents.send", "documents.delete"].forEach((id) =>
   registerPermission(memberPermission({ delegation: "all", description: id, id: `test.${id}`, name: id, resource: "Documents" })),
 );
+registerStartingRole({ description: "Looks", key: "reader", name: "Reader", permissionIds: ["test.documents.read"], position: 10 });
+registerStartingRole({ description: "Everything", hasEveryPermission: true, isGivenToCreator: true, key: "administrator", name: "Administrator", permissionIds: [], position: 20 });
 
 const { default: apiKeys } = await import("../../api/api-keys");
 const { default: permissions } = await import("../../api/permissions");
@@ -15,6 +17,7 @@ const { default: roles } = await import("../../api/roles");
 const { default: teamMembers } = await import("../../api/team-members");
 const { hasPermission, listMemberTeamPermissionIds, listOwnerTeamPermissionIds } = await import("../../data/permissions");
 const { hasPrincipalPermission } = await import("../../data/principal-permissions");
+const { createTeam } = await import("../../data/teams");
 const { createSession } = await import("../../lib/session");
 
 const app = new Hono<AuthenticatedUserContext>();
@@ -220,6 +223,16 @@ test("giving and taking roles and changing a role are written to the audit log",
     { action: "revoke_access", object_type: "core.member_roles" },
     { action: "delete", object_type: "core.role" },
   ]);
+});
+
+test("a new team starts with the starting roles, and its creator with the creator's role and Manage team", async () => {
+  const team = await createTeam("owner", { name: "Fresh" });
+
+  const { rows } = await pool.query("SELECT name FROM team_roles WHERE team_id = $1 ORDER BY id", [team.id]);
+  expect(rows.map((row) => row.name)).toEqual(["Reader", "Administrator"]);
+  const direct = await pool.query("SELECT permission_id FROM user_permissions WHERE team_id = $1", [team.id]);
+  expect(direct.rows).toEqual([{ permission_id: "core.team.manage" }]);
+  expect((await listMemberTeamPermissionIds("owner", team.id)).toSorted()).toEqual([...everyRolePermission(), "core.team.manage"].toSorted());
 });
 
 test("deleting a role and giving it to a member at once never leaves the member with a role that is gone", async () => {

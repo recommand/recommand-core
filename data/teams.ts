@@ -1,7 +1,7 @@
 import { removeTeamFromGrants } from "@core/data/oauth-grants";
-import { completedOnboardingSteps, teamMembers, teams, userPermissions, users } from "@core/db/schema";
+import { addCreatorAccess } from "@core/data/starting-roles";
+import { completedOnboardingSteps, teamMembers, teams, users } from "@core/db/schema";
 import { emitBackendEvent, CORE_BACKEND_EVENTS, type TeamDeletionEvent } from "@core/lib/backend-events";
-import { getTeamCreationPermissions } from "@core/lib/permissions";
 import { CORE_ONBOARDING_STEPS } from "@core/lib/onboarding-steps";
 import { presignUrl, isTeamLogoEnabled } from "@core/lib/s3";
 import { resolveSupportedLanguage, toSupportedLanguage } from "@core/lib/translations-server";
@@ -75,18 +75,7 @@ export async function createTeam(
       teamId: newTeam.id,
     });
 
-    // Grant team creation permissions to the creator
-    const creationPermissions = getTeamCreationPermissions();
-    if (creationPermissions.length > 0) {
-      await tx.insert(userPermissions).values(
-        creationPermissions.map(permission => ({
-          userId,
-          teamId: newTeam.id,
-          permissionId: permission.id,
-          grantedByUserId: null, // System-granted on team creation
-        }))
-      );
-    }
+    await addCreatorAccess(tx, newTeam.id, userId);
 
     if (!askForName) {
       await tx.insert(completedOnboardingSteps).values({
