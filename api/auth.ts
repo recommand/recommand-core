@@ -5,9 +5,9 @@ import { createSession, deleteSession, revokeUserSessions } from "@core/lib/sess
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { Server } from "@recommand/lib/api";
 import { db } from "@recommand/db";
-import { teamMemberRoles, teamRolePermissions, users, userGlobalPermissions, userPermissions } from "@core/db/schema";
+import { teamMemberRoles, teamRolePermissions, teamRoles, users, userGlobalPermissions, userPermissions } from "@core/db/schema";
 import { getRegisteredPermission } from "@core/lib/permissions";
-import { eq, inArray, and, sql } from "drizzle-orm";
+import { asc, eq, inArray, and, sql } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import { createTeam, getUserTeams, updateTeam, deleteTeam, resolveTeamLogoUrl } from "@core/data/teams";
 import { isS3Enabled, isTeamLogoEnabled } from "@core/lib/s3";
@@ -267,6 +267,20 @@ const me = server.get(
         }
       }
 
+      // The names of the roles the user holds in each team, for showing them their own access
+      const teamRoleNames: Record<string, string[]> = {};
+      if (teamIds.length > 0) {
+        const held = await db
+          .select({ name: teamRoles.name, teamId: teamMemberRoles.teamId })
+          .from(teamMemberRoles)
+          .innerJoin(teamRoles, eq(teamRoles.id, teamMemberRoles.roleId))
+          .where(and(eq(teamMemberRoles.userId, user.id), inArray(teamMemberRoles.teamId, teamIds)))
+          .orderBy(asc(teamRoles.createdAt), asc(teamRoles.id));
+        held.forEach((role) => {
+          teamRoleNames[role.teamId] = [...(teamRoleNames[role.teamId] ?? []), role.name];
+        });
+      }
+
       const globalPermissionRows = await db
         .select({ permissionId: userGlobalPermissions.permissionId })
         .from(userGlobalPermissions)
@@ -281,6 +295,7 @@ const me = server.get(
             teams: user.teams?.map(resolveTeamLogoUrl),
             completedOnboardingSteps,
             teamPermissions,
+            teamRoleNames,
             globalPermissions,
             features: {
               s3Enabled: isS3Enabled(),
