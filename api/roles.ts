@@ -1,5 +1,7 @@
 import { zodValidator } from "@recommand/lib/zod-validator";
+import { describeRoute } from "hono-openapi";
 import { z } from "zod";
+import "zod-openapi/extend";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { Server, type Context } from "@recommand/lib/api";
 import { requireTeamAccess } from "@core/lib/auth-middleware";
@@ -25,13 +27,58 @@ import {
   updateTeamRole,
   type TeamRole,
 } from "@core/data/roles";
-import { requirePermission } from "@core/lib/permissions/permission-middleware";
+import { describeErrorResponse, describeSuccessResponse, describeValidationErrorResponse } from "@core/lib/api-docs";
+import { insufficientPermissionBody, requirePermission } from "@core/lib/permissions/permission-middleware";
 import { audit } from "@core/lib/audit";
 
 const server = new Server();
 
 const roleName = z.string().trim().min(1).max(60);
 const roleDescription = z.string().trim().max(200);
+
+const roleSchema = z
+  .object({
+    createdAt: z.string().datetime(),
+    description: z.string().openapi({ description: "What the role is for. Empty when it has none." }),
+    id: z.string().openapi({ description: "The role's id." }),
+    memberIds: z.array(z.string()).openapi({ description: "The ids of the users who hold the role, invited ones included." }),
+    name: z.string().openapi({ description: "The role's name, unique within the team whatever its case." }),
+    permissionIds: z.array(z.string()).openapi({ description: "The ids of the team permissions the role holds." }),
+    teamId: z.string(),
+    updatedAt: z.string().datetime(),
+  })
+  .openapi({ description: "A named set of team permissions. A member who holds it can do what it allows.", ref: "TeamRole" });
+
+const memberRoleIdsSchema = z.object({
+  roleIds: z.array(z.string()).openapi({ description: "The ids of the roles the member holds." }),
+});
+
+const TAGS = ["Roles"];
+
+const roleNotFoundResponse = describeErrorResponse(404, "The team has no role with that id");
+
+// Replaces the 403 `requirePermission` documents, so it names that cause too
+const lacksPermissionResponse = describeErrorResponse(
+  403,
+  "The credential lacks the `core.team.manage` permission, or a permission the change gives or takes.",
+  insufficientPermissionBody
+);
+
+const invalidRoleResponse = describeErrorResponse(
+  400,
+  "The request doesn't match its schema, or a permission is unknown, not a team permission, or one that can't be part of a role.",
+  z.object({
+    code: z.literal("individual_only_permission").optional().openapi({
+      description: "Set when a permission is given to one member at a time and can't be part of a role.",
+    }),
+  })
+);
+
+const roleNameTakenResponse = describeErrorResponse(
+  409,
+  "The team already has a role with that name",
+  z.object({ code: z.literal("role_name_taken").optional() })
+);
 
 const roleSnapshot = (role: TeamRole) => ({
   description: role.description,
@@ -117,6 +164,17 @@ const _listRoles = server.get(
   "/auth/teams/:teamId/roles",
   requireTeamAccess(),
   requirePermission("core.team.manage"),
+  describeRoute({
+    description: "List the team's roles, oldest first, with the permissions each holds and the members who hold it.",
+    hide: true,
+    operationId: "listTeamRoles",
+    responses: {
+      ...describeSuccessResponse("The team's roles", z.object({ roles: z.array(roleSchema) })),
+      ...describeErrorResponse(500, "Failed to list the roles"),
+    },
+    summary: "List Team Roles",
+    tags: TAGS,
+  }),
   withTranslation(),
   zodValidator("param", z.object({ teamId: z.string() })),
   async (c) => {
@@ -135,6 +193,18 @@ const _getRole = server.get(
   "/auth/teams/:teamId/roles/:roleId",
   requireTeamAccess(),
   requirePermission("core.team.manage"),
+  describeRoute({
+    description: "Get one of the team's roles.",
+    hide: true,
+    operationId: "getTeamRole",
+    responses: {
+      ...describeSuccessResponse("The role", z.object({ role: roleSchema })),
+      ...roleNotFoundResponse,
+      ...describeErrorResponse(500, "Failed to get the role"),
+    },
+    summary: "Get Team Role",
+    tags: TAGS,
+  }),
   withTranslation(),
   zodValidator("param", z.object({ roleId: z.string(), teamId: z.string() })),
   async (c) => {
@@ -158,6 +228,20 @@ const _createRole = server.post(
   "/auth/teams/:teamId/roles",
   requireTeamAccess(),
   requirePermission("core.team.manage"),
+  describeRoute({
+    description: "Make a role in the team. Putting a permission in a role is giving it, so the caller must be able to grant each of them, and an API key must hold them itself.",
+    hide: true,
+    operationId: "createTeamRole",
+    responses: {
+      ...describeSuccessResponse("The role was made", z.object({ role: roleSchema })),
+      ...invalidRoleResponse,
+      ...lacksPermissionResponse,
+      ...roleNameTakenResponse,
+      ...describeErrorResponse(500, "Failed to make the role"),
+    },
+    summary: "Create Team Role",
+    tags: TAGS,
+  }),
   withTranslation(),
   zodValidator("param", z.object({ teamId: z.string() })),
   zodValidator(
@@ -194,6 +278,21 @@ const _updateRole = server.put(
   "/auth/teams/:teamId/roles/:roleId",
   requireTeamAccess(),
   requirePermission("core.team.manage"),
+  describeRoute({
+    description: "Change a role's name, description or permissions. Fields left out stay as they are, and `permissionIds` replaces the whole set. The change applies at once to every member who holds the role, and to their API keys and connected apps.",
+    hide: true,
+    operationId: "updateTeamRole",
+    responses: {
+      ...describeSuccessResponse("The role was changed", z.object({ role: roleSchema })),
+      ...invalidRoleResponse,
+      ...lacksPermissionResponse,
+      ...roleNotFoundResponse,
+      ...roleNameTakenResponse,
+      ...describeErrorResponse(500, "Failed to change the role"),
+    },
+    summary: "Update Team Role",
+    tags: TAGS,
+  }),
   withTranslation(),
   zodValidator("param", z.object({ roleId: z.string(), teamId: z.string() })),
   zodValidator(
@@ -236,6 +335,26 @@ const _deleteRole = server.delete(
   "/auth/teams/:teamId/roles/:roleId",
   requireTeamAccess(),
   requirePermission("core.team.manage"),
+  describeRoute({
+    description: "Delete a role that no member holds.",
+    hide: true,
+    operationId: "deleteTeamRole",
+    responses: {
+      ...describeSuccessResponse("The role was deleted"),
+      ...roleNotFoundResponse,
+      ...describeErrorResponse(
+        409,
+        "Members still hold the role. Take it from them first.",
+        z.object({
+          code: z.literal("role_in_use").optional(),
+          memberIds: z.array(z.string()).optional().openapi({ description: "The ids of the users who hold the role." }),
+        })
+      ),
+      ...describeErrorResponse(500, "Failed to delete the role"),
+    },
+    summary: "Delete Team Role",
+    tags: TAGS,
+  }),
   withTranslation(),
   zodValidator("param", z.object({ roleId: z.string(), teamId: z.string() })),
   async (c) => {
@@ -261,6 +380,17 @@ const _getMemberRoles = server.get(
   "/auth/teams/:teamId/members/:userId/roles",
   requireTeamAccess(),
   requirePermission("core.team.manage"),
+  describeRoute({
+    description: "List the roles a member holds in the team.",
+    hide: true,
+    operationId: "listTeamMemberRoles",
+    responses: {
+      ...describeSuccessResponse("The member's roles", memberRoleIdsSchema),
+      ...describeErrorResponse(500, "Failed to list the member's roles"),
+    },
+    summary: "List Team Member Roles",
+    tags: TAGS,
+  }),
   withTranslation(),
   zodValidator("param", z.object({ teamId: z.string(), userId: z.string() })),
   async (c) => {
@@ -281,6 +411,25 @@ const _setMemberRoles = server.put(
   "/auth/teams/:teamId/members/:userId/roles",
   requireTeamAccess(),
   requirePermission("core.team.manage"),
+  describeRoute({
+    description: "Replace the roles a member holds in the team. Giving or taking a role gives or takes every permission it holds, so the caller must be able to grant each of them, and an API key must hold them itself.",
+    hide: true,
+    operationId: "setTeamMemberRoles",
+    responses: {
+      ...describeSuccessResponse("The member's roles were replaced", memberRoleIdsSchema),
+      ...describeValidationErrorResponse("The request doesn't match its schema"),
+      // Replaces the 403 `requirePermission` documents, so it names these causes too
+      ...describeErrorResponse(
+        403,
+        "The credential lacks the `core.team.manage` permission or a permission the change gives or takes, or the user is not a member of the team.",
+        insufficientPermissionBody
+      ),
+      ...describeErrorResponse(404, "The team has no role with one of the ids"),
+      ...describeErrorResponse(500, "Failed to replace the member's roles"),
+    },
+    summary: "Set Team Member Roles",
+    tags: TAGS,
+  }),
   withTranslation(),
   zodValidator("param", z.object({ teamId: z.string(), userId: z.string() })),
   zodValidator("json", z.object({ roleIds: z.array(z.string()) })),
