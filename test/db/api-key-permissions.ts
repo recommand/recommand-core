@@ -445,6 +445,7 @@ const TEAM_ROUTE_PERMISSIONS: Record<string, string> = {
   "DELETE /auth/teams/:teamId/logo": "core.team.manage",
   "DELETE /auth/teams/:teamId/members/:userId": "core.team.manage",
   "DELETE /auth/teams/:teamId/members/:userId/permissions/:permissionId": "core.team.manage",
+  "DELETE /auth/teams/:teamId/roles/:roleId": "core.team.manage",
   "GET /:teamId/api-keys": "core.api_keys.read",
   "GET /:teamId/api-keys/available-permissions": "core.api_keys.write",
   "GET /:teamId/api-keys/is-creation-permitted": "core.api_keys.read",
@@ -457,7 +458,10 @@ const TEAM_ROUTE_PERMISSIONS: Record<string, string> = {
   "GET /auth/teams/:teamId/members": "core.members.read",
   "GET /auth/teams/:teamId/members/:userId/permissions": "core.team.manage",
   "GET /auth/teams/:teamId/members/:userId/permissions/:permissionId": "core.team.manage",
+  "GET /auth/teams/:teamId/members/:userId/roles": "core.team.manage",
   "GET /auth/teams/:teamId/permissions": "core.team.manage",
+  "GET /auth/teams/:teamId/roles": "core.team.manage",
+  "GET /auth/teams/:teamId/roles/:roleId": "core.team.manage",
   "PATCH /:teamId/rules/:id": "core.rules.write",
   "POST /:teamId/api-keys": "core.api_keys.write",
   "POST /:teamId/rules": "core.rules.write",
@@ -465,8 +469,11 @@ const TEAM_ROUTE_PERMISSIONS: Record<string, string> = {
   "POST /auth/teams/:teamId/logo": "core.team.manage",
   "POST /auth/teams/:teamId/members": "core.team.manage",
   "POST /auth/teams/:teamId/members/:userId/permissions": "core.team.manage",
+  "POST /auth/teams/:teamId/roles": "core.team.manage",
   "PUT /:teamId/api-keys/:apiKeyId/permissions": "core.api_keys.write",
   "PUT /auth/teams/:teamId": "core.team.manage",
+  "PUT /auth/teams/:teamId/members/:userId/roles": "core.team.manage",
+  "PUT /auth/teams/:teamId/roles/:roleId": "core.team.manage",
 };
 
 describe("Core team routes", () => {

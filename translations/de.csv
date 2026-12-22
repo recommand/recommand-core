@@ -592,3 +592,7 @@ Custom range…,Benutzerdefinierter Zeitraum…
 Pick the first day,Ersten Tag auswählen
 Loading more...,Weitere werden geladen...
 Load more,Mehr laden
+Role not found,Rolle nicht gefunden
+This team already has a role with that name.,Dieses Team hat bereits eine Rolle mit diesem Namen.
+Members still hold this role. Take it from them first.,Mitglieder haben diese Rolle noch. Nehmen Sie sie ihnen zuerst weg.
+This permission is given to one member at a time and can't be part of a role.,Diese Berechtigung wird einzeln pro Mitglied vergeben und kann nicht Teil einer Rolle sein.

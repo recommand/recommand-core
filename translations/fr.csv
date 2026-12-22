@@ -592,3 +592,7 @@ Custom range…,Période personnalisée…
 Pick the first day,Choisir le premier jour
 Loading more...,Chargement...
 Load more,Charger plus
+Role not found,Rôle introuvable
+This team already has a role with that name.,Cette équipe a déjà un rôle portant ce nom.
+Members still hold this role. Take it from them first.,Des membres ont encore ce rôle. Retirez-le-leur d'abord.
+This permission is given to one member at a time and can't be part of a role.,Cette autorisation est accordée membre par membre et ne peut pas faire partie d'un rôle.
