@@ -593,6 +593,20 @@ Pick the first day,Choisir le premier jour
 Loading more...,Chargement...
 Load more,Charger plus
 Role not found,Rôle introuvable
+No roles,Aucun rôle
+Roles,Rôles
+Only manager,Seul gestionnaire
+Manages the team,Gère l'équipe
+1 individual permission,1 autorisation individuelle
+{0} individual permissions,{0} autorisations individuelles
+Manage what {0} can do,Gérer ce que {0} peut faire
+Manage roles and permissions,Gérer les rôles et les autorisations
+You're the only team manager,Vous êtes le seul gestionnaire de l'équipe
+The only team manager,Le seul gestionnaire de l'équipe
+A team always keeps a manager\, so you can't leave yet. Open another member and give them Manage team first.,Une équipe garde toujours un gestionnaire\, vous ne pouvez donc pas encore la quitter. Ouvrez un autre membre et donnez-lui d'abord Gérer l'équipe.
+A team always keeps a manager\, so this member can't be removed yet. Give another member Manage team first.,Une équipe garde toujours un gestionnaire\, ce membre ne peut donc pas encore être retiré. Donnez d'abord Gérer l'équipe à un autre membre.
+1 person · roles and permissions apply to every company in this team,1 personne · les rôles et autorisations s'appliquent à chaque entreprise de cette équipe
+{0} people · roles and permissions apply to every company in this team,{0} personnes · les rôles et autorisations s'appliquent à chaque entreprise de cette équipe
 This team already has a role with that name.,Cette équipe a déjà un rôle portant ce nom.
 Members still hold this role. Take it from them first.,Des membres ont encore ce rôle. Retirez-le-leur d'abord.
 This permission is given to one member at a time and can't be part of a role.,Cette autorisation est accordée membre par membre et ne peut pas faire partie d'un rôle.

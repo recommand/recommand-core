@@ -1,10 +1,43 @@
 import { removeTeamFromGrants } from "@core/data/oauth-grants";
 import { assertTeamKeepsManager } from "@core/data/permissions";
-import { apiKeys, principalPermissions, teamMemberRoles, teamMembers, userPermissions, users } from "@core/db/schema";
+import { apiKeys, principalPermissions, teamMemberRoles, teamMembers, teamRoles, userPermissions, users } from "@core/db/schema";
 import { emitBackendEvent, CORE_BACKEND_EVENTS } from "@core/lib/backend-events";
-import { getTeamJoinPermissions } from "@core/lib/permissions";
+import { getRegisteredPermission, getTeamJoinPermissions } from "@core/lib/permissions";
 import { db } from "@recommand/db";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
+
+export type TeamMemberWithRoles = MinimalTeamMember & {
+  /** How many permissions the member holds directly, next to their roles. Managing the team isn't counted. */
+  individualPermissionCount: number;
+  /** Holds the permission to manage the team. It is only ever granted directly. */
+  isManager: boolean;
+  roles: { id: string; name: string }[];
+};
+
+/** The team's members with the roles each holds, for the member list. */
+export async function getTeamMembersWithRoles(teamId: string): Promise<TeamMemberWithRoles[]> {
+  const members = await getMinimalTeamMembers(teamId);
+  const held = await db
+    .select({ id: teamRoles.id, name: teamRoles.name, userId: teamMemberRoles.userId })
+    .from(teamMemberRoles)
+    .innerJoin(teamRoles, eq(teamRoles.id, teamMemberRoles.roleId))
+    .where(eq(teamMemberRoles.teamId, teamId))
+    .orderBy(asc(teamRoles.createdAt), asc(teamRoles.id));
+  const direct = (
+    await db
+      .select({ permissionId: userPermissions.permissionId, userId: userPermissions.userId })
+      .from(userPermissions)
+      .where(eq(userPermissions.teamId, teamId))
+  ).filter((grant) => getRegisteredPermission(grant.permissionId)?.scope === "team");
+  const managesTeam = (grant: { permissionId: string }) => grant.permissionId === "core.team.manage";
+
+  return members.map((member) => ({
+    ...member,
+    individualPermissionCount: direct.filter((grant) => grant.userId === member.userId && !managesTeam(grant)).length,
+    isManager: direct.some((grant) => grant.userId === member.userId && managesTeam(grant)),
+    roles: held.filter((role) => role.userId === member.userId).map(({ id, name }) => ({ id, name })),
+  }));
+}
 
 export type MinimalTeamMember = typeof teamMembers.$inferSelect & {
   user: {

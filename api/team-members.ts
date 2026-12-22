@@ -3,7 +3,7 @@ import { z } from "zod";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { Server } from "@recommand/lib/api";
 import { LastTeamManagerError } from "@core/data/permissions";
-import { getMinimalTeamMembers, addTeamMember, removeTeamMember, getUserByEmail, isTeamMember } from "@core/data/team-members";
+import { getTeamMembersWithRoles, addTeamMember, removeTeamMember, getUserByEmail, isTeamMember } from "@core/data/team-members";
 import { requireTeamAccess } from "@core/lib/auth-middleware";
 import { withTranslation } from "@core/lib/translation-middleware";
 import { lastTeamManagerFailure, lastTeamManagerResponse, requirePermission } from "@core/lib/permissions/permission-middleware";
@@ -39,7 +39,7 @@ const _getTeamMembers = server.get(
   async (c) => {
     const t = c.get("t");
     try {
-      const members = await getMinimalTeamMembers(c.get("team").id);
+      const members = await getTeamMembersWithRoles(c.get("team").id);
       return c.json(
         actionSuccess({
           members,

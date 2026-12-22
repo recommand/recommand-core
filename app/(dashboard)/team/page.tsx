@@ -13,9 +13,10 @@ import { Input } from "@core/components/ui/input";
 import { Spinner } from "@core/components/ui/spinner";
 import { toast } from "@core/components/ui/sonner";
 import { stringifyActionFailure } from "@recommand/lib/utils";
-import type { MinimalTeamMember } from "@core/data/team-members";
+import type { TeamMemberWithRoles } from "@core/data/team-members";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@core/components/ui/tooltip";
 import { useActiveTeam, useHasPermission, useFeatures, useUser } from "@core/hooks/user";
-import { Copy, Upload } from "lucide-react";
+import { ChevronRight, Copy, Lock, Upload } from "lucide-react";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
 import { DateTime } from "@core/components/date-time";
 import { DetailItem, DetailList } from "@core/components/detail-list";
@@ -96,7 +97,7 @@ function TeamTab({
   const navigate = useNavigate();
   const fetchTeams = useUserStore((x) => x.fetchTeams);
   const uiConfig = useUIConfig<SettingsUIConfig>(SETTINGS_UI_CONFIG, EMPTY_UI_CONFIG);
-  const [teamMembers, setTeamMembers] = useState<MinimalTeamMember[]>([]);
+  const [teamMembers, setTeamMembers] = useState<TeamMemberWithRoles[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -223,9 +224,11 @@ function TeamTab({
     return [...members].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   }, [teamMembers, search]);
   const pendingCount = teamMembers.filter((member) => !member.user.emailVerified).length;
-  const isOnlyMember = teamMembers.length <= 1;
+  // A team always keeps a manager with a confirmed email, so the only one can't leave or be removed
+  const managers = teamMembers.filter((member) => member.isManager && member.user.emailVerified && !member.user.isAdmin);
+  const onlyManagerId = managers.length === 1 ? managers[0]!.user.id : null;
 
-  const columns: ColumnDef<MinimalTeamMember>[] = [
+  const columns: ColumnDef<TeamMemberWithRoles>[] = [
     {
       id: "member",
       header: t`Member`,
@@ -242,8 +245,8 @@ function TeamTab({
             >
               {initials(email)}
             </span>
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="truncate text-sm">{email}</span>
+            <div className="flex max-w-52 min-w-0 items-center gap-2 2xl:max-w-none">
+              <span className="truncate text-sm" title={email}>{email}</span>
               {isYou && <span className="text-micro text-muted-foreground uppercase">{t`You`}</span>}
             </div>
           </div>
@@ -251,19 +254,50 @@ function TeamTab({
       },
     },
     {
-      id: "permissions",
-      header: t`Permissions`,
-      cell: ({ row }) =>
-        canManageTeam ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            nativeButton={false}
-            render={<Link to={`/team/member/${row.original.user.id}`} />}
+      id: "roles",
+      header: t`Roles`,
+      cell: ({ row }) => {
+        const { individualPermissionCount, isManager, roles: held, user } = row.original;
+        const isOnlyManager = user.id === onlyManagerId;
+        const summary = (
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className={cn("text-sm", held.length === 0 && "text-muted-foreground")}>
+              {held.length > 0 ? held.map((role) => role.name).join(", ") : t`No roles`}
+            </span>
+            {(isManager || individualPermissionCount > 0) && (
+              <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                {isManager && (
+                  <span className="inline-flex items-center gap-1">
+                    {isOnlyManager && <Lock aria-hidden className="size-3" />}
+                    {isOnlyManager ? t`Only manager` : t`Manages the team`}
+                  </span>
+                )}
+                {isManager && individualPermissionCount > 0 && <span aria-hidden>·</span>}
+                {individualPermissionCount > 0 && (
+                  <span>
+                    {individualPermissionCount === 1
+                      ? t`1 individual permission`
+                      : t`${individualPermissionCount} individual permissions`}
+                  </span>
+                )}
+              </span>
+            )}
+          </div>
+        );
+        if (!canManageTeam) return summary;
+        // The cell is the way to the member's page, where roles and permissions are changed
+        return (
+          <Link
+            to={`/team/member/${user.id}`}
+            aria-label={t`Manage what ${user.email} can do`}
+            title={t`Manage roles and permissions`}
+            className="group/roles -mx-2 flex items-center justify-between gap-2 rounded-md px-2 py-1 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {t`Manage`}
-          </Button>
-        ) : null,
+            {summary}
+            <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground group-hover/roles:text-foreground" />
+          </Link>
+        );
+      },
     },
     {
       id: "status",
@@ -293,9 +327,31 @@ function TeamTab({
             header: "",
             cell: ({ row }) => {
               const isYou = row.original.user.id === currentUserId;
-              // The only member cannot leave: the team would have no one left
-              // to manage it. Deleting the team is the way out.
-              if (isYou && isOnlyMember) return null;
+              if (row.original.user.id === onlyManagerId) {
+                // Shown and switched off, with the reason, so the way out is clear: give someone else
+                // the permission, or delete the team
+                return (
+                  <div className="flex justify-end">
+                    <Tooltip>
+                      <TooltipTrigger render={<span tabIndex={0} />}>
+                        <Button variant="ghost-destructive" size="sm" disabled>
+                          {isYou ? t`Leave` : t`Remove`}
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent side="left" className="flex-col items-start gap-0.5 py-1.5">
+                        <span className="font-medium">
+                          {isYou ? t`You're the only team manager` : t`The only team manager`}
+                        </span>
+                        <span>
+                          {isYou
+                            ? t`A team always keeps a manager, so you can't leave yet. Open another member and give them Manage team first.`
+                            : t`A team always keeps a manager, so this member can't be removed yet. Give another member Manage team first.`}
+                        </span>
+                      </TooltipContent>
+                    </Tooltip>
+                  </div>
+                );
+              }
               return (
                 <div className="flex justify-end">
                   <ConfirmDialog
@@ -316,7 +372,7 @@ function TeamTab({
                 </div>
               );
             },
-          } satisfies ColumnDef<MinimalTeamMember>,
+          } satisfies ColumnDef<TeamMemberWithRoles>,
         ]
       : []),
   ];
@@ -339,8 +395,8 @@ function TeamTab({
             <h2 className="text-base font-title">{t`Members`}</h2>
             <p className="text-sm text-muted-foreground">
               {teamMembers.length === 1
-                ? t`1 person · permissions apply to every company in this team`
-                : t`${teamMembers.length} people · permissions apply to every company in this team`}
+                ? t`1 person · roles and permissions apply to every company in this team`
+                : t`${teamMembers.length} people · roles and permissions apply to every company in this team`}
             </p>
           </div>
           <Input

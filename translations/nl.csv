@@ -593,6 +593,20 @@ Pick the first day,Kies de eerste dag
 Loading more...,Meer laden...
 Load more,Meer laden
 Role not found,Rol niet gevonden
+No roles,Geen rollen
+Roles,Rollen
+Only manager,Enige beheerder
+Manages the team,Beheert het team
+1 individual permission,1 afzonderlijke machtiging
+{0} individual permissions,{0} afzonderlijke machtigingen
+Manage what {0} can do,Beheren wat {0} mag doen
+Manage roles and permissions,Rollen en machtigingen beheren
+You're the only team manager,Je bent de enige teambeheerder
+The only team manager,De enige teambeheerder
+A team always keeps a manager\, so you can't leave yet. Open another member and give them Manage team first.,Een team houdt altijd een beheerder\, dus je kunt nog niet vertrekken. Open een ander lid en geef dat eerst Team beheren.
+A team always keeps a manager\, so this member can't be removed yet. Give another member Manage team first.,Een team houdt altijd een beheerder\, dus dit lid kan nog niet worden verwijderd. Geef eerst een ander lid Team beheren.
+1 person · roles and permissions apply to every company in this team,1 persoon · rollen en machtigingen gelden voor elk bedrijf in dit team
+{0} people · roles and permissions apply to every company in this team,{0} personen · rollen en machtigingen gelden voor elk bedrijf in dit team
 This team already has a role with that name.,Dit team heeft al een rol met die naam.
 Members still hold this role. Take it from them first.,Er zijn nog leden met deze rol. Neem de rol eerst bij hen weg.
 This permission is given to one member at a time and can't be part of a role.,Deze machtiging wordt per lid gegeven en kan geen deel zijn van een rol.
