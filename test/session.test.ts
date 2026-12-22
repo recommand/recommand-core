@@ -287,10 +287,10 @@ describe('OpenAPI description', () => {
     expect(paths['/team']?.get?.parameters).toContainEqual(expect.objectContaining({ in: 'header', name: 'Recommand-Team' }));
   });
 
-  test('lets a route describe its own 401 after the middleware', async () => {
+  test("keeps the middleware's 401 beside the one a route describes after it", async () => {
     const { paths } = await generateSpecs(documented);
 
-    expect(paths['/own-401']?.get?.responses?.[401]).toEqual({ description: 'The user is signed out' });
+    expect(paths['/own-401']?.get?.responses?.[401]).toMatchObject({ description: 'Unauthorized\n\nThe user is signed out' });
   });
 });
 
