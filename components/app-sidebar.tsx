@@ -92,7 +92,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const menuItems = useMenuItems();
   const menuGroups = useMenuGroups();
   const location = useLocation();
-  const { user, teams, activeTeam, setActiveTeam } = useUserStore();
+  const { user, teams, activeTeam, setActiveTeam, teamRoleNames } = useUserStore();
   const { t } = useTranslation();
   // The logo at the top of the sidebar: the app's `sidebar.logo` UI config
   // (which should follow the sidebar theme), else the deployment's
@@ -160,6 +160,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         name: user.email.split('@')[0], // Use part before @ as name
         email: user.email,
         avatar: '',
+        roles: activeTeam ? teamRoleNames[activeTeam.id] : undefined,
       }
     : null;
 
