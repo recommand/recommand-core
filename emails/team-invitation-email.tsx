@@ -18,6 +18,8 @@ interface TeamInvitationEmailProps {
   invitedBy?: string | null;
   /** The invited email address. */
   email?: string | null;
+  /** The names of the roles the invited member gets in the team. */
+  roles?: string[];
   t?: TranslationFunction;
 }
 
@@ -27,6 +29,7 @@ export const TeamInvitationEmail = ({
   resetPasswordLink = "https://example.com/reset-password/token",
   invitedBy,
   email,
+  roles = [],
   t = fallbackT,
 }: TeamInvitationEmailProps) => {
   const appName = getAppIdentity().name;
@@ -51,6 +54,7 @@ export const TeamInvitationEmail = ({
         items={[
           { label: t`Team`, value: teamName },
           { label: t`Invited by`, value: invitedBy },
+          { label: roles.length === 1 ? t`Role` : t`Roles`, value: roles.join(", ") },
           { label: t`Expires`, value: t`In 7 days` },
         ]}
       />
@@ -66,6 +70,7 @@ TeamInvitationEmail.PreviewProps = {
   teamName: "Noordhaven Logistics",
   invitedBy: "els@example.com",
   email: "lien@example.com",
+  roles: ["Operator", "Billing"],
   resetPasswordLink: `${baseUrl}/reset-password/sample-token`,
 } as TeamInvitationEmailProps;
 

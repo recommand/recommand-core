@@ -225,6 +225,37 @@ test("giving and taking roles and changing a role are written to the audit log",
   ]);
 });
 
+test("an invite with roles gives those roles and nothing directly", async () => {
+  const role = await createRole("Looks", ["test.documents.read"]);
+  await pool.query("INSERT INTO users (id, email, password_hash, is_admin, email_verified) VALUES ('new', 'new@example.com', 'unused', false, true)");
+
+  const response = await send("POST", "/auth/teams/one/members", "owner", { email: "new@example.com", roleIds: [role] });
+
+  expect(response.status).toBe(200);
+  expect(await listMemberTeamPermissionIds("new", "one")).toEqual(["test.documents.read"]);
+  expect((await pool.query("SELECT 1 FROM user_permissions WHERE user_id = 'new'")).rowCount).toBe(0);
+  const members = (await (await send("GET", "/auth/teams/one/members", "owner")).json()) as { members: { isManager: boolean; roles: { name: string }[]; userId: string }[] };
+  expect(members.members.find((member) => member.userId === "new")).toMatchObject({ isManager: false, roles: [{ name: "Looks" }] });
+  expect(members.members.find((member) => member.userId === "owner")).toMatchObject({ isManager: true, roles: [] });
+});
+
+test("an invite with a role of another team adds nobody", async () => {
+  const foreign = await createRole("Theirs", [], "two");
+  await pool.query("INSERT INTO users (id, email, password_hash, is_admin, email_verified) VALUES ('new', 'new@example.com', 'unused', false, true)");
+
+  const response = await send("POST", "/auth/teams/one/members", "owner", { email: "new@example.com", roleIds: [foreign] });
+
+  expect(response.status).toBe(400);
+  expect((await pool.query("SELECT 1 FROM team_members WHERE user_id = 'new'")).rowCount).toBe(0);
+});
+
+test("an invite without roles gives what every member got before roles existed", async () => {
+  await pool.query("INSERT INTO users (id, email, password_hash, is_admin, email_verified) VALUES ('new', 'new@example.com', 'unused', false, true)");
+
+  expect((await send("POST", "/auth/teams/one/members", "owner", { email: "new@example.com" })).status).toBe(200);
+  expect((await listMemberTeamPermissionIds("new", "one")).toSorted()).toEqual(everyRolePermission());
+});
+
 test("a new team starts with the starting roles, and its creator with the creator's role and Manage team", async () => {
   const team = await createTeam("owner", { name: "Fresh" });
 

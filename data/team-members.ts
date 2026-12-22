@@ -1,5 +1,7 @@
 import { removeTeamFromGrants } from "@core/data/oauth-grants";
 import { assertTeamKeepsManager } from "@core/data/permissions";
+import { RoleNotFoundError } from "@core/data/roles";
+import { insertMemberRoles } from "@core/data/starting-roles";
 import { apiKeys, principalPermissions, teamMemberRoles, teamMembers, teamRoles, userPermissions, users } from "@core/db/schema";
 import { emitBackendEvent, CORE_BACKEND_EVENTS } from "@core/lib/backend-events";
 import { getRegisteredPermission, getTeamJoinPermissions } from "@core/lib/permissions";
@@ -73,12 +75,38 @@ export async function getMinimalTeamMembers(teamId: string): Promise<MinimalTeam
     .where(eq(teamMembers.teamId, teamId));
 }
 
-export async function addTeamMember(teamId: string, userId: string) {
+/**
+ * Adds a member. Given roles, the member gets those and nothing else. Without any said, they get
+ * the permissions every member got before roles existed, granted directly.
+ */
+export async function addTeamMember(
+  teamId: string,
+  userId: string,
+  { assignedByUserId = null, roleIds }: { assignedByUserId?: string | null; roleIds?: string[] } = {},
+) {
   const res = await db.transaction(async (tx) => {
     const members = await tx
       .insert(teamMembers)
       .values({ teamId, userId })
       .returning();
+    if (roleIds) {
+      // Locked, so a role being deleted either goes first and is missing here, or waits and finds it held
+      const roles = roleIds.length > 0
+        ? await tx
+            .select({ id: teamRoles.id })
+            .from(teamRoles)
+            .where(and(eq(teamRoles.teamId, teamId), inArray(teamRoles.id, roleIds)))
+            .for("share")
+        : [];
+      const missing = roleIds.find((roleId) => !roles.some((role) => role.id === roleId));
+      if (missing) {
+        throw new RoleNotFoundError(missing);
+      }
+      await insertMemberRoles(tx, { assignedByUserId, roleIds, teamId, userId });
+
+      return members;
+    }
+
     const joinPermissions = getTeamJoinPermissions();
     if (joinPermissions.length > 0) {
       await tx

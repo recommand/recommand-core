@@ -617,6 +617,10 @@ A team always keeps a manager\, so this member can't be removed yet. Give anothe
 New role,Nouveau rôle
 Every role can be changed. A role can only be deleted once nobody holds it.,Chaque rôle peut être modifié. Un rôle ne peut être supprimé que lorsque plus personne ne l'a.
 This team has no roles. Members hold their permissions individually.,Cette équipe n'a aucun rôle. Les membres ont leurs autorisations individuellement.
+This team has no roles\, so the member starts without permissions. Give them on the member's page.,Cette équipe n'a aucun rôle\, le membre commence donc sans autorisations. Accordez-les sur la page du membre.
+Without a role the member starts without permissions.,Sans rôle\, le membre commence sans autorisations.
+Starts with 1 permission. Managing the team is given separately\, on the member's page.,Commence avec 1 autorisation. La gestion de l'équipe est accordée séparément\, sur la page du membre.
+Starts with {0} permissions. Managing the team is given separately\, on the member's page.,Commence avec {0} autorisations. La gestion de l'équipe est accordée séparément\, sur la page du membre.
 via {0},via {0}
 {0} via {1},{0} via {1}
 A team always keeps a manager\, so you can't untick this or leave the team. Give Manage team to another member first.,Une équipe garde toujours un gestionnaire\, vous ne pouvez donc ni décocher ceci ni quitter l'équipe. Donnez d'abord Gérer l'équipe à un autre membre.
@@ -660,11 +664,14 @@ Nobody holds it\, so nobody loses anything,Personne ne l'a\, donc personne ne pe
 1 member holds it. Take it from them first.,1 membre l'a. Retirez-le-lui d'abord.
 {0} members hold it. Take it from them first.,{0} membres l'ont. Retirez-le-leur d'abord.
 The role "{0}" is removed from this team. Nobody holds it\, so nobody loses a permission. This can't be undone.,Le rôle « {0} » est retiré de cette équipe. Personne ne l'a\, donc personne ne perd d'autorisation. Cette action est irréversible.
+No role,Aucun rôle
 Search roles,Rechercher des rôles
+No role by that name.,Aucun rôle de ce nom.
 Failed to load the roles,Échec du chargement des rôles
 Only team managers can see and change roles.,Seuls les gestionnaires de l'équipe peuvent voir et modifier les rôles.
 A role is a set of permissions. A member can hold several.,Un rôle est un ensemble d'autorisations. Un membre peut en avoir plusieurs.
 No role matches your search.,Aucun rôle ne correspond à votre recherche.
 Nobody,Personne
 Back to roles,Retour aux rôles
+Someone without an account gets an email to set a password. They can do what the roles you choose allow; change that later on the member's page.,Une personne sans compte reçoit un e-mail pour définir un mot de passe. Elle peut faire ce que permettent les rôles choisis ; modifiez cela plus tard sur la page du membre.
 {0} of {1} held,{0} sur {1} attribués

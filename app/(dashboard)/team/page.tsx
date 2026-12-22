@@ -3,6 +3,7 @@ import { PageTemplate } from "@core/components/page-template";
 import { StatusLabel } from "@core/components/ui/status-pixel";
 import { appFetch, rc } from "@recommand/lib/client";
 import type { TeamMembers } from "api/team-members";
+import type { Roles } from "api/roles";
 import type { Auth } from "api/auth";
 import type { TeamLogo } from "api/team-logo";
 import { useEffect, useMemo, useRef, useState, useCallback, type ReactNode } from "react";
@@ -14,6 +15,7 @@ import { Spinner } from "@core/components/ui/spinner";
 import { toast } from "@core/components/ui/sonner";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import type { TeamMemberWithRoles } from "@core/data/team-members";
+import { RolePicker } from "@core/components/permissions/role-picker";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@core/components/ui/tooltip";
 import { useActiveTeam, useHasPermission, useFeatures, useUser } from "@core/hooks/user";
 import { ChevronRight, Copy, Lock, Upload } from "lucide-react";
@@ -21,7 +23,7 @@ import { ConfirmDialog } from "@core/components/confirm-dialog";
 import { DateTime } from "@core/components/date-time";
 import { DetailItem, DetailList } from "@core/components/detail-list";
 import { FormDialog } from "@core/components/form-dialog";
-import { FormField } from "@core/components/form-section";
+import { FormField, fieldLabelClassName } from "@core/components/form-section";
 import { Section } from "@core/components/section";
 import { SettingsTabs } from "@core/components/settings-tabs";
 import { EditTeamDialog } from "@core/components/team-dialogs";
@@ -36,6 +38,34 @@ import { cn } from "@core/lib/utils";
 import type { Languages } from "@core/api/languages";
 
 const client = rc<TeamMembers>("core");
+const rolesClient = rc<Roles>("core");
+
+type Role = { description: string; id: string; memberIds: string[]; name: string; permissionIds: string[] };
+
+/** The team's roles, for those who manage the team: only they may read them. */
+function useTeamRoles(teamId: string | undefined, enabled: boolean) {
+  const [roles, setRoles] = useState<Role[] | null>(null);
+
+  useEffect(() => {
+    setRoles(null);
+    if (!teamId || !enabled) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await rolesClient["auth"]["teams"][":teamId"]["roles"].$get({ param: { teamId } });
+        const json = await response.json();
+        if (!cancelled && json.success && "roles" in json) setRoles(json.roles);
+      } catch {
+        // The invite then offers no roles; the member page still works
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [teamId, enabled]);
+
+  return roles;
+}
 const authClient = rc<Auth>("core");
 const teamLogoClient = rc<TeamLogo>("core");
 const languagesClient = rc<Languages>("core");
@@ -98,6 +128,7 @@ function TeamTab({
   const fetchTeams = useUserStore((x) => x.fetchTeams);
   const uiConfig = useUIConfig<SettingsUIConfig>(SETTINGS_UI_CONFIG, EMPTY_UI_CONFIG);
   const [teamMembers, setTeamMembers] = useState<TeamMemberWithRoles[]>([]);
+  const roles = useTeamRoles(activeTeam?.id, canManageTeam);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -487,7 +518,7 @@ function TeamTab({
         )}
       </div>
 
-      <InviteMemberDialog open={isInviteOpen} onOpenChange={onInviteOpenChange} onInvited={fetchTeamMembers} />
+      <InviteMemberDialog open={isInviteOpen} onOpenChange={onInviteOpenChange} onInvited={fetchTeamMembers} roles={roles ?? []} />
       {canManageTeam && <EditTeamDialog team={activeTeam} open={isEditOpen} onOpenChange={setIsEditOpen} />}
     </div>
   );
@@ -593,26 +624,35 @@ function InviteMemberDialog({
   open,
   onOpenChange,
   onInvited,
+  roles,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onInvited: () => void;
+  roles: Role[];
 }) {
   const { t } = useTranslation();
   const activeTeam = useActiveTeam();
   const [email, setEmail] = useState("");
+  // The role for daily work is ticked to start with, when the team still has one by that name
+  const preselected = useMemo(() => roles.filter((role) => role.name.toLowerCase() === "operator").map((role) => role.id), [roles]);
+  const [roleIds, setRoleIds] = useState<string[]>(preselected);
+  useEffect(() => {
+    if (open) setRoleIds(preselected);
+  }, [open, preselected]);
+  const permissionCount = new Set(roles.filter((role) => roleIds.includes(role.id)).flatMap((role) => role.permissionIds)).size;
 
   const handleInvite = async () => {
     if (!activeTeam?.id || !email.trim()) return false;
     const response = await client["auth"]["teams"][":teamId"]["members"].$post({
       param: { teamId: activeTeam.id },
-      json: { email: email.trim() },
+      json: { email: email.trim(), roleIds },
     });
     const json = await response.json();
     if (!json.success) {
       throw new Error(t(stringifyActionFailure(json.errors)) || t`Failed to add team member`);
     }
-    toast.success(json.message ? t(json.message) : t`Team member added successfully`);
+    toast.success("message" in json && json.message ? t(json.message) : t`Team member added successfully`);
     onInvited();
   };
 
@@ -623,7 +663,7 @@ function InviteMemberDialog({
       onClosed={() => setEmail("")}
       size="sm"
       title={t`Invite member`}
-      description={t`Someone without an account gets an email to set a password. New members get every permission except managing the team; change them under Manage.`}
+      description={t`Someone without an account gets an email to set a password. They can do what the roles you choose allow; change that later on the member's page.`}
       submitLabel={t`Invite`}
       canSubmit={email.trim() !== ""}
       onSubmit={handleInvite}
@@ -640,6 +680,27 @@ function InviteMemberDialog({
           placeholder="name@company.com"
         />
       </FormField>
+      <div className="flex flex-col gap-2">
+        <label className={fieldLabelClassName} htmlFor="invite-roles">
+          {t`Roles`}
+        </label>
+        {roles.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {t`This team has no roles, so the member starts without permissions. Give them on the member's page.`}
+          </p>
+        ) : (
+          <>
+            <RolePicker id="invite-roles" onChange={setRoleIds} roles={roles} value={roleIds} />
+            <p className="text-xs text-muted-foreground">
+              {roleIds.length === 0
+                ? t`Without a role the member starts without permissions.`
+                : permissionCount === 1
+                  ? t`Starts with 1 permission. Managing the team is given separately, on the member's page.`
+                  : t`Starts with ${permissionCount} permissions. Managing the team is given separately, on the member's page.`}
+            </p>
+          </>
+        )}
+      </div>
     </FormDialog>
   );
 }

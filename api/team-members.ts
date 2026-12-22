@@ -2,7 +2,9 @@ import { zodValidator } from "@recommand/lib/zod-validator";
 import { z } from "zod";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { Server } from "@recommand/lib/api";
-import { LastTeamManagerError } from "@core/data/permissions";
+import { LastTeamManagerError, NotAuthorizedError } from "@core/data/permissions";
+import { hasStoredPrincipalPermission } from "@core/data/principal-permissions";
+import { assertActorMayAssignRoles, getTeamRolesById, RoleNotFoundError } from "@core/data/roles";
 import { getTeamMembersWithRoles, addTeamMember, removeTeamMember, getUserByEmail, isTeamMember } from "@core/data/team-members";
 import { requireTeamAccess } from "@core/lib/auth-middleware";
 import { withTranslation } from "@core/lib/translation-middleware";
@@ -17,6 +19,7 @@ import { users } from "@core/db/schema";
 import { eq, sql } from "drizzle-orm";
 import { audit, hashAuditIdentifier } from "@core/lib/audit";
 import { describeRoute } from "hono-openapi";
+import "zod-openapi/extend";
 
 const server = new Server();
 
@@ -67,6 +70,9 @@ const _addTeamMember = server.post(
     "json",
     z.object({
       email: z.string().email(),
+      roleIds: z.array(z.string()).optional().openapi({
+        description: "The roles the member gets. When given, the member can do what those roles allow and nothing else. When left out, the member gets every permission except managing the team, granted directly.",
+      }),
     })
   ),
   async (c) => {
@@ -75,6 +81,22 @@ const _addTeamMember = server.post(
       const reqJson = c.req.valid("json");
       const teamId = c.get("team").id;
       const team = c.get("team");
+
+      let roleNames: string[] = [];
+      if (reqJson.roleIds) {
+        // Giving a role gives every permission it holds, so it takes what granting each of them takes
+        const roles = await getTeamRolesById(teamId, reqJson.roleIds);
+        roleNames = roles.map((role) => role.name);
+        await assertActorMayAssignRoles(c.var.user.id, teamId, roles);
+        const apiKey = c.get("apiKey");
+        if (apiKey !== null) {
+          for (const permissionId of new Set(roles.flatMap((role) => role.permissionIds))) {
+            if (!(await hasStoredPrincipalPermission("api_key", apiKey.id, permissionId))) {
+              throw new NotAuthorizedError("API keys cannot give permissions they do not have");
+            }
+          }
+        }
+      }
 
       let user: { id: string; email: string; emailVerified: boolean } | null;
       let isNewUser = false;
@@ -93,7 +115,7 @@ const _addTeamMember = server.post(
       }
 
       // Add user to team
-      const result = await addTeamMember(teamId, user.id);
+      const result = await addTeamMember(teamId, user.id, { assignedByUserId: c.var.user.id, roleIds: reqJson.roleIds });
       await audit(c, {
         action: "grant_access",
         subsystem: "core.team_members",
@@ -102,6 +124,7 @@ const _addTeamMember = server.post(
         after: {
           userId: user.id,
           teamId,
+          ...(reqJson.roleIds ? { roleIds: reqJson.roleIds } : {}),
         },
         metadata: {
           invitedEmailHash: hashAuditIdentifier(reqJson.email),
@@ -128,7 +151,7 @@ const _addTeamMember = server.post(
         const resetLink = `${process.env.BASE_URL}/reset-password/${resetToken}`;
         const invitationEmail = await getEmailTemplate("team-invitation-email");
         const [inviter] = await db.select({ email: users.email }).from(users).where(eq(users.id, c.var.user.id)).limit(1);
-        const emailProps = { firstName: null, teamName: team.name, resetPasswordLink: resetLink, invitedBy: inviter?.email ?? null, email: user.email, t: emailT };
+        const emailProps = { firstName: null, teamName: team.name, resetPasswordLink: resetLink, invitedBy: inviter?.email ?? null, email: user.email, roles: roleNames, t: emailT };
         await sendEmail({
           to: user.email,
           subject: invitationEmail.subject(emailProps),
@@ -141,6 +164,12 @@ const _addTeamMember = server.post(
         message: isNewUser ? t`Invitation sent successfully` : t`User added to team`
       }));
     } catch (error) {
+      if (error instanceof RoleNotFoundError) {
+        return c.json(actionFailure(t`Role not found`), 400);
+      }
+      if (error instanceof NotAuthorizedError) {
+        return c.json({ ...actionFailure(error.message), code: "insufficient_permission" as const }, 403);
+      }
       console.error(error);
       return c.json(actionFailure(t`Internal server error`), 500);
     }

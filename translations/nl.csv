@@ -617,6 +617,10 @@ A team always keeps a manager\, so this member can't be removed yet. Give anothe
 New role,Nieuwe rol
 Every role can be changed. A role can only be deleted once nobody holds it.,Elke rol kan worden aangepast. Een rol kan pas worden verwijderd als niemand hem nog heeft.
 This team has no roles. Members hold their permissions individually.,Dit team heeft geen rollen. Leden hebben hun machtigingen afzonderlijk.
+This team has no roles\, so the member starts without permissions. Give them on the member's page.,Dit team heeft geen rollen\, dus het lid begint zonder machtigingen. Geef ze op de pagina van het lid.
+Without a role the member starts without permissions.,Zonder rol begint het lid zonder machtigingen.
+Starts with 1 permission. Managing the team is given separately\, on the member's page.,Begint met 1 machtiging. Het team beheren wordt apart gegeven\, op de pagina van het lid.
+Starts with {0} permissions. Managing the team is given separately\, on the member's page.,Begint met {0} machtigingen. Het team beheren wordt apart gegeven\, op de pagina van het lid.
 via {0},via {0}
 {0} via {1},{0} via {1}
 A team always keeps a manager\, so you can't untick this or leave the team. Give Manage team to another member first.,Een team houdt altijd een beheerder\, dus je kunt dit niet uitvinken en het team niet verlaten. Geef eerst een ander lid Team beheren.
@@ -660,11 +664,14 @@ Nobody holds it\, so nobody loses anything,Niemand heeft deze rol\, dus niemand 
 1 member holds it. Take it from them first.,1 lid heeft deze rol. Neem de rol eerst weg.
 {0} members hold it. Take it from them first.,{0} leden hebben deze rol. Neem de rol eerst bij hen weg.
 The role "{0}" is removed from this team. Nobody holds it\, so nobody loses a permission. This can't be undone.,De rol "{0}" wordt uit dit team verwijderd. Niemand heeft de rol\, dus niemand verliest een machtiging. Dit kan niet ongedaan worden gemaakt.
+No role,Geen rol
 Search roles,Rollen zoeken
+No role by that name.,Geen rol met die naam.
 Failed to load the roles,Rollen laden mislukt
 Only team managers can see and change roles.,Alleen teambeheerders kunnen rollen bekijken en aanpassen.
 A role is a set of permissions. A member can hold several.,Een rol is een reeks machtigingen. Een lid kan er meerdere hebben.
 No role matches your search.,Geen rol komt overeen met je zoekopdracht.
 Nobody,Niemand
 Back to roles,Terug naar rollen
+Someone without an account gets an email to set a password. They can do what the roles you choose allow; change that later on the member's page.,Wie nog geen account heeft\, krijgt een e-mail om een wachtwoord in te stellen. Die persoon mag wat de gekozen rollen toelaten; pas dat later aan op de pagina van het lid.
 {0} of {1} held,{0} van {1} toegekend
