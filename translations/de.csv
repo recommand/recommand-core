@@ -772,3 +772,7 @@ The password was removed from your {0} account. From now on you log in with a pa
 After this you log in with your passkey only. If you lose it\, you need both access to your email and one of your recovery codes to get back in.,Danach melden Sie sich nur noch mit Ihrem Passkey an. Wenn Sie ihn verlieren\, benötigen Sie sowohl Zugriff auf Ihre E-Mails als auch einen Ihrer Wiederherstellungscodes\, um sich wieder anzumelden.
 If this wasn't you\, remove "{0}" from your account right away\, change your password and contact support.,Wenn Sie das nicht waren\, entfernen Sie "{0}" sofort aus Ihrem Konto\, ändern Sie Ihr Passwort und wenden Sie sich an den Support.
 If this wasn't you\, remove "{0}" from your account right away and contact support.,Wenn Sie das nicht waren\, entfernen Sie "{0}" sofort aus Ihrem Konto und wenden Sie sich an den Support.
+Role not found,Rolle nicht gefunden
+This team already has a role with that name.,Dieses Team hat bereits eine Rolle mit diesem Namen.
+Members still hold this role. Take it from them first.,Mitglieder haben diese Rolle noch. Nehmen Sie sie ihnen zuerst weg.
+This permission is given to one member at a time and can't be part of a role.,Diese Berechtigung wird einzeln pro Mitglied vergeben und kann nicht Teil einer Rolle sein.

@@ -772,3 +772,7 @@ The password was removed from your {0} account. From now on you log in with a pa
 After this you log in with your passkey only. If you lose it\, you need both access to your email and one of your recovery codes to get back in.,Je logt dan alleen nog in met je passkey. Raak je die kwijt\, dan heb je zowel toegang tot je e-mail als een van je herstelcodes nodig om weer in te loggen.
 If this wasn't you\, remove "{0}" from your account right away\, change your password and contact support.,Was jij dit niet? Verwijder "{0}" dan meteen uit je account\, wijzig je wachtwoord en neem contact op met support.
 If this wasn't you\, remove "{0}" from your account right away and contact support.,Was jij dit niet? Verwijder "{0}" dan meteen uit je account en neem contact op met support.
+Role not found,Rol niet gevonden
+This team already has a role with that name.,Dit team heeft al een rol met die naam.
+Members still hold this role. Take it from them first.,Er zijn nog leden met deze rol. Neem de rol eerst bij hen weg.
+This permission is given to one member at a time and can't be part of a role.,Deze machtiging wordt per lid gegeven en kan geen deel zijn van een rol.

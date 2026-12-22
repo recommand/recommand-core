@@ -772,3 +772,7 @@ The password was removed from your {0} account. From now on you log in with a pa
 After this you log in with your passkey only. If you lose it\, you need both access to your email and one of your recovery codes to get back in.,Vous vous connecterez ensuite uniquement avec votre clé d'accès. Si vous la perdez\, il vous faudra à la fois l'accès à votre messagerie et l'un de vos codes de récupération pour vous reconnecter.
 If this wasn't you\, remove "{0}" from your account right away\, change your password and contact support.,Si vous n'êtes pas à l'origine de cette modification\, supprimez immédiatement "{0}" de votre compte\, changez votre mot de passe et contactez le support.
 If this wasn't you\, remove "{0}" from your account right away and contact support.,Si vous n'êtes pas à l'origine de cette modification\, supprimez immédiatement "{0}" de votre compte et contactez le support.
+Role not found,Rôle introuvable
+This team already has a role with that name.,Cette équipe a déjà un rôle portant ce nom.
+Members still hold this role. Take it from them first.,Des membres ont encore ce rôle. Retirez-le-leur d'abord.
+This permission is given to one member at a time and can't be part of a role.,Cette autorisation est accordée membre par membre et ne peut pas faire partie d'un rôle.
