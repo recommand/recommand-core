@@ -1,4 +1,6 @@
 import {
+  teamMemberRoles,
+  teamRolePermissions,
   userGlobalPermissions,
   userPermissions,
   users,
@@ -117,6 +119,41 @@ async function canAccessTeamPermissions(
   return isTeamMember(userId, teamId, reader);
 }
 
+/**
+ * The team permissions the user's roles in the team give. A permission a role can't hold is
+ * left out, whatever the rows say.
+ */
+const listRolePermissionIds = async (userId: string, teamId: string, reader: PermissionReader = db): Promise<string[]> => {
+  const rows = await reader
+    .select({ permissionId: teamRolePermissions.permissionId })
+    .from(teamMemberRoles)
+    .innerJoin(teamRolePermissions, eq(teamRolePermissions.roleId, teamMemberRoles.roleId))
+    .where(and(eq(teamMemberRoles.userId, userId), eq(teamMemberRoles.teamId, teamId)));
+
+  return [...new Set(rows.map((row) => row.permissionId))].filter((permissionId) => {
+    const permission = getRegisteredPermission(permissionId);
+
+    return permission?.scope === "team" && !permission.isIndividualOnly;
+  });
+};
+
+/**
+ * What the user's rows give them in the team: the permissions granted to them directly, plus
+ * the ones their roles give. It doesn't check that they are a member.
+ */
+export const listEffectiveTeamPermissionIds = async (userId: string, teamId: string, reader: PermissionReader = db): Promise<string[]> => {
+  const direct = await reader
+    .select({ permissionId: userPermissions.permissionId })
+    .from(userPermissions)
+    .where(and(eq(userPermissions.userId, userId), eq(userPermissions.teamId, teamId)));
+  const viaRoles = await listRolePermissionIds(userId, teamId, reader);
+
+  return [...new Set([
+    ...direct.map((row) => row.permissionId).filter((permissionId) => getRegisteredPermission(permissionId)?.scope === "team"),
+    ...viaRoles,
+  ])];
+};
+
 function assertPermissionScope(
   permission: Permission,
   expectedScope: PermissionScope,
@@ -130,7 +167,7 @@ function assertPermissionScope(
   }
 }
 
-async function canActorModifyTeamPermission(
+export async function canActorModifyTeamPermission(
   actorUserId: string,
   teamId: string,
   permission: Permission,
@@ -154,28 +191,41 @@ async function canActorModifyTeamPermission(
     return true;
   }
 
-  const actorPermissions = await db
-    .select({ permissionId: userPermissions.permissionId })
-    .from(userPermissions)
-    .where(
-      and(
-        eq(userPermissions.userId, actorUserId),
-        eq(userPermissions.teamId, teamId),
-        inArray(
-          userPermissions.permissionId,
-          permission.prerequisiteActorPermissionIds,
-        ),
-      ),
-    );
-
-  const actorPermissionIds = new Set(
-    actorPermissions.map((actorPermission) => actorPermission.permissionId),
-  );
+  const actorPermissionIds = new Set(await listEffectiveTeamPermissionIds(actorUserId, teamId));
 
   return permission.prerequisiteActorPermissionIds.every((permissionId) =>
     actorPermissionIds.has(permissionId),
   );
 }
+
+/**
+ * The permissions among these that the actor may not give or take in the team, by the rule
+ * that decides a direct grant. Putting a permission in a role, or giving a member a role
+ * that holds it, is giving it too.
+ */
+export const listPermissionsActorCannotModify = async (
+  actorUserId: string,
+  teamId: string,
+  permissions: Permission[],
+): Promise<Permission[]> => {
+  permissions.forEach((permission) => assertPermissionScope(permission, "team"));
+
+  if (!(await canAccessTeamPermissions(actorUserId, teamId))) {
+    return permissions;
+  }
+
+  if (await isUserAdmin(actorUserId)) {
+    return [];
+  }
+
+  const held = new Set(await listEffectiveTeamPermissionIds(actorUserId, teamId));
+
+  return permissions.filter(
+    (permission) =>
+      permission.hasAdminPrerequisite ||
+      !permission.prerequisiteActorPermissionIds.every((permissionId) => held.has(permissionId)),
+  );
+};
 
 async function canActorModifyGlobalPermission(
   actorUserId: string,
@@ -476,8 +526,11 @@ export async function hasPermission(
       ),
     )
     .limit(1);
+  if (result.length > 0) {
+    return true;
+  }
 
-  return result.length > 0;
+  return (await listRolePermissionIds(userId, teamId)).includes(permissionId);
 }
 
 export const listOwnerTeamPermissionIds = async (
@@ -489,9 +542,11 @@ export const listOwnerTeamPermissionIds = async (
     return getRegisteredPermissionsByScope("team").map((permission) => permission.id);
   }
 
-  const permissions = await getUserPermissionsForTeam(userId, teamId, reader);
+  if (!(await isTeamMember(userId, teamId, reader))) {
+    return [];
+  }
 
-  return permissions.map((permission) => permission.permissionId);
+  return listEffectiveTeamPermissionIds(userId, teamId, reader);
 };
 
 /**
@@ -504,25 +559,14 @@ export const listMemberTeamPermissionIds = async (
   teamId: string,
   executor: Pick<typeof db, "select"> = db,
 ): Promise<string[]> => {
-  const rows = await executor
-    .select({ permissionId: userPermissions.permissionId })
-    .from(userPermissions)
-    .innerJoin(
-      teamMembers,
-      and(
-        eq(teamMembers.teamId, userPermissions.teamId),
-        eq(teamMembers.userId, userPermissions.userId),
-      ),
-    )
-    .where(
-      and(eq(userPermissions.userId, userId), eq(userPermissions.teamId, teamId)),
-    );
+  if (!(await isTeamMember(userId, teamId, executor))) {
+    return [];
+  }
 
-  return rows
-    .map((row) => row.permissionId)
-    .filter((permissionId) => getRegisteredPermission(permissionId)?.scope === "team");
+  return listEffectiveTeamPermissionIds(userId, teamId, executor);
 };
 
+/** The permissions granted to the user directly in the team. What their roles give isn't among them. */
 export async function getUserPermissionsForTeam(
   userId: string,
   teamId: string,
@@ -575,19 +619,7 @@ export async function getGrantablePermissions(
     return [];
   }
 
-  const actorPermissions = await db
-    .select({ permissionId: userPermissions.permissionId })
-    .from(userPermissions)
-    .where(
-      and(
-        eq(userPermissions.userId, actorUserId),
-        eq(userPermissions.teamId, teamId),
-      ),
-    );
-
-  const actorPermissionIds = new Set(
-    actorPermissions.map((actorPermission) => actorPermission.permissionId),
-  );
+  const actorPermissionIds = new Set(await listEffectiveTeamPermissionIds(actorUserId, teamId));
 
   return allPermissions.filter(
     (permission) =>

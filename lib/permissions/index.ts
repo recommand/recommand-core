@@ -21,6 +21,8 @@ export type Permission = {
   isAddedOnTeamCreation?: boolean;
   /** Granted to every user who joins a team, so a new member can do what members could before the permission existed. */
   isAddedOnTeamJoin?: boolean;
+  /** Given to one member at a time and never through a role, so changing a role can't take it from everyone who holds it. */
+  isIndividualOnly?: boolean;
 }
 
 /**
@@ -73,9 +75,14 @@ export function registerPermission(permission: Permission) {
     hasAdminPrerequisite: permission.scope === "global",
     isAddedOnTeamCreation: false,
     isAddedOnTeamJoin: false,
+    isIndividualOnly: false,
     ...permission,
   };
 }
+
+/** The team permissions a role can hold. */
+export const getRolePermissions = (): Permission[] =>
+  getRegisteredPermissionsByScope("team").filter((permission) => !permission.isIndividualOnly);
 
 registerPermission({
   // An app could invite an account of its own and keep access after it's disconnected
@@ -84,6 +91,8 @@ registerPermission({
   hasAdminPrerequisite: false,
   id: "core.team.manage",
   isAddedOnTeamCreation: true,
+  // A team always keeps a member who holds it, which is only checked where it is granted directly
+  isIndividualOnly: true,
   name: "Manage team",
   prerequisiteActorPermissionIds: ["core.team.manage"],
   resource: "Team",

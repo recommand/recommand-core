@@ -10,6 +10,7 @@ import {
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { ulid } from "ulid";
 import { autoUpdateTimestamp } from "@recommand/db/custom-types";
 
@@ -90,6 +91,48 @@ export const teamMembers = pgTable(
     updatedAt: autoUpdateTimestamp(),
   },
   (table) => [primaryKey({ columns: [table.teamId, table.userId] })]
+);
+
+// A role is a named set of team permissions that belongs to one team. A member can hold several.
+export const teamRoles = pgTable(
+  "team_roles",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => "role_" + ulid()),
+    teamId: text("team_id").references(() => teams.id, { onDelete: "cascade" }).notNull(),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: autoUpdateTimestamp(),
+  },
+  (table) => [uniqueIndex("team_roles_team_id_name_idx").on(table.teamId, sql`lower(${table.name})`)]
+);
+
+export const teamRolePermissions = pgTable(
+  "team_role_permissions",
+  {
+    roleId: text("role_id").references(() => teamRoles.id, { onDelete: "cascade" }).notNull(),
+    permissionId: text("permission_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.roleId, table.permissionId] })]
+);
+
+// The role has no `onDelete`, so a role that a member still holds can't be deleted
+export const teamMemberRoles = pgTable(
+  "team_member_roles",
+  {
+    teamId: text("team_id").references(() => teams.id, { onDelete: "cascade" }).notNull(),
+    userId: text("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+    roleId: text("role_id").references(() => teamRoles.id).notNull(),
+    assignedByUserId: text("assigned_by_user_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.teamId, table.userId, table.roleId] }),
+    index("team_member_roles_role_id_idx").on(table.roleId),
+  ]
 );
 
 export const apiKeyTypes = pgEnum("api_key_types", ["basic", "jwt"]);

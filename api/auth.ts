@@ -5,7 +5,8 @@ import { createSession, deleteSession, revokeUserSessions } from "@core/lib/sess
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { Server } from "@recommand/lib/api";
 import { db } from "@recommand/db";
-import { users, userGlobalPermissions, userPermissions } from "@core/db/schema";
+import { teamMemberRoles, teamRolePermissions, users, userGlobalPermissions, userPermissions } from "@core/db/schema";
+import { getRegisteredPermission } from "@core/lib/permissions";
 import { eq, inArray, and, sql } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import { createTeam, getUserTeams, updateTeam, deleteTeam, resolveTeamLogoUrl } from "@core/data/teams";
@@ -226,25 +227,43 @@ const me = server.get(
       let globalPermissions: string[] = [];
 
       if (teamIds.length > 0) {
-        const permissions = await db
-          .select({
-            teamId: userPermissions.teamId,
-            permissionId: userPermissions.permissionId,
-          })
-          .from(userPermissions)
-          .where(
-            and(
-              eq(userPermissions.userId, user.id),
-              inArray(userPermissions.teamId, teamIds),
-            )
-          );
+        const permissions = [
+          ...await db
+            .select({
+              teamId: userPermissions.teamId,
+              permissionId: userPermissions.permissionId,
+            })
+            .from(userPermissions)
+            .where(
+              and(
+                eq(userPermissions.userId, user.id),
+                inArray(userPermissions.teamId, teamIds),
+              )
+            ),
+          // What the user's roles give counts the same as what is granted to them directly
+          ...(await db
+            .select({
+              teamId: teamMemberRoles.teamId,
+              permissionId: teamRolePermissions.permissionId,
+            })
+            .from(teamMemberRoles)
+            .innerJoin(teamRolePermissions, eq(teamRolePermissions.roleId, teamMemberRoles.roleId))
+            .where(
+              and(
+                eq(teamMemberRoles.userId, user.id),
+                inArray(teamMemberRoles.teamId, teamIds),
+              )
+            )).filter((row) => !getRegisteredPermission(row.permissionId)?.isIndividualOnly),
+        ];
 
         // Group permissions by team
         for (const perm of permissions) {
           if (!teamPermissions[perm.teamId]) {
             teamPermissions[perm.teamId] = [];
           }
-          teamPermissions[perm.teamId].push(perm.permissionId);
+          if (!teamPermissions[perm.teamId].includes(perm.permissionId)) {
+            teamPermissions[perm.teamId].push(perm.permissionId);
+          }
         }
       }
 

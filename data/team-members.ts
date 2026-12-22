@@ -1,6 +1,6 @@
 import { removeTeamFromGrants } from "@core/data/oauth-grants";
 import { assertTeamKeepsManager } from "@core/data/permissions";
-import { apiKeys, principalPermissions, teamMembers, userPermissions, users } from "@core/db/schema";
+import { apiKeys, principalPermissions, teamMemberRoles, teamMembers, userPermissions, users } from "@core/db/schema";
 import { emitBackendEvent, CORE_BACKEND_EVENTS } from "@core/lib/backend-events";
 import { getTeamJoinPermissions } from "@core/lib/permissions";
 import { db } from "@recommand/db";
@@ -85,6 +85,8 @@ export async function removeTeamMember(teamId: string, userId: string) {
 
     await tx.delete(userPermissions)
       .where(and(eq(userPermissions.teamId, teamId), eq(userPermissions.userId, userId)));
+    await tx.delete(teamMemberRoles)
+      .where(and(eq(teamMemberRoles.teamId, teamId), eq(teamMemberRoles.userId, userId)));
     await removeTeamFromGrants(teamId, { executor: tx, userId });
 
     return tx.delete(teamMembers)

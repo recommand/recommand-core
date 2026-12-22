@@ -38,6 +38,7 @@ function serializePermissions(
     name: permission.name,
     description: permission.description,
     resource: permission.resource,
+    isIndividualOnly: permission.isIndividualOnly ?? false,
   }));
 }
 
