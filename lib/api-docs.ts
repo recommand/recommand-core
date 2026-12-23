@@ -64,6 +64,19 @@ export const outsideResourceScope = (permissionId: string) => ({
   code: "outside_resource_scope" as const,
 });
 
+/**
+ * An enum the API answers with and may gain values, published open: the known values or any
+ * other string, so a client generated from the document takes a value added later instead of
+ * failing on it. The server's own type keeps only the known values, since a plain string is
+ * not assignable to the branded one.
+ *
+ * oagen reads an enum beside a string in an `anyOf` as open, so a value added to it is no
+ * breaking change.
+ * @see https://github.com/workos/oagen/blob/ce49d9b31f7345a6d310d8821bc45f116101625d/docs/cli.md?plain=1#L377
+ */
+export const openEnum = <Schema extends z.ZodTypeAny>(schema: Schema) =>
+  z.union([schema, z.string().brand<"UnknownEnumValue">()]);
+
 /** The page a list endpoint returns alongside its items. */
 export const paginationResponse = z
   .object({
@@ -187,7 +200,7 @@ export function describeErrorResponse(
 // without access to its documents, and those answers carry no `code`
 export const insufficientPermissionBody = z
   .object({
-    code: z.enum(["insufficient_permission", "outside_resource_scope"]).optional().openapi({
+    code: openEnum(z.enum(["insufficient_permission", "outside_resource_scope"])).optional().openapi({
       description:
         "`insufficient_permission` when the credential lacks the permission the operation requires. `outside_resource_scope` when it holds the permission for some resources only and the request needs it for the whole team or asks for other resources in its query or body. The message names the permission. A resource named in the path that such a credential doesn't reach is answered as one that doesn't exist, with the operation's `404`. Other `403` responses of the operation come without it.",
     }),

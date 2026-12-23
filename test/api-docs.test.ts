@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { describeRoute, generateSpecs } from 'hono-openapi';
 import z from 'zod';
 import { createSchema } from 'zod-openapi';
-import { booleanQuerySchema, describeErrorResponse, describeSuccessResponse } from '../lib/api-docs';
+import { booleanQuerySchema, describeErrorResponse, describeSuccessResponse, openEnum } from '../lib/api-docs';
 
 describe('booleanQuerySchema', () => {
   test('reads `true` and `false` as the booleans they spell', () => {
@@ -20,6 +20,29 @@ describe('booleanQuerySchema', () => {
   test('is declared a boolean in the OpenAPI document', () => {
     expect(createSchema(booleanQuerySchema, { schemaType: 'input' }).schema).toEqual({
       type: 'boolean',
+    });
+  });
+});
+
+describe('openEnum', () => {
+  const kind = z.enum(['cat', 'dog']).openapi({ ref: 'Kind' });
+
+  test('publishes the enum beside any other string, as generators read an open enum', () => {
+    const { components, schema } = createSchema(z.object({ kind: openEnum(kind) }));
+
+    expect(schema).toEqual({
+      properties: { kind: { anyOf: [{ $ref: '#/components/schemas/Kind' }, { type: 'string' }] } },
+      required: ['kind'],
+      type: 'object',
+    });
+    expect(components?.Kind).toEqual({ enum: ['cat', 'dog'], type: 'string' });
+  });
+
+  test('keeps the enum closed where it is used without it', () => {
+    expect(createSchema(z.object({ kind }), { schemaType: 'input' }).schema).toEqual({
+      properties: { kind: { $ref: '#/components/schemas/Kind' } },
+      required: ['kind'],
+      type: 'object',
     });
   });
 });

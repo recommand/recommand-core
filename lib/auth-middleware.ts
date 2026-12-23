@@ -7,7 +7,7 @@ import { actionFailure } from "@recommand/lib/utils";
 import { z } from "zod";
 import "zod-openapi/extend";
 import { getTeam, isMember, type Team } from "@core/data/teams";
-import { describeErrorResponse, insufficientPermission, insufficientPermissionBody } from "@core/lib/api-docs";
+import { describeErrorResponse, insufficientPermission, insufficientPermissionBody, openEnum } from "@core/lib/api-docs";
 import { audit } from "@core/lib/audit";
 import type { RequestGrant } from "@core/lib/oauth/bearer";
 import type { ResourceScope } from "@core/lib/permissions";
@@ -232,11 +232,13 @@ export const refuseTeamMismatch = (c: Context) =>
 
 const teamHeaderErrorBody = z
   .object({
-    code: z.enum(["team_mismatch", "team_required"]).openapi({
-      description:
-        "`team_required` when an OAuth grant that covers several teams names no team; `team_mismatch` when the header names another team than the request does.",
-      ref: "TeamSelectionErrorCode",
-    }).optional(),
+    code: openEnum(
+      z.enum(["team_mismatch", "team_required"]).openapi({
+        description:
+          "`team_required` when an OAuth grant that covers several teams names no team; `team_mismatch` when the header names another team than the request does.",
+        ref: "TeamSelectionErrorCode",
+      }),
+    ).optional(),
   })
   .openapi({ ref: "TeamSelectionErrorResponse" });
 
