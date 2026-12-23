@@ -10,6 +10,7 @@ import { getTeam, isMember, type Team } from "@core/data/teams";
 import { describeErrorResponse, insufficientPermission, insufficientPermissionBody } from "@core/lib/api-docs";
 import { audit } from "@core/lib/audit";
 import type { RequestGrant } from "@core/lib/oauth/bearer";
+import type { ResourceScope } from "@core/lib/permissions";
 import { presentsBearerToken, setBearerChallenge } from "@core/lib/oauth/bearer";
 import { hasRequestGlobalPermission } from "@core/lib/permissions/request-global-permission";
 
@@ -28,6 +29,8 @@ export type AuthenticatedUserContext = {
     authenticationMethod: AuthenticationMethod;
     // Set for an OAuth access token: the grant it was issued for
     grant: RequestGrant | null;
+    // Set by `requirePermission`: the resources the credential reaches with the permission the route required
+    resourceScope?: ResourceScope;
   };
 };
 
@@ -279,7 +282,7 @@ export const checkTeamAccess = async (c: Context, teamId: string): Promise<TeamA
     }
 
     // A team is part of the grant when the grant holds a permission there
-    return (grant.permissionIdsByTeam.get(teamId) ?? []).length > 0 ? { allowed: true } : { allowed: false, reason: "not_in_grant" };
+    return (grant.permissionGrantsByTeam.get(teamId) ?? []).length > 0 ? { allowed: true } : { allowed: false, reason: "not_in_grant" };
   }
 
   if (user?.isAdmin) {
@@ -306,7 +309,7 @@ export const checkTeamAccess = async (c: Context, teamId: string): Promise<TeamA
 export const listReachableTeamIds = async (c: Context): Promise<string[]> => {
   const grant: RequestGrant | null = c.get("grant") ?? null;
   if (grant) {
-    const teamIds = [...grant.permissionIdsByTeam.keys()];
+    const teamIds = [...grant.permissionGrantsByTeam.keys()];
     const access = await Promise.all(teamIds.map((teamId) => checkTeamAccess(c, teamId)));
 
     return teamIds.filter((_, index) => access[index]!.allowed);
@@ -342,7 +345,7 @@ export function requireTeamAccess(options: TeamAccessOptions = {}) {
       const teamIdFromRequest: string | undefined = options.getTeamId ? options.getTeamId(c) : c.req.param(options.param ?? "teamId");
       const credentialTeamId: string | null = c.get("teamId");
       const grant: RequestGrant | null = c.get("grant") ?? null;
-      const grantTeamIds = grant ? [...grant.permissionIdsByTeam.keys()] : [];
+      const grantTeamIds = grant ? [...grant.permissionGrantsByTeam.keys()] : [];
       const headerTeamId = getTeamHeader(c);
       const namedTeamId = teamIdFromRequest || (grant && !credentialTeamId ? await options.findTeamId?.(c) : null) || null;
       // A credential bound to a team doesn't reveal whether another team exists

@@ -10,9 +10,20 @@ const { createAuthorizationCode } = await import("../../data/oauth-authorization
 const { findGrant } = await import("../../data/oauth-grants");
 const { issueTokens } = await import("../../data/oauth-tokens");
 const { CLI_CLIENT_ID, ensureCliOAuthClient } = await import("../../lib/oauth/cli-client");
-const { registerPermission } = await import("../../lib/permissions");
+const { registerPermission, registerResourceScopeType } = await import("../../lib/permissions");
 
 registerPermission({ delegation: "all", id: "test.global", name: "Global", prerequisiteActorPermissionIds: [], scope: "global" });
+// About the team's things, which a consent can limit it to
+registerPermission({ delegation: "all", id: "test.things", name: "Things", prerequisiteActorPermissionIds: [], resourceScopeType: "test.thing" });
+registerResourceScopeType({
+  id: "test.thing",
+  listResources: async () => [
+    { id: "thing_a", name: "A" },
+    { id: "thing_b", name: "B" },
+  ],
+  name: "Things",
+  readPermissionId: "test.things",
+});
 
 const app = new Hono();
 app.route("/", oauthToken);
@@ -90,6 +101,40 @@ describe("exchanging a code", () => {
     const { rows } = await pool.query("SELECT token_hash FROM oauth_access_tokens");
     expect(rows).toHaveLength(1);
     expect(rows[0].token_hash).not.toBe(body.access_token);
+    expect(await count("oauth_grants")).toBe(1);
+  });
+
+  test("limits the grant to the resources chosen at consent, and still names the permission in the scope", async () => {
+    await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('member', 'one', 'test.things')");
+    const limited = (resourceIds: string[]) =>
+      createAuthorizationCode({
+        clientId: "dcr_app",
+        codeChallenge,
+        permissionIds: ["core.rules.read", "test.things"],
+        redirectUri,
+        resourceScopes: [{ resourceIds, resourceType: "test.thing", teamId: "one" }],
+        resources: [],
+        teamIds: ["one"],
+        userId: "member",
+      });
+    const { body, status } = await exchange(await limited(["thing_b"]));
+    expect(status).toBe(200);
+    // The scope says what was granted, not which resources it reaches
+    expect(body).toMatchObject({ scope: "core.rules.read test.things", teams: [{ id: "one", scope: "core.rules.read test.things" }] });
+    expect(decodeJwt(body.access_token).scope).toBe("core.rules.read test.things");
+    const stored = await pool.query(
+      `SELECT p.permission_id, p.resource_scope_access, r.resource_id FROM principal_permissions p
+       LEFT JOIN principal_permission_resource_scopes r ON r.principal_type = p.principal_type AND r.principal_id = p.principal_id
+         AND r.team_id = p.team_id AND r.permission_id = p.permission_id
+       ORDER BY p.permission_id`
+    );
+    expect(stored.rows).toEqual([
+      { permission_id: "core.rules.read", resource_id: null, resource_scope_access: "all" },
+      { permission_id: "test.things", resource_id: "thing_b", resource_scope_access: "selected" },
+    ]);
+
+    // A resource the team lost since consenting grants nothing, rather than the rest or the whole team
+    expect(await exchange(await limited(["thing_gone"]))).toMatchObject({ body: { error: "invalid_grant" }, status: 400 });
     expect(await count("oauth_grants")).toBe(1);
   });
 

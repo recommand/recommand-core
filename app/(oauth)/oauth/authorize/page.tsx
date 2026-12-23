@@ -3,6 +3,7 @@ import { AsyncButton } from "@core/components/async-button";
 import { AuthHeading, AuthLayout } from "@core/components/auth-layout";
 import { ConnectAppAside } from "@core/components/oauth/connect-app-aside";
 import { ConsentPermissionList } from "@core/components/oauth/consent-permission-list";
+import { type ResourceScopeChoice, ResourceScopeChoiceField } from "@core/components/permissions/resource-scope-choice";
 import { Alert, AlertDescription, AlertTitle } from "@core/components/ui/alert";
 import { Button } from "@core/components/ui/button";
 import { Checkbox } from "@core/components/ui/checkbox";
@@ -30,10 +31,23 @@ type Consent = {
   client: { firstParty: boolean; host: string | null; name: string | null; uri: string | null };
   connectsTo: ("api" | "mcp")[];
   isLoopbackRedirect: boolean;
-  permissions: { delegation: "all" | "opt_in"; description: string | null; id: string; name: string; resource: string | null; scope: "global" | "team" }[];
+  permissions: {
+    delegation: "all" | "opt_in";
+    description: string | null;
+    id: string;
+    name: string;
+    resource: string | null;
+    resourceScopeType: string | null;
+    scope: "global" | "team";
+  }[];
   redirectHost: string;
-  teams: { id: string; name: string; permissionIds: string[] }[];
+  teams: { id: string; name: string; permissionIds: string[]; resourceScopeTypes: { description?: string; id: string; name: string }[] }[];
 };
+
+type Resource = { id: string; name: string };
+
+// A team's resources of one kind, and what the user limits the app to there
+const limitKey = (teamId: string, resourceType: string) => `${teamId}\n${resourceType}`;
 
 type Parameters = Record<string, string | string[]>;
 
@@ -84,7 +98,47 @@ const AuthorizePage: FunctionComponent = () => {
   const [errorRedirect, setErrorRedirect] = useState<URL | null>(null);
   const [teamIds, setTeamIds] = useState<string[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  // Per team and kind of resource, which ones the app reaches; the whole team where nothing is chosen
+  const [resourceScopeChoices, setResourceScopeChoices] = useState<Record<string, ResourceScopeChoice>>({});
+  // The resources to pick from, loaded once the user limits the app in a team
+  const [resources, setResources] = useState<Record<string, Resource[] | "failed" | "loading">>({});
   const { t } = useTranslation();
+
+  const loadResources = async (teamId: string, resourceType: string) => {
+    const key = limitKey(teamId, resourceType);
+    setResources((loaded) => ({ ...loaded, [key]: "loading" }));
+    try {
+      const response = await client.oauth.authorize.resources.$get({ query: { resourceType, teamId } });
+      const data = await response.json();
+      setResources((loaded) => ({ ...loaded, [key]: data.success ? data.resources : "failed" }));
+    } catch {
+      setResources((loaded) => ({ ...loaded, [key]: "failed" }));
+    }
+  };
+
+  const chooseResourceScope = (teamId: string, resourceType: string, choice: ResourceScopeChoice) => {
+    const key = limitKey(teamId, resourceType);
+    setResourceScopeChoices((choices) => ({ ...choices, [key]: choice }));
+    if (choice.access === "selected" && !Array.isArray(resources[key]) && resources[key] !== "loading") {
+      loadResources(teamId, resourceType);
+    }
+  };
+
+  // What the user limited the app to, where it matters: in a picked team, for a kind one of the ticked permissions there is about
+  const listResourceScopes = (current: Consent) =>
+    current.teams
+      .filter((team) => teamIds.includes(team.id))
+      .flatMap((team) =>
+        team.resourceScopeTypes.flatMap((type) => {
+          const choice = resourceScopeChoices[limitKey(team.id, type.id)];
+          const isAbout = current.permissions.some(
+            (permission) =>
+              permission.resourceScopeType === type.id && team.permissionIds.includes(permission.id) && selectedIds.includes(permission.id)
+          );
+
+          return choice?.access === "selected" && isAbout ? [{ resourceIds: choice.resourceIds, resourceType: type.id, teamId: team.id }] : [];
+        })
+      );
 
   // Picking teams keeps the choices made so far, and ticks what they newly offer,
   // except what the user grants deliberately
@@ -129,7 +183,12 @@ const AuthorizePage: FunctionComponent = () => {
 
   const decide = async (approved: boolean) => {
     const response = await client.oauth.authorize.$post({
-      json: { parameters, permissionIds: approved ? selectedIds : undefined, teamIds: approved ? teamIds : null },
+      json: {
+        parameters,
+        permissionIds: approved ? selectedIds : undefined,
+        resourceScopes: approved && consent ? listResourceScopes(consent) : undefined,
+        teamIds: approved ? teamIds : null,
+      },
     });
     const data = await response.json();
     if (!data.success) {
@@ -175,6 +234,8 @@ const AuthorizePage: FunctionComponent = () => {
   const requestsTeamPermissions = consent.permissions.some((permission) => permission.scope === "team");
   const offeredPermissions = consent.permissions.filter((permission) => offered.has(permission.id));
   const requestedTeamCount = consent.permissions.filter((permission) => permission.scope === "team").length;
+  // Limited to resources without any of them, the app would reach nothing there
+  const hasEmptyResourceScope = listResourceScopes(consent).some((resourceScope) => resourceScope.resourceIds.length === 0);
 
   return (
     <AuthLayout
@@ -246,38 +307,77 @@ const AuthorizePage: FunctionComponent = () => {
                 return (
                   <li
                     className={cn(
-                      "flex items-center gap-3 px-4 py-3",
+                      "flex flex-col",
                       index < consent.teams.length - 1 && "border-b border-border",
                       checked && "bg-active",
                       disabled && "bg-muted"
                     )}
                     key={choice.id}
                   >
-                    <Checkbox
-                      checked={checked}
-                      disabled={disabled}
-                      id={id}
-                      onCheckedChange={(next) =>
-                        chooseTeams(consent, teamIds, next === true ? [...teamIds, choice.id] : teamIds.filter((teamId) => teamId !== choice.id))
-                      }
-                    />
+                    <div className="flex items-center gap-3 px-4 py-3">
+                      <Checkbox
+                        checked={checked}
+                        disabled={disabled}
+                        id={id}
+                        onCheckedChange={(next) =>
+                          chooseTeams(consent, teamIds, next === true ? [...teamIds, choice.id] : teamIds.filter((teamId) => teamId !== choice.id))
+                        }
+                      />
 
-                    <label
-                      className={cn("min-w-0 grow text-sm font-medium break-words", disabled ? "text-disabled" : "cursor-pointer text-foreground")}
-                      htmlFor={id}
-                    >
-                      {choice.name}
-                    </label>
+                      <label
+                        className={cn("min-w-0 grow text-sm font-medium break-words", disabled ? "text-disabled" : "text-foreground")}
+                        htmlFor={id}
+                      >
+                        {choice.name}
+                      </label>
 
-                    <span className="shrink-0 text-right text-[13px] text-muted-foreground">
-                      {disabled
-                        ? t`No matching permissions`
-                        : held === requestedTeamCount
-                          ? requestedTeamCount === 1
-                            ? t`1 permission`
-                            : t`All ${requestedTeamCount} permissions`
-                          : t`${held} of ${requestedTeamCount} permissions`}
-                    </span>
+                      <span className="shrink-0 text-right text-[13px] text-muted-foreground">
+                        {disabled
+                          ? t`No matching permissions`
+                          : held === requestedTeamCount
+                            ? requestedTeamCount === 1
+                              ? t`1 permission`
+                              : t`All ${requestedTeamCount} permissions`
+                            : t`${held} of ${requestedTeamCount} permissions`}
+                      </span>
+                    </div>
+
+                    {checked
+                      ? choice.resourceScopeTypes.map((type) => {
+                          const key = limitKey(choice.id, type.id);
+                          const loaded = resources[key];
+
+                          return (
+                            <div className="flex flex-col gap-2 px-4 pb-3 pl-11" key={type.id}>
+                              <div className="flex flex-col gap-0.5">
+                                <span className="text-[13px] font-medium text-foreground">{t(type.name)}</span>
+                                {type.description ? (
+                                  <span className="text-[13px] text-muted-foreground">{t(type.description)}</span>
+                                ) : null}
+                              </div>
+
+                              <div className="rounded-lg bg-background">
+                                <ResourceScopeChoiceField
+                                  choice={resourceScopeChoices[key] ?? { access: "all" }}
+                                  idPrefix={`consent-${choice.id}`}
+                                  loading={loaded === "loading"}
+                                  onChange={(next) => chooseResourceScope(choice.id, type.id, next)}
+                                  resourceScopeType={{ ...type, resources: Array.isArray(loaded) ? loaded : [] }}
+                                />
+                              </div>
+
+                              {loaded === "failed" ? (
+                                <p className="flex items-center gap-2 text-[13px] text-warning-foreground">
+                                  {t`These could not be loaded.`}
+                                  <Button onClick={() => loadResources(choice.id, type.id)} size="sm" variant="outline">
+                                    {t`Retry`}
+                                  </Button>
+                                </p>
+                              ) : null}
+                            </div>
+                          );
+                        })
+                      : null}
                   </li>
                 );
               })}
@@ -308,7 +408,7 @@ const AuthorizePage: FunctionComponent = () => {
             {t`Cancel`}
           </AsyncButton>
 
-          <AsyncButton disabled={(teamIds.length === 0 && listHeldGlobalPermissionIds(consent).length === 0) || selectedIds.length === 0} onClick={() => decide(true)} size="lg">
+          <AsyncButton disabled={(teamIds.length === 0 && listHeldGlobalPermissionIds(consent).length === 0) || selectedIds.length === 0 || hasEmptyResourceScope} onClick={() => decide(true)} size="lg">
             {teamIds.length === 0
               ? t`Allow access`
               : teamIds.length === 1

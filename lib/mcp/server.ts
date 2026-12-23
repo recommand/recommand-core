@@ -1,4 +1,4 @@
-import { hasPrincipalPermission, listPrincipalTeamPermissionIds } from "@core/data/principal-permissions";
+import { getPrincipalResourceScope, listPrincipalTeamPermissionGrants } from "@core/data/principal-permissions";
 import { getTeam } from "@core/data/teams";
 import { audit } from "@core/lib/audit";
 import type { AuthenticatedUserContext } from "@core/lib/auth-middleware";
@@ -139,16 +139,13 @@ export const withScalarsFromStrings = (schema: z.ZodTypeAny, value: unknown): un
   return value;
 };
 
-/** The permissions the request's credential lacks in the team, of the ones given. */
-const missingPermissions = async (c: RequestContext, teamId: string, permissionIds: string[]) => {
+/** What each of the permissions given reaches for the request's credential in the team, or `null` for one it lacks. */
+const listResourceScopes = async (c: RequestContext, teamId: string, permissionIds: string[]) => {
   const user: { id: string; isAdmin: boolean } | undefined = c.get("user");
-  const held = await Promise.all(
-    permissionIds.map(
-      async (permissionId) => (user ? await hasPrincipalPermission(requestPrincipal(c, user, teamId), teamId, permissionId) : false)
-    )
-  );
 
-  return permissionIds.filter((_, index) => !held[index]);
+  return Promise.all(
+    permissionIds.map(async (permissionId) => (user ? getPrincipalResourceScope(requestPrincipal(c, user, teamId), teamId, permissionId) : null))
+  );
 };
 
 const permissionList = new Intl.ListFormat("en", { type: "conjunction" });
@@ -195,7 +192,8 @@ const callTool = async (c: RequestContext, tool: McpTool, teamIds: string[], arg
     return failure(`This connection can't act in team ${teamId}. ${LIST_TEAMS_TOOL} lists the teams it can.`, { code: "team_not_reachable" });
   }
 
-  const missing = await missingPermissions(c, teamId, tool.permissions);
+  const resourceScopes = await listResourceScopes(c, teamId, tool.permissions);
+  const missing = tool.permissions.filter((_, index) => !resourceScopes[index]);
   if (missing.length > 0) {
     await denied(c, tool, "missing_permission", teamId, true);
 
@@ -205,13 +203,34 @@ const callTool = async (c: RequestContext, tool: McpTool, teamIds: string[], arg
     );
   }
 
+  // A tool that doesn't narrow itself to what a permission reaches needs it for the whole team
+  const limited = tool.permissions.filter((_, index) => resourceScopes[index]?.access === "selected");
+  if (limited.length > 0 && !tool.resourceScoped) {
+    await denied(c, tool, "outside_resource_scope", teamId, true);
+
+    return failure(
+      `This connection holds the ${permissionList.format(limited)} permission${limited.length > 1 ? "s" : ""} for some of team ${teamId}'s resources only, and ${tool.name} needs ${limited.length > 1 ? "them" : "it"} for the whole team.`,
+      { code: "outside_resource_scope" }
+    );
+  }
+
   const team = await getTeam(teamId);
   if (!team) {
     return failure(`Team ${teamId} doesn't exist.`, { code: "team_not_found" });
   }
 
   try {
-    return toolResult(tool, await tool.handler({ request: c, team }, input));
+    return toolResult(
+      tool,
+      await tool.handler(
+        {
+          request: c,
+          resourceScopes: Object.fromEntries(tool.permissions.map((permissionId, index) => [permissionId, resourceScopes[index]!])),
+          team,
+        },
+        input
+      )
+    );
   } catch (error) {
     if (error instanceof McpToolError) {
       return failure(error.message, error.code ? { code: error.code } : {});
@@ -243,13 +262,20 @@ export const createRequestServer = (c: RequestContext) => {
       const teamIds = await listReachableTeamIds(c);
       const user: { id: string; isAdmin: boolean } | undefined = c.get("user");
       // Each team's permissions are loaded once, rather than once for every tool
-      const permissionIds = user
-        ? await Promise.all(teamIds.map((teamId) => listPrincipalTeamPermissionIds(requestPrincipal(c, user, teamId), teamId)))
+      const permissionGrants = user
+        ? await Promise.all(teamIds.map((teamId) => listPrincipalTeamPermissionGrants(requestPrincipal(c, user, teamId), teamId)))
         : [];
-      const heldByTeam = teamIds.map((_, index) => new Set(permissionIds[index]));
-      // A tool needing several permissions is only of use in a team that holds them all
+      const heldByTeam = teamIds.map((_, index) => new Map(permissionGrants[index]!.map((grant) => [grant.permissionId, grant.resourceScope])));
+      // A tool needing several permissions is only of use in a team that holds them all, and for the whole
+      // team unless the tool narrows itself to what each reaches
       const listed = getRegisteredTools().filter((tool) =>
-        heldByTeam.some((held) => tool.permissions.every((permissionId) => held.has(permissionId)))
+        heldByTeam.some((held) =>
+          tool.permissions.every((permissionId) => {
+            const resourceScope = held.get(permissionId);
+
+            return !!resourceScope && (resourceScope.access === "all" || tool.resourceScoped === true);
+          })
+        )
       );
 
       return { tools: [listTeamsTool, ...listed.map(toToolDefinition)] };

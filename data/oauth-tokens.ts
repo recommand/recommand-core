@@ -1,5 +1,6 @@
 import { oauthAccessTokens, oauthClients, oauthGrants, oauthRefreshTokens } from "@core/db/schema";
 import { apiResource } from "@core/lib/oauth/resource";
+import type { PermissionGrant } from "@core/lib/permissions";
 import { getSigningKey, getVerificationKeys } from "@core/lib/signing-keys";
 import { db } from "@recommand/db";
 import { and, eq, gt, isNull, lt } from "drizzle-orm";
@@ -7,7 +8,7 @@ import { decodeProtectedHeader, jwtVerify, SignJWT } from "jose";
 import { createHash, randomBytes } from "node:crypto";
 import { ulid } from "ulid";
 import type { OAuthGrant } from "./oauth-grants";
-import { deleteGrant, findGrant, listGrantGlobalPermissionIds, listGrantPermissionIds, recordGrantUse } from "./oauth-grants";
+import { deleteGrant, findGrant, listGrantGlobalPermissionIds, listGrantPermissionGrants, recordGrantUse } from "./oauth-grants";
 
 const ACCESS_TOKEN_LIFETIME_SECONDS = 60 * 60;
 const REFRESH_TOKEN_LIFETIME = 30 * 24 * 60 * 60 * 1_000;
@@ -45,13 +46,16 @@ const signAccessToken = async (grantId: string, resources: string[], expiresAt: 
     return null;
   }
 
-  const [permissionIdsByTeam, globalPermissionIds] = await Promise.all([
-    listGrantPermissionIds(grant.id),
+  const [permissionGrantsByTeam, globalPermissionIds] = await Promise.all([
+    listGrantPermissionGrants(grant.id),
     listGrantGlobalPermissionIds(grant.id),
   ]);
-  const permissionIds = [...new Set([...[...permissionIdsByTeam.values()].flat(), ...globalPermissionIds])];
+  // Also a permission the grant holds for some resources only: the claim says what was granted, not where
+  const permissionIds = [
+    ...new Set([...[...permissionGrantsByTeam.values()].flat().map(({ permissionId }) => permissionId), ...globalPermissionIds]),
+  ];
   // A JWT bearer grant covers the one team whose key signed the assertion
-  const clientId = grant.clientId ?? [...permissionIdsByTeam.keys()][0];
+  const clientId = grant.clientId ?? [...permissionGrantsByTeam.keys()][0];
   const { key, kid } = await getSigningKey();
 
   return new SignJWT({ client_id: clientId, scope: permissionIds.join(" ") })
@@ -159,7 +163,7 @@ export const isOAuthAccessToken = (token: string) => {
 export type VerifiedAccessToken = {
   globalPermissionIds: string[];
   grant: OAuthGrant;
-  permissionIdsByTeam: Map<string, string[]>;
+  permissionGrantsByTeam: Map<string, PermissionGrant[]>;
   resources: string[];
 };
 
@@ -205,12 +209,12 @@ export const verifyAccessToken = async (token: string): Promise<VerifiedAccessTo
     return null;
   }
 
-  const [permissionIdsByTeam, globalPermissionIds] = await Promise.all([
-    listGrantPermissionIds(stored.grant.id),
+  const [permissionGrantsByTeam, globalPermissionIds] = await Promise.all([
+    listGrantPermissionGrants(stored.grant.id),
     listGrantGlobalPermissionIds(stored.grant.id),
   ]);
 
-  return { globalPermissionIds, grant: stored.grant, permissionIdsByTeam, resources: stored.resources };
+  return { globalPermissionIds, grant: stored.grant, permissionGrantsByTeam, resources: stored.resources };
 };
 
 export type RefreshResult =
@@ -281,7 +285,7 @@ export const rotateRefreshToken = async (refreshToken: string, clientId: string,
     return (await storeTokens(tx, input, signed)) ? ("rotated" as const) : ("invalid" as const);
   });
   if (outcome === "reused") {
-    const teamIds = [...(await listGrantPermissionIds(grant.id)).keys()];
+    const teamIds = [...(await listGrantPermissionGrants(grant.id)).keys()];
     await deleteGrant(grant.id);
 
     return { grant, teamIds, type: "reused" };

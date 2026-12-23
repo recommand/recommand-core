@@ -257,7 +257,7 @@ describe('admin-only routes', () => {
       content: { 'application/json': { schema: { $ref: '#/components/schemas/InsufficientPermissionErrorResponse' } } },
     });
     expect(document.components?.schemas?.InsufficientPermissionErrorResponse).toMatchObject({
-      properties: { code: { const: 'insufficient_permission' } },
+      properties: { code: { enum: ['insufficient_permission', 'outside_resource_scope'] } },
     });
   });
 });

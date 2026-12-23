@@ -24,12 +24,16 @@ import {
   EMPTY_API_KEYS_UI_CONFIG,
   heldKeyPermissionIds,
   isExpired,
+  resourceScopeTypeIds,
+  savedResourceScopeChoice,
   TeamLabel,
   TryItBlock,
   useApiKeys,
   useAvailableKeyPermissions,
   useCreationPermission,
+  useResourceScopeTypes,
 } from "@core/components/api-keys/api-key-shared";
+import { useResourceScopeChoiceSummary, type ResourceScopeTypeOption } from "@core/components/permissions/resource-scope-choice";
 import {
   MANAGE_TEAM_PERMISSION,
   PermissionOverview,
@@ -84,6 +88,8 @@ export default function Page() {
   const available = useAvailableKeyPermissions(activeTeam?.id);
   const creationPermission = useCreationPermission(activeTeam?.id);
   const summarizePermissions = usePermissionSummary();
+  const { resourceScopeTypes } = useResourceScopeTypes(activeTeam?.id);
+  const summarizeChoice = useResourceScopeChoiceSummary();
   const panel = useEntityPanel({ param: "key", fullPageHref: (id) => `/api-keys/${id}` });
 
   // Links such as the onboarding's ask for the form to create a key, which has its own page
@@ -200,6 +206,17 @@ export default function Page() {
               {heldIds.includes(MANAGE_TEAM_PERMISSION) ? (
                 <span className="text-warning-foreground"> · {t`manages the team`}</span>
               ) : null}
+              {/* Only said of a key that doesn't reach all of them, which is the exception */}
+              {resourceScopeTypes.map((type) => {
+                const choice = savedResourceScopeChoice(row.original, type.id);
+
+                return choice.access === "all" ? null : (
+                  <span key={type.id}>
+                    {" · "}
+                    {t(type.name)}: {summarizeChoice(choice, type)}
+                  </span>
+                );
+              })}
             </span>
           </div>
         );
@@ -262,6 +279,7 @@ export default function Page() {
       onClose={() => panel.close()}
       onRevoke={() => handleRevoke(openKey.id)}
       availablePermissions={available.permissions}
+      resourceScopeTypes={resourceScopeTypes}
     />
   );
 
@@ -375,6 +393,7 @@ function ApiKeyPanel({
   onClose,
   onRevoke,
   availablePermissions,
+  resourceScopeTypes,
 }: {
   apiKey: ApiKeyWithPermissions;
   team?: Team;
@@ -383,9 +402,12 @@ function ApiKeyPanel({
   onClose: () => void;
   onRevoke: () => Promise<void>;
   availablePermissions: KeyPermission[];
+  resourceScopeTypes: ResourceScopeTypeOption[];
 }) {
   const { t } = useTranslation();
   const { format } = useDateFormat();
+  const summarizeChoice = useResourceScopeChoiceSummary();
+  const limitableTypeIds = resourceScopeTypeIds(availablePermissions);
   const expired = isExpired(apiKey);
   const created = format(apiKey.createdAt, "date");
   const when = createdBy ? t`${created} by ${createdBy}` : created;
@@ -447,6 +469,13 @@ function ApiKeyPanel({
           <DetailItem label={t`Expires`}>
             {apiKey.expiresAt ? format(apiKey.expiresAt, "dateTime") : t`never`}
           </DetailItem>
+          {resourceScopeTypes
+            .filter((type) => limitableTypeIds.includes(type.id))
+            .map((type) => (
+              <DetailItem key={type.id} label={t(type.name)}>
+                {summarizeChoice(savedResourceScopeChoice(apiKey, type.id), type)}
+              </DetailItem>
+            ))}
         </DetailList>
       </DetailSection>
       <DetailSection title={t`Try it`}>

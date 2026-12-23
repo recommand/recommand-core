@@ -4,8 +4,8 @@ import { and, eq, getTableColumns, inArray, lte } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import { addSeconds } from "date-fns";
 import { sign } from "@core/lib/jwt";
-import type { Permission } from "@core/lib/permissions";
-import { getRegisteredPermission } from "@core/lib/permissions";
+import type { CredentialResourceScope, Permission } from "@core/lib/permissions";
+import { credentialResourceScopes, getRegisteredPermission } from "@core/lib/permissions";
 import { ulid } from "ulid";
 import type { PermissionReader } from "./permissions";
 import { listOwnerGlobalPermissionIds, listOwnerTeamPermissionIds } from "./permissions";
@@ -13,15 +13,19 @@ import type { PermissionWriter } from "./principal-permissions";
 import {
   listPrincipalGlobalPermissionIds,
   listPrincipalGlobalPermissionsForIds,
-  listPrincipalPermissionIds,
-  listPrincipalPermissionsForIds,
+  listPrincipalPermissionGrants,
+  listPrincipalPermissionGrantsForIds,
   setPrincipalPermissions,
 } from "./principal-permissions";
 
 export type ApiKey = typeof apiKeys.$inferSelect;
 /** An API key as clients see it: without the hash of its secret. */
 type PublicApiKey = Omit<ApiKey, "secretHash">;
-export type ApiKeyWithPermissions = PublicApiKey & { permissionIds: string[] };
+/**
+ * `permissionIds` are the key's team and global permissions. `resourceScopes` say which of the
+ * team's resources the key reaches with them, for each kind of resource its permissions are about.
+ */
+export type ApiKeyWithPermissions = PublicApiKey & { permissionIds: string[]; resourceScopes: CredentialResourceScope[] };
 
 const { secretHash: _secretHash, ...publicApiKeyColumns } = getTableColumns(apiKeys);
 
@@ -30,15 +34,20 @@ export async function getApiKeys(userId: string, teamId: string): Promise<ApiKey
         .select(publicApiKeyColumns)
         .from(apiKeys)
         .where(and(eq(apiKeys.userId, userId), eq(apiKeys.teamId, teamId)));
-    const [permissionsByKey, globalPermissionsByKey] = await Promise.all([
-        listPrincipalPermissionsForIds("api_key", rows.map((row) => row.id), teamId),
+    const [grantsByKey, globalPermissionsByKey] = await Promise.all([
+        listPrincipalPermissionGrantsForIds("api_key", rows.map((row) => row.id), teamId),
         listPrincipalGlobalPermissionsForIds("api_key", rows.map((row) => row.id)),
     ]);
 
-    return rows.map((row) => ({
-        ...row,
-        permissionIds: [...(permissionsByKey.get(row.id) ?? []), ...(globalPermissionsByKey.get(row.id) ?? [])],
-    }));
+    return rows.map((row) => {
+        const permissionGrants = grantsByKey.get(row.id) ?? [];
+
+        return {
+            ...row,
+            permissionIds: [...permissionGrants.map(({ permissionId }) => permissionId), ...(globalPermissionsByKey.get(row.id) ?? [])],
+            resourceScopes: credentialResourceScopes(permissionGrants),
+        };
+    });
 }
 
 export async function getApiKey(apiKeyId: string) {
@@ -76,6 +85,7 @@ const attachApiKeyPermissions = async (input: {
     actorApiKeyId?: string;
     apiKeyId: string;
     permissionIds?: string[];
+    resourceScopes?: CredentialResourceScope[];
     teamId: string;
     userId: string;
 }, executor: PermissionWriter) => setPrincipalPermissions({
@@ -85,14 +95,20 @@ const attachApiKeyPermissions = async (input: {
     permissionIds: input.permissionIds,
     principalId: input.apiKeyId,
     principalType: "api_key",
+    resourceScopes: input.resourceScopes,
     teamId: input.teamId,
 }, executor);
 
+/**
+ * Replaces a key's permissions with `permissionIds`. Without `resourceScopes`, the key keeps the
+ * resources it is limited to, so a change that only names permissions never widens what it reaches.
+ */
 export const setApiKeyPermissions = async (input: {
     actorApiKeyId?: string;
     actorUserId: string;
     apiKeyId: string;
     permissionIds: string[];
+    resourceScopes?: CredentialResourceScope[];
     teamId: string;
 }) => db.transaction(async (tx) => {
     // Locking the key makes simultaneous changes, and a deletion, wait for each other
@@ -102,35 +118,49 @@ export const setApiKeyPermissions = async (input: {
         return null;
     }
 
-    const previousPermissionIds = await getApiKeyPermissionIds(apiKey.id, tx);
-    const permissionIds = await setPrincipalPermissions({
+    const previous = await getApiKeyPermissions(apiKey.id, tx);
+    // What it was limited to goes on for the kinds of resource its new permissions are still about
+    const kept = previous.resourceScopes.filter(
+        (resourceScope) =>
+            resourceScope.access === "selected" &&
+            input.permissionIds.some((permissionId) => getRegisteredPermission(permissionId)?.resourceScopeType === resourceScope.resourceType)
+    );
+    const permissions = await setPrincipalPermissions({
         actorApiKeyId: input.actorApiKeyId,
         actorUserId: input.actorUserId,
         ownerUserId: apiKey.userId,
         permissionIds: input.permissionIds,
         principalId: apiKey.id,
         principalType: "api_key",
+        resourceScopes: input.resourceScopes ?? kept,
         teamId: input.teamId,
     }, tx);
 
-    return { ...apiKey, permissionIds, previousPermissionIds };
+    return { ...apiKey, ...permissions, previousPermissionIds: previous.permissionIds, previousResourceScopes: previous.resourceScopes };
 });
 
 /**
  * The team and global permissions a user can put on their own key: what they hold, and no more than
- * the key they act with.
+ * the key they act with. A key limited to some of the team's resources passes its permissions on
+ * for those resources at most.
  */
 export const getAvailableApiKeyPermissions = async (userId: string, teamId: string, actorApiKeyId?: string): Promise<Permission[]> => {
     const [teamIds, globalIds, actorKeyIds] = await Promise.all([
         listOwnerTeamPermissionIds(userId, teamId),
         listOwnerGlobalPermissionIds(userId),
-        actorApiKeyId ? getApiKeyPermissionIds(actorApiKeyId).then((ids) => new Set(ids)) : null,
+        actorApiKeyId
+            ? Promise.all([listPrincipalPermissionGrants("api_key", actorApiKeyId), listPrincipalGlobalPermissionIds("api_key", actorApiKeyId)]).then(
+                ([grants, heldGlobalIds]) => [...grants.map((grant) => grant.permissionId), ...heldGlobalIds]
+            )
+            : null,
     ]);
 
     return [...teamIds, ...globalIds]
-        .filter((id) => !actorKeyIds || actorKeyIds.has(id))
-        .map((id) => getRegisteredPermission(id))
-        .filter((permission): permission is Permission => !!permission)
+        .flatMap((id): Permission[] => {
+            const permission = getRegisteredPermission(id);
+
+            return permission && (!actorKeyIds || actorKeyIds.includes(id)) ? [permission] : [];
+        })
         .toSorted((a, b) => a.id.localeCompare(b.id));
 };
 
@@ -154,11 +184,22 @@ export const deleteExpiredApiKeyPermissions = async () => {
     return new Set([...deleted, ...deletedGlobal].map((row) => row.principalId)).size;
 };
 
-/** A key's team permissions, in its own team, and its global permissions. */
-export const getApiKeyPermissionIds = async (apiKeyId: string, reader: PermissionReader = db) => [
-    ...(await listPrincipalPermissionIds("api_key", apiKeyId, reader)),
-    ...(await listPrincipalGlobalPermissionIds("api_key", apiKeyId, reader)),
-];
+/** The team and global permissions a key holds, and which of its team's resources it reaches with them. */
+export const getApiKeyPermissions = async (apiKeyId: string, reader: PermissionReader = db) => {
+    const [permissionGrants, globalPermissionIds] = await Promise.all([
+        listPrincipalPermissionGrants("api_key", apiKeyId, reader),
+        listPrincipalGlobalPermissionIds("api_key", apiKeyId, reader),
+    ]);
+
+    return {
+        permissionIds: [...permissionGrants.map(({ permissionId }) => permissionId), ...globalPermissionIds],
+        resourceScopes: credentialResourceScopes(permissionGrants),
+    };
+};
+
+/** The team and global permissions a key holds. */
+export const getApiKeyPermissionIds = async (apiKeyId: string, reader: PermissionReader = db) =>
+    (await getApiKeyPermissions(apiKeyId, reader)).permissionIds;
 
 export async function createApiKey({
     user,
@@ -167,6 +208,7 @@ export async function createApiKey({
     type,
     expiresInSeconds,
     permissionIds,
+    resourceScopes,
     actorApiKeyId,
 }: {
     user: { id: string; isAdmin: boolean },
@@ -175,6 +217,7 @@ export async function createApiKey({
     type: "basic" | "jwt",
     expiresInSeconds?: number,
     permissionIds?: string[],
+    resourceScopes?: CredentialResourceScope[],
     actorApiKeyId?: string,
 }) {
 
@@ -191,12 +234,13 @@ export async function createApiKey({
           expiresInSeconds,
           name,
           permissionIds,
+          resourceScopes,
           actorApiKeyId,
         });
     } else {
         const expiresAt = expiresInSeconds ? addSeconds(new Date(), expiresInSeconds) : null;
 
-        return await createBasicApiKey(user.id, teamId, name, expiresAt, permissionIds, actorApiKeyId);
+        return await createBasicApiKey(user.id, teamId, name, expiresAt, permissionIds, actorApiKeyId, resourceScopes);
     }
 }
 
@@ -206,7 +250,8 @@ export async function createBasicApiKey(
     name: string,
     expiresAt: Date | null = null,
     permissionIds?: string[],
-    actorApiKeyId?: string
+    actorApiKeyId?: string,
+    resourceScopes?: CredentialResourceScope[]
 ) {
     const secret = crypto.randomUUID();
     const readableSecret = "secret_" + secret.replace(/-/g, "");
@@ -222,6 +267,7 @@ export async function createBasicApiKey(
             actorApiKeyId,
             apiKeyId: res[0].id,
             permissionIds,
+            resourceScopes,
             teamId,
             userId,
         }, tx);
@@ -229,19 +275,20 @@ export async function createBasicApiKey(
         return {
             ...res[0],
             secret: readableSecret,
-            permissionIds: attached,
+            ...attached,
         };
     });
     
 }
 
-export async function createJwtApiKey({user, teamId, expiresInSeconds, expirationDate, name, permissionIds, actorApiKeyId}: {
+export async function createJwtApiKey({user, teamId, expiresInSeconds, expirationDate, name, permissionIds, resourceScopes, actorApiKeyId}: {
     user: { id: string; isAdmin: boolean },
     teamId: string,
     expiresInSeconds?: number,
     expirationDate?: Date,
     name: string,
     permissionIds?: string[],
+    resourceScopes?: CredentialResourceScope[],
     actorApiKeyId?: string,
 }) {
     if(!expiresInSeconds && !expirationDate){
@@ -266,6 +313,7 @@ export async function createJwtApiKey({user, teamId, expiresInSeconds, expiratio
             actorApiKeyId,
             apiKeyId: res[0].id,
             permissionIds,
+            resourceScopes,
             teamId,
             userId: user.id,
         }, tx);
@@ -273,7 +321,7 @@ export async function createJwtApiKey({user, teamId, expiresInSeconds, expiratio
         return {
             ...res[0],
             jwt,
-            permissionIds: attached,
+            ...attached,
         };
     });
 }

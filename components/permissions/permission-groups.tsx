@@ -72,7 +72,8 @@ export const PermissionGroups: FunctionComponent<Props> = ({
 
         return (
           <Collapsible className="border-b last:border-b-0" key={resource}>
-            <div className="flex items-center gap-3 px-4 py-3">
+            {/* The padding is the trigger's, so the whole row opens the group, not only its line of text */}
+            <div className="flex items-center pl-4">
               <Checkbox
                 aria-label={resourceName(resource)}
                 checked={allSelected}
@@ -88,7 +89,7 @@ export const PermissionGroups: FunctionComponent<Props> = ({
                 }
               />
 
-              <CollapsibleTrigger className="group/trigger flex min-w-0 flex-1 items-center gap-3 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <CollapsibleTrigger className="group/trigger flex min-w-0 flex-1 items-center gap-3 py-3 pr-4 pl-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
                 <span className="w-32 shrink-0 text-sm font-medium @md:w-56">{resourceName(resource)}</span>
 
                 <span className="min-w-0 flex-1 text-sm text-foreground/80">
@@ -120,7 +121,7 @@ export const PermissionGroups: FunctionComponent<Props> = ({
                       />
                     </div>
 
-                    <label className={cn("flex min-w-0 flex-col gap-0.5", !disabled && "cursor-pointer")} htmlFor={id}>
+                    <label className="flex min-w-0 flex-col gap-0.5" htmlFor={id}>
                       <span className="text-sm font-medium">
                         {t(permission.name)}
                         {change ? (
@@ -180,7 +181,7 @@ export const ManageTeamPermission: FunctionComponent<ManageTeamProps> = ({
           <Checkbox checked={checked} disabled={disabled} id={id} onCheckedChange={(value) => onChange(value === true)} />
         </div>
 
-        <label className={cn("flex min-w-0 flex-1 flex-col gap-0.5", !disabled && "cursor-pointer")} htmlFor={id}>
+        <label className="flex min-w-0 flex-1 flex-col gap-0.5" htmlFor={id}>
           <span className="text-sm font-medium">
             {t`Manage team`}
             {changed ? <span className="font-normal text-warning-foreground"> · {checked ? t`added` : t`removed`}</span> : null}

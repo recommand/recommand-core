@@ -599,3 +599,21 @@ You don't hold the permissions this app requires.,Vous ne disposez pas des autor
 You don't hold any of the requested permissions,Vous ne disposez d'aucune des autorisations demandées
 {0} will lose access right away.,{0} perdra immédiatement l'accès.
 Global permissions,Autorisations globales
+All of them,Tout
+Also the ones added to the team later.,Y compris ce qui sera ajouté à l'équipe plus tard.
+Only the selected ones,Uniquement la sélection
+Anything added to the team later is not included.,Ce qui sera ajouté à l'équipe plus tard n'est pas inclus.
+There is nothing to select yet.,Il n'y a encore rien à sélectionner.
+Select at least one.,Sélectionnez au moins un élément.
+{0} of {1} selected,{0} sur {1} sélectionné(s)
+all,tout
+none,rien
+changed,modifié
+Select at least one\, or give the key access to all of them.,Sélectionnez au moins un élément\, ou donnez à la clé accès à tout.
+The key's access could not be loaded,Impossible de charger l'accès de la clé
+Saving keeps the access the key has now.,L'enregistrement conserve l'accès actuel de la clé.
+Loading...,Chargement...
+Only {0},Uniquement {0}
+These could not be loaded.,Impossible de charger ces éléments.
+Choose again what the app has access to in each team,Choisissez à nouveau ce à quoi l'application a accès dans chaque équipe
+You can't see these in this team,Vous ne pouvez pas voir ces éléments dans cette équipe

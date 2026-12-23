@@ -51,7 +51,8 @@ export const ConsentPermissionList: FunctionComponent<Props> = ({ onChange, perm
 
         return (
           <div className={cn(!isLast && "border-b border-border")} key={group.resource}>
-            <div className="flex items-center gap-3 px-4 py-3">
+            {/* The padding is the button's, so the whole row opens the group, not only its line of text */}
+            <div className="flex items-center pl-4">
               <Checkbox
                 aria-label={resourceName(group.resource)}
                 checked={allSelected}
@@ -62,7 +63,7 @@ export const ConsentPermissionList: FunctionComponent<Props> = ({ onChange, perm
               <button
                 aria-controls={rowId}
                 aria-expanded={isOpen}
-                className="flex min-w-0 grow items-center gap-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex min-w-0 grow items-center gap-3 py-3 pr-4 pl-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                 onClick={() =>
                   setOpenResources((open) => (isOpen ? open.filter((resource) => resource !== group.resource) : [...open, group.resource]))
                 }
@@ -92,7 +93,7 @@ export const ConsentPermissionList: FunctionComponent<Props> = ({ onChange, perm
                         <Checkbox checked={checked} id={id} onCheckedChange={() => toggle([permission.id], !checked)} />
                       </span>
 
-                      <label className="flex grow basis-0 cursor-pointer flex-col gap-0.5" htmlFor={id}>
+                      <label className="flex grow basis-0 flex-col gap-0.5" htmlFor={id}>
                         <span className="text-[13px] leading-5 font-medium text-foreground">
                           {t(permission.name)}
 

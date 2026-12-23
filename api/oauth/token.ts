@@ -7,7 +7,7 @@ import {
   createGrant,
   deleteGrant,
   listGrantGlobalPermissionIds,
-  listGrantPermissionIds,
+  listGrantPermissionGrants,
   OAuthGrantError,
   prepareAssertionGrant,
 } from "@core/data/oauth-grants";
@@ -19,6 +19,8 @@ import { getClientNetwork } from "@core/lib/client-ip";
 import { JWT_BEARER_GRANT_TYPE } from "@core/lib/oauth/jwt-bearer";
 import { verifyS256CodeChallenge } from "@core/lib/oauth/pkce";
 import { supportedResources } from "@core/lib/oauth/resource";
+import type { PermissionGrant } from "@core/lib/permissions";
+import { teamPermissionGrants } from "@core/lib/permissions";
 import { rateLimit, withRateLimitHeaders } from "@core/lib/rate-limit";
 import { hasSigningKey } from "@core/lib/signing-keys";
 import { Server } from "@recommand/lib/api";
@@ -39,7 +41,10 @@ const tokenTeamSchema = z
   .object({
     id: z.string(),
     name: z.string().nullable(),
-    scope: z.string().openapi({ description: "The permissions the grant holds in this team, separated by spaces." }),
+    scope: z.string().openapi({
+      description:
+        "The permissions the grant holds in this team, separated by spaces. One the user limited to some of the team's resources is listed too: `/auth/verify` says which resources each reaches.",
+    }),
   })
   .openapi({ ref: "OAuthTokenTeam" });
 
@@ -111,9 +116,13 @@ const fail = (c: Context, error: TokenError, description: string, status: 400 | 
 const tokenResponse = async (
   c: Context,
   tokens: IssuedTokens,
-  permissionIdsByTeam: Map<string, string[]>,
+  permissionGrantsByTeam: Map<string, PermissionGrant[]>,
   globalPermissionIds: string[] = []
 ) => {
+  // What was granted, also where the user limited it to some resources: the scope names permissions, not what they reach
+  const permissionIdsByTeam = new Map(
+    [...permissionGrantsByTeam].map(([teamId, permissionGrants]) => [teamId, permissionGrants.map(({ permissionId }) => permissionId)])
+  );
   const teams = await Promise.all(
     [...permissionIdsByTeam].map(async ([teamId, permissionIds]) => ({
       id: teamId,
@@ -231,7 +240,7 @@ const exchangeAssertion = async (c: Context, assertion: string | undefined, reso
     });
   }
 
-  return tokenResponse(c, tokens, new Map([[verified.teamId, prepared.permissionIds]]));
+  return tokenResponse(c, tokens, new Map([[verified.teamId, teamPermissionGrants(prepared.permissionIds)]]));
 };
 
 /**
@@ -322,12 +331,12 @@ const _token = server.post(
         return fail(c, "invalid_grant", "The refresh token is invalid, expired or revoked");
       }
 
-      const [permissionIdsByTeam, globalPermissionIds] = await Promise.all([
-        listGrantPermissionIds(result.grant.id),
+      const [permissionGrantsByTeam, globalPermissionIds] = await Promise.all([
+        listGrantPermissionGrants(result.grant.id),
         listGrantGlobalPermissionIds(result.grant.id),
       ]);
 
-      return tokenResponse(c, result.tokens, permissionIdsByTeam, globalPermissionIds);
+      return tokenResponse(c, result.tokens, permissionGrantsByTeam, globalPermissionIds);
     }
 
     const code = field("code");
@@ -365,12 +374,13 @@ const _token = server.post(
     }
 
     let grant: OAuthGrant;
-    let permissionIdsByTeam: Map<string, string[]>;
+    let permissionGrantsByTeam: Map<string, PermissionGrant[]>;
     let globalPermissionIds: string[];
     try {
-      ({ globalPermissionIds, grant, permissionIdsByTeam } = await createGrant({
+      ({ globalPermissionIds, grant, permissionGrantsByTeam } = await createGrant({
         client,
         permissionIds: authorization.permissionIds,
+        resourceScopes: authorization.resourceScopes,
         teamIds: authorization.teamIds,
         userId: authorization.userId,
       }));
@@ -409,7 +419,7 @@ const _token = server.post(
       teamId: authorization.teamIds.length === 1 ? authorization.teamIds[0] : null,
     });
 
-    return tokenResponse(c, tokens, permissionIdsByTeam, globalPermissionIds);
+    return tokenResponse(c, tokens, permissionGrantsByTeam, globalPermissionIds);
   }
 );
 

@@ -11,11 +11,21 @@ const { findClient } = await import("../../data/oauth-clients");
 const { createGrant } = await import("../../data/oauth-grants");
 const { issueTokens, rotateRefreshToken } = await import("../../data/oauth-tokens");
 const { requireTeamAccess } = await import("../../lib/auth-middleware");
-const { registerPermission } = await import("../../lib/permissions");
+const { registerPermission, registerResourceScopeType } = await import("../../lib/permissions");
 
 registerPermission({ delegation: "all", id: "test.read", name: "Read", prerequisiteActorPermissionIds: [] });
 registerPermission({ delegation: "all", id: "test.write", name: "Write", prerequisiteActorPermissionIds: [] });
 registerPermission({ id: "test.global", name: "Global", prerequisiteActorPermissionIds: [], scope: "global" });
+// About the team's things, which a consent can limit it to. Only two of them still have a name
+registerPermission({ delegation: "all", id: "test.things", name: "Things", prerequisiteActorPermissionIds: [], resourceScopeType: "test.thing" });
+registerPermission({ delegation: "all", id: "test.things_write", name: "Things write", prerequisiteActorPermissionIds: [], resourceScopeType: "test.thing" });
+let things = ["thing_a", "thing_b", "thing_c"];
+registerResourceScopeType({
+  id: "test.thing",
+  listResources: async () => things.map((id) => ({ id, name: id.replace("thing_", "Thing ").toUpperCase() })),
+  name: "Things",
+  readPermissionId: "test.things",
+});
 
 const app = new Hono<AuthenticatedUserContext>();
 app.get("/login/:userId", async (c) => {
@@ -127,10 +137,110 @@ describe("listing connected apps", () => {
               { delegation: "all", id: "test.read", name: "Read", resource: null },
               { delegation: "all", id: "test.write", name: "Write", resource: null },
             ],
+            resourceScopeTypes: [],
           },
-          { id: "two", name: "Two", permissions: [{ delegation: "all", id: "test.read", name: "Read", resource: null }] },
+          {
+            id: "two",
+            name: "Two",
+            permissions: [{ delegation: "all", id: "test.read", name: "Read", resource: null }],
+            resourceScopeTypes: [],
+          },
         ],
       },
+    ]);
+  });
+
+  test("shows which of a team's resources an app was limited to, by name", async () => {
+    await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('member', 'one', 'test.things'), ('member', 'two', 'test.things')");
+    const client = (await findClient("dcr_app"))!;
+    const connect = (resourceIds: string[], teamIds = ["one"]) =>
+      createGrant({
+        client,
+        permissionIds: ["test.read", "test.things"],
+        resourceScopes: [{ resourceIds, resourceType: "test.thing", teamId: "one" }],
+        teamIds,
+        userId: "member",
+      });
+    await connect(["thing_b"]);
+    // Connected again for another of them, and for the whole of another team
+    await connect(["thing_c", "thing_a"], ["one", "two"]);
+    things = ["thing_a", "thing_b"];
+
+    const { body } = await list(await cookie());
+    expect(body.apps).toHaveLength(1);
+    expect(body.apps[0].teams).toEqual([
+      {
+        id: "one",
+        name: "One",
+        permissions: [
+          { delegation: "all", id: "test.read", name: "Read", resource: null },
+          { delegation: "all", id: "test.things", name: "Things", resource: null },
+        ],
+        resourceScopeTypes: [
+          {
+            id: "test.thing",
+            name: "Things",
+            resources: [
+              { id: "thing_a", name: "THING A" },
+              { id: "thing_b", name: "THING B" },
+              { id: "thing_c", name: "thing_c" },
+            ],
+          },
+        ],
+      },
+      {
+        id: "two",
+        name: "Two",
+        permissions: [
+          { delegation: "all", id: "test.read", name: "Read", resource: null },
+          { delegation: "all", id: "test.things", name: "Things", resource: null },
+        ],
+        resourceScopeTypes: [],
+      },
+    ]);
+    things = ["thing_a", "thing_b", "thing_c"];
+
+    // Connected once more for the whole team, the app reaches all of them
+    await createGrant({ client, permissionIds: ["test.things"], teamIds: ["one"], userId: "member" });
+    const whole = (await list(await cookie())).body.apps[0].teams[0];
+    expect(whole.resourceScopeTypes).toEqual([]);
+  });
+
+  test("doesn't call an app limited when one of its grants reaches the whole team with another permission", async () => {
+    await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('member', 'one', 'test.things'), ('member', 'one', 'test.things_write')");
+    const client = (await findClient("dcr_app"))!;
+    await createGrant({
+      client,
+      permissionIds: ["test.things"],
+      resourceScopes: [{ resourceIds: ["thing_a"], resourceType: "test.thing", teamId: "one" }],
+      teamIds: ["one"],
+      userId: "member",
+    });
+    expect((await list(await cookie())).body.apps[0].teams[0].resourceScopeTypes).toEqual([
+      { id: "test.thing", name: "Things", resources: [{ id: "thing_a", name: "THING A" }] },
+    ]);
+
+    await createGrant({ client, permissionIds: ["test.things_write"], teamIds: ["one"], userId: "member" });
+    const [team] = (await list(await cookie())).body.apps[0].teams;
+    expect(team.permissions.map((permission: { id: string }) => permission.id).toSorted()).toEqual(["test.things", "test.things_write"]);
+    expect(team.resourceScopeTypes).toEqual([]);
+  });
+
+  test("shows a grant as limited when one of its permissions about those resources was stored for the whole team", async () => {
+    await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('member', 'one', 'test.things'), ('member', 'one', 'test.things_write')");
+    const { grant } = await createGrant({
+      client: (await findClient("dcr_app"))!,
+      permissionIds: ["test.things", "test.things_write"],
+      resourceScopes: [{ resourceIds: ["thing_a"], resourceType: "test.thing", teamId: "one" }],
+      teamIds: ["one"],
+      userId: "member",
+    });
+    // As an update leaves a grant when a permission only then becomes about a kind of resource
+    await pool.query("UPDATE principal_permissions SET resource_scope_access = 'all' WHERE principal_id = $1 AND permission_id = 'test.things_write'", [grant.id]);
+    await pool.query("DELETE FROM principal_permission_resource_scopes WHERE principal_id = $1 AND permission_id = 'test.things_write'", [grant.id]);
+
+    expect((await list(await cookie())).body.apps[0].teams[0].resourceScopeTypes).toEqual([
+      { id: "test.thing", name: "Things", resources: [{ id: "thing_a", name: "THING A" }] },
     ]);
   });
 
