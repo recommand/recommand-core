@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+import type { PermissionGrant } from "../../lib/permissions";
 import { pool, useTestDatabase } from "./harness";
 
 // Resetting a password goes through `api/auth`, which needs a signing key for sessions
 process.env.JWT_SECRET = "oauth-grants-test-only-signing-key";
-const { registerPermission } = await import("../../lib/permissions");
-const { hasPrincipalGlobalPermission, hasPrincipalPermission } = await import("../../data/principal-permissions");
-const { createGrant, deleteGrant, findGrant, listGrantGlobalPermissionIds, listGrantPermissionIds } = await import("../../data/oauth-grants");
+const { registerPermission, registerResourceScopeType } = await import("../../lib/permissions");
+const { hasPrincipalGlobalPermission, hasPrincipalPermission, listPrincipalTeamPermissionIds, removeResourceFromResourceScopes } = await import(
+  "../../data/principal-permissions"
+);
+const { createGrant, deleteGrant, findGrant, listGrantGlobalPermissionIds, listGrantPermissionGrants } = await import("../../data/oauth-grants");
 const { findClient } = await import("../../data/oauth-clients");
 const { addTeamMember, removeTeamMember } = await import("../../data/team-members");
 const { deleteTeam } = await import("../../data/teams");
@@ -16,6 +19,17 @@ registerPermission({ delegation: "all", id: "test.write", name: "Write", prerequ
 registerPermission({ delegation: "opt_in", id: "test.optional", name: "Optional", prerequisiteActorPermissionIds: [] });
 registerPermission({ id: "test.undelegated", name: "Undelegated", prerequisiteActorPermissionIds: [] });
 registerPermission({ delegation: "all", id: "test.global", name: "Global", prerequisiteActorPermissionIds: [], scope: "global" });
+// About the team's things, which a consent can limit it to; every team has the same two
+registerPermission({ delegation: "all", id: "test.things", name: "Things", prerequisiteActorPermissionIds: [], resourceScopeType: "test.thing" });
+registerResourceScopeType({
+  id: "test.thing",
+  listResources: async () => [
+    { id: "thing_a", name: "A" },
+    { id: "thing_b", name: "B" },
+  ],
+  name: "Things",
+  readPermissionId: "test.things",
+});
 
 useTestDatabase();
 beforeEach(async () => {
@@ -41,25 +55,28 @@ const grantFor = async (userId: string, teamIds: string[], permissionIds: string
 
   return createGrant({ client, permissionIds, teamIds, userId });
 };
+// The permissions per team, whatever each reaches
+const idsByTeam = (permissionGrantsByTeam: Map<string, { permissionId: string }[]>) =>
+  new Map([...permissionGrantsByTeam].map(([teamId, permissionGrants]) => [teamId, permissionGrants.map(({ permissionId }) => permissionId)]));
 const can = (grantId: string, userId: string, teamId: string, permissionId: string) =>
   hasPrincipalPermission({ grantId, type: "oauth_grant", userId }, teamId, permissionId);
 
 describe("creating a grant", () => {
   test("grants the requested permissions the user holds in each picked team", async () => {
-    const { grant, permissionIdsByTeam } = await grantFor("member", ["one", "two"], ["test.read", "test.write"]);
+    const { grant, permissionGrantsByTeam } = await grantFor("member", ["one", "two"], ["test.read", "test.write"]);
     const expected = new Map([
       ["one", ["test.read", "test.write"]],
       ["two", ["test.read"]],
     ]);
-    expect(permissionIdsByTeam).toEqual(expected);
-    expect(await listGrantPermissionIds(grant.id)).toEqual(expected);
+    expect(idsByTeam(permissionGrantsByTeam)).toEqual(expected);
+    expect(idsByTeam(await listGrantPermissionGrants(grant.id))).toEqual(expected);
   });
 
   test("grants an opt-in permission like any other, once the user chose it", async () => {
     await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('member', 'two', 'test.optional')");
-    const { grant, permissionIdsByTeam } = await grantFor("member", ["two"], ["test.optional"]);
-    expect(permissionIdsByTeam).toEqual(new Map([["two", ["test.optional"]]]));
-    expect(await listGrantPermissionIds(grant.id)).toEqual(new Map([["two", ["test.optional"]]]));
+    const { grant, permissionGrantsByTeam } = await grantFor("member", ["two"], ["test.optional"]);
+    expect(idsByTeam(permissionGrantsByTeam)).toEqual(new Map([["two", ["test.optional"]]]));
+    expect(idsByTeam(await listGrantPermissionGrants(grant.id))).toEqual(new Map([["two", ["test.optional"]]]));
   });
 
   test("refuses a team the user can't grant anything in", async () => {
@@ -78,15 +95,15 @@ describe("creating a grant", () => {
 
   test("gives an admin only what they hold as a member", async () => {
     await expect(grantFor("admin", ["two"], ["test.read"])).rejects.toThrow("Nothing can be granted");
-    const { permissionIdsByTeam } = await grantFor("admin", ["one"], ["test.read", "test.write"]);
-    expect(permissionIdsByTeam).toEqual(new Map([["one", ["test.read"]]]));
+    const { permissionGrantsByTeam } = await grantFor("admin", ["one"], ["test.read", "test.write"]);
+    expect(idsByTeam(permissionGrantsByTeam)).toEqual(new Map([["one", ["test.read"]]]));
   });
 
   test("grants global permissions to a first-party client without needing a team", async () => {
     await expect(grantFor("member", [], ["test.global"], "first_party_cli")).rejects.toThrow("Nothing can be granted");
-    const { grant, globalPermissionIds, permissionIdsByTeam } = await grantFor("admin", [], ["test.global"], "first_party_cli");
+    const { grant, globalPermissionIds, permissionGrantsByTeam } = await grantFor("admin", [], ["test.global"], "first_party_cli");
     expect(globalPermissionIds).toEqual(["test.global"]);
-    expect(permissionIdsByTeam).toEqual(new Map());
+    expect(idsByTeam(permissionGrantsByTeam)).toEqual(new Map());
     expect(await listGrantGlobalPermissionIds(grant.id)).toEqual(["test.global"]);
     expect(await hasPrincipalGlobalPermission({ grantId: grant.id, type: "oauth_grant", userId: "admin" }, "test.global")).toBe(true);
 
@@ -162,11 +179,11 @@ describe("using a grant", () => {
     await pool.query("UPDATE oauth_clients SET allowed_permissions = '{test.read}' WHERE id = 'first_party_cli'");
     expect(await can(grant.id, "member", "one", "test.write")).toBe(false);
     expect(await can(grant.id, "member", "one", "test.read")).toBe(true);
-    expect(await listGrantPermissionIds(grant.id)).toEqual(new Map([["one", ["test.read"]]]));
+    expect(idsByTeam(await listGrantPermissionGrants(grant.id))).toEqual(new Map([["one", ["test.read"]]]));
 
     await pool.query("UPDATE oauth_clients SET allowed_permissions = NULL WHERE id = 'first_party_cli'");
     expect(await can(grant.id, "member", "one", "test.write")).toBe(true);
-    expect(await listGrantPermissionIds(grant.id)).toEqual(new Map([["one", ["test.read", "test.write"]]]));
+    expect(idsByTeam(await listGrantPermissionGrants(grant.id))).toEqual(new Map([["one", ["test.read", "test.write"]]]));
   });
 });
 
@@ -175,7 +192,7 @@ test("deleting a grant deletes its permissions", async () => {
   expect(await deleteGrant(grant.id)).toBe(true);
   expect(await deleteGrant(grant.id)).toBe(false);
   expect(await findGrant(grant.id)).toBeNull();
-  expect(await listGrantPermissionIds(grant.id)).toEqual(new Map());
+  expect(idsByTeam(await listGrantPermissionGrants(grant.id))).toEqual(new Map());
 });
 
 describe("leaving or deleting a team", () => {
@@ -184,13 +201,13 @@ describe("leaving or deleting a team", () => {
     await removeTeamMember("two", "member");
     await addTeamMember("two", "member");
     await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('member', 'two', 'test.read')");
-    expect(await listGrantPermissionIds(grant.id)).toEqual(new Map([["one", ["test.read"]]]));
+    expect(idsByTeam(await listGrantPermissionGrants(grant.id))).toEqual(new Map([["one", ["test.read"]]]));
   });
 
   test("leaves other members' grants for the team alone", async () => {
     const { grant } = await grantFor("admin", ["one"], ["test.read"]);
     await removeTeamMember("one", "member");
-    expect(await listGrantPermissionIds(grant.id)).toEqual(new Map([["one", ["test.read"]]]));
+    expect(idsByTeam(await listGrantPermissionGrants(grant.id))).toEqual(new Map([["one", ["test.read"]]]));
   });
 
   test("deletes a grant once its last team is gone", async () => {
@@ -208,7 +225,104 @@ describe("leaving or deleting a team", () => {
     const { grant } = await grantFor("member", ["one", "two"], ["test.read"]);
     await deleteTeam("one");
     expect(await findGrant(grant.id)).not.toBeNull();
-    expect(await listGrantPermissionIds(grant.id)).toEqual(new Map([["two", ["test.read"]]]));
+    expect(idsByTeam(await listGrantPermissionGrants(grant.id))).toEqual(new Map([["two", ["test.read"]]]));
+  });
+});
+
+describe("a grant limited to some of a team's resources", () => {
+  const thing = (id: string) => ({ id, type: "test.thing" });
+  const limitedGrant = async (resourceIds: string[], teamIds = ["one"]) => {
+    await pool.query(`INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('member', 'one', 'test.things'), ('member', 'two', 'test.things')`);
+    const client = (await findClient("dcr_any"))!;
+
+    return createGrant({
+      client,
+      permissionIds: ["test.read", "test.things"],
+      resourceScopes: [{ resourceIds, resourceType: "test.thing", teamId: "one" }],
+      teamIds,
+      userId: "member",
+    });
+  };
+
+  test("limits the permissions about those resources, in that team only", async () => {
+    const { grant, permissionGrantsByTeam } = await limitedGrant(["thing_a"], ["one", "two"]);
+    const expected = new Map<string, PermissionGrant[]>([
+      [
+        "one",
+        [
+          { permissionId: "test.read", resourceScope: { access: "all" } },
+          { permissionId: "test.things", resourceScope: { resourceIds: ["thing_a"], resourceType: "test.thing", access: "selected" } },
+        ],
+      ],
+      [
+        "two",
+        [
+          { permissionId: "test.read", resourceScope: { access: "all" } },
+          { permissionId: "test.things", resourceScope: { access: "all" } },
+        ],
+      ],
+    ]);
+    expect(permissionGrantsByTeam).toEqual(expected);
+    const stored = await listGrantPermissionGrants(grant.id);
+    expect(new Map([...stored].map(([teamId, grants]) => [teamId, grants.toSorted((a, b) => a.permissionId.localeCompare(b.permissionId))]))).toEqual(
+      expected
+    );
+  });
+
+  test("reaches the resources it was limited to, and nothing that names no resource", async () => {
+    const { grant } = await limitedGrant(["thing_a"], ["one", "two"]);
+    const principal = { grantId: grant.id, type: "oauth_grant" as const, userId: "member" };
+    expect(await hasPrincipalPermission(principal, "one", "test.things", thing("thing_a"))).toBe(true);
+    expect(await hasPrincipalPermission(principal, "one", "test.things", thing("thing_b"))).toBe(false);
+    expect(await hasPrincipalPermission(principal, "one", "test.things")).toBe(false);
+    expect(await hasPrincipalPermission(principal, "one", "test.read")).toBe(true);
+    expect(await hasPrincipalPermission(principal, "two", "test.things", thing("thing_b"))).toBe(true);
+    expect(await hasPrincipalPermission(principal, "two", "test.things")).toBe(true);
+    // Only what it holds for the whole team
+    expect(await listPrincipalTeamPermissionIds(principal, "one")).toEqual(["test.read"]);
+  });
+
+  test("ends with the user's own permission, as any other", async () => {
+    const { grant } = await limitedGrant(["thing_a"]);
+    await pool.query("DELETE FROM user_permissions WHERE user_id = 'member' AND team_id = 'one' AND permission_id = 'test.things'");
+    expect(await hasPrincipalPermission({ grantId: grant.id, type: "oauth_grant", userId: "member" }, "one", "test.things", thing("thing_a"))).toBe(false);
+  });
+
+  test("reaches nothing once its resources are gone, rather than the whole team", async () => {
+    const { grant } = await limitedGrant(["thing_a"]);
+    await removeResourceFromResourceScopes(thing("thing_a"));
+    const principal = { grantId: grant.id, type: "oauth_grant" as const, userId: "member" };
+    expect(await hasPrincipalPermission(principal, "one", "test.things", thing("thing_a"))).toBe(false);
+    expect(await hasPrincipalPermission(principal, "one", "test.things")).toBe(false);
+    expect((await listGrantPermissionGrants(grant.id)).get("one")).toContainEqual({
+      permissionId: "test.things",
+      resourceScope: { resourceIds: [], resourceType: "test.thing", access: "selected" },
+    });
+  });
+
+  test("refuses what the team doesn't have, what nothing granted is about, and a team that wasn't picked", async () => {
+    await expect(limitedGrant(["thing_a", "thing_unknown"])).rejects.toThrow("doesn't have every one");
+    await pool.query("DELETE FROM user_permissions WHERE permission_id = 'test.things'");
+    await expect(limitedGrant([])).rejects.toThrow("at least one");
+    const client = (await findClient("dcr_any"))!;
+    const scoped = (teamId: string, permissionIds: string[]) =>
+      createGrant({
+        client,
+        permissionIds,
+        resourceScopes: [{ resourceIds: ["thing_a"], resourceType: "test.thing", teamId }],
+        teamIds: ["one"],
+        userId: "member",
+      });
+    await expect(scoped("one", ["test.read"])).rejects.toThrow("Nothing granted can be limited");
+    await expect(scoped("two", ["test.read", "test.things"])).rejects.toThrow("Nothing granted can be limited");
+    expect(Number((await pool.query("SELECT count(*) FROM oauth_grants")).rows[0].count)).toBe(0);
+  });
+
+  test("is deleted with its resources", async () => {
+    const { grant } = await limitedGrant(["thing_a", "thing_b"]);
+    expect(Number((await pool.query("SELECT count(*) FROM principal_permission_resource_scopes")).rows[0].count)).toBe(2);
+    expect(await deleteGrant(grant.id)).toBe(true);
+    expect(Number((await pool.query("SELECT count(*) FROM principal_permission_resource_scopes")).rows[0].count)).toBe(0);
   });
 });
 

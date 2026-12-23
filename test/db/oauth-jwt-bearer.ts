@@ -93,7 +93,9 @@ describe("exchanging an assertion", () => {
     const second = (await exchange(await assertion())).body;
     expect(second.scope).toBe("core.rules.read");
     expect(Number((await pool.query("SELECT count(*) FROM oauth_grants WHERE client_id IS NULL")).rows[0].count)).toBe(1);
-    expect((await verifyAccessToken(first.access_token))?.permissionIdsByTeam).toEqual(new Map([["one", ["core.rules.read"]]]));
+    expect((await verifyAccessToken(first.access_token))?.permissionGrantsByTeam).toEqual(
+      new Map([["one", [{ permissionId: "core.rules.read", resourceScope: { access: "all" } }]]])
+    );
     const events = await pool.query("SELECT action FROM audit_events WHERE object_type = 'core.oauth_grant'");
     expect(events.rows).toEqual([{ action: "create" }]);
   });

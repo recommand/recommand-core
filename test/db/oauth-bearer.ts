@@ -14,7 +14,7 @@ const { findClient } = await import("../../data/oauth-clients");
 const { createGrant, deleteGrant } = await import("../../data/oauth-grants");
 const { issueTokens } = await import("../../data/oauth-tokens");
 const { requireAdmin, requireAuth, requireTeamAccess } = await import("../../lib/auth-middleware");
-const { registerPermission } = await import("../../lib/permissions");
+const { registerPermission, registerResourceScopeType } = await import("../../lib/permissions");
 const { requireGlobalPermission, requirePermission } = await import("../../lib/permissions/permission-middleware");
 
 registerPermission({ delegation: "all", id: "test.read", name: "Read", prerequisiteActorPermissionIds: [] });
@@ -22,6 +22,18 @@ registerPermission({ delegation: "all", id: "test.write", name: "Write", prerequ
 registerPermission({ id: "test.global", name: "Global", prerequisiteActorPermissionIds: [], scope: "global" });
 registerPermission({ id: "test.global_other", name: "Global other", prerequisiteActorPermissionIds: [], scope: "global" });
 registerPermission({ delegation: "never", id: "test.never", name: "Never", prerequisiteActorPermissionIds: [] });
+// About the team's widgets, which a consent can limit it to
+registerPermission({ delegation: "all", id: "test.widgets", name: "Widgets", prerequisiteActorPermissionIds: [], resourceScopeType: "test.widget" });
+registerPermission({ delegation: "all", id: "test.widgets_edit", name: "Edit widgets", prerequisiteActorPermissionIds: [], resourceScopeType: "test.widget" });
+registerResourceScopeType({
+  id: "test.widget",
+  listResources: async () => [
+    { id: "widget_a", name: "A" },
+    { id: "widget_b", name: "B" },
+  ],
+  name: "Widgets",
+  readPermissionId: "test.widgets",
+});
 
 const app = new Hono<AuthenticatedUserContext>();
 const ok = (c: any) => c.json({ team: c.get("team")?.id ?? null });
@@ -37,6 +49,20 @@ app.get("/:teamId/access", requireTeamAccess(), ok);
 app.get("/:teamId/read", requireTeamAccess(), requirePermission("test.read"), ok);
 app.get("/:teamId/write", requireTeamAccess(), requirePermission("test.write"), ok);
 app.get("/:teamId/never", requireTeamAccess(), requirePermission("test.never"), ok);
+// One names the widget it acts on, one narrows what it returns to what the credential reaches, and one was never taught about either
+app.get(
+  "/:teamId/widgets/:widgetId",
+  requireTeamAccess(),
+  requirePermission("test.widgets", {
+    notFound: (c) => c.json({ errors: { root: ["Widget not found"] }, success: false }, 404),
+    resource: (c) => ({ id: c.req.param("widgetId")!, type: "test.widget" }),
+  }),
+  ok
+);
+app.get("/:teamId/widgets", requireTeamAccess(), requirePermission("test.widgets", { resource: "filtered" }), (c) =>
+  c.json({ reach: (c as any).get("resourceScope") })
+);
+app.get("/:teamId/all-widgets", requireTeamAccess(), requirePermission("test.widgets"), ok);
 app.route("/", apiKeys);
 app.route("/", rules);
 
@@ -73,6 +99,14 @@ const tokenFor = async (userId: string, teamIds: string[], permissionIds: string
 };
 const call = (path: string, token?: string, team?: string) =>
   app.request(path, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(team ? { "Recommand-Team": team } : {}) } });
+
+// A team as `/auth/verify` lists it, with what the credential reaches for each kind of resource its permissions are about
+const credentialTeam = (id: string, name: string, permissions: string[], resourceScopes: unknown[] = []) => ({
+  id,
+  name,
+  permissions,
+  resourceScopes,
+});
 
 describe("an OAuth access token", () => {
   test("reaches the teams of its grant, with the permissions it was granted", async () => {
@@ -321,6 +355,118 @@ describe("an OAuth access token", () => {
   });
 });
 
+describe("an OAuth access token limited to some of a team's resources", () => {
+  const limitedTo = async (...resourceIds: string[]) => {
+    await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('member', 'one', 'test.widgets'), ('member', 'two', 'test.widgets')");
+    const { grant } = await createGrant({
+      client: (await findClient("dcr_app"))!,
+      permissionIds: ["test.read", "test.widgets"],
+      resourceScopes: [{ resourceIds, resourceType: "test.widget", teamId: "one" }],
+      teamIds: ["one", "two"],
+      userId: "member",
+    });
+    const { accessToken } = (await issueTokens({ grantId: grant.id, resources: [], withRefreshToken: false }))!;
+
+    return accessToken;
+  };
+
+  test("reaches those resources, and no route that acts on another or on the whole team", async () => {
+    const accessToken = await limitedTo("widget_a");
+    expect((await call("/one/widgets/widget_a", accessToken)).status).toBe(200);
+    expect(await (await call("/one/widgets", accessToken)).json()).toEqual({
+      reach: { resourceIds: ["widget_a"], resourceType: "test.widget", access: "selected" },
+    });
+    expect((await call("/one/read", accessToken)).status).toBe(200);
+
+    // A widget out of reach answers as one that doesn't exist, so the token can't tell that it does
+    const unreachable = await call("/one/widgets/widget_b", accessToken);
+    expect(unreachable.status).toBe(404);
+    expect(await unreachable.json()).toEqual({ errors: { root: ["Widget not found"] }, success: false });
+    const wholeTeam = await call("/one/all-widgets", accessToken);
+    expect(wholeTeam.status).toBe(403);
+    expect((await wholeTeam.json()).code).toBe("outside_resource_scope");
+    // The token is good and holds the permission, so there is nothing to sign in again for
+    expect(unreachable.headers.get("WWW-Authenticate")).toBeNull();
+    expect(wholeTeam.headers.get("WWW-Authenticate")).toBeNull();
+
+    const { rows } = await pool.query("SELECT reason_code, team_id FROM audit_events WHERE outcome = 'denied'");
+    expect(rows).toEqual([
+      { reason_code: "outside_resource_scope", team_id: "one" },
+      { reason_code: "outside_resource_scope", team_id: "one" },
+    ]);
+  });
+
+  test("reaches the whole of a team it wasn't limited in", async () => {
+    const accessToken = await limitedTo("widget_a");
+    expect((await call("/two/widgets/widget_b", accessToken)).status).toBe(200);
+    expect((await call("/two/all-widgets", accessToken)).status).toBe(200);
+    expect(await (await call("/two/widgets", accessToken)).json()).toEqual({ reach: { access: "all" } });
+  });
+
+  describe("with grants of one kind of resource that were stored apart", () => {
+    // As an update leaves a grant when a permission only then becomes about a kind of resource: stored for the whole team
+    const mixed = async (storeBothForWholeTeam = false) => {
+      await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('member', 'one', 'test.widgets'), ('member', 'one', 'test.widgets_edit')");
+      const { grant } = await createGrant({
+        client: (await findClient("dcr_app"))!,
+        permissionIds: ["test.widgets", "test.widgets_edit"],
+        resourceScopes: [{ resourceIds: ["widget_a"], resourceType: "test.widget", teamId: "one" }],
+        teamIds: ["one"],
+        userId: "member",
+      });
+      for (const permissionId of storeBothForWholeTeam ? ["test.widgets", "test.widgets_edit"] : ["test.widgets"]) {
+        await pool.query("UPDATE principal_permissions SET resource_scope_access = 'all' WHERE principal_id = $1 AND permission_id = $2", [grant.id, permissionId]);
+        await pool.query("DELETE FROM principal_permission_resource_scopes WHERE principal_id = $1 AND permission_id = $2", [grant.id, permissionId]);
+      }
+      const { accessToken } = (await issueTokens({ grantId: grant.id, resources: [], withRefreshToken: false }))!;
+
+      return accessToken;
+    };
+    const verified = async (accessToken: string) =>
+      (await (await core.request("/auth/verify", { headers: { Authorization: `Bearer ${accessToken}` } })).json()).teams;
+
+    test("one stored for the whole team is as limited as the grant's other permissions of that kind", async () => {
+      const accessToken = await mixed();
+      const { rows } = await pool.query("SELECT permission_id, resource_scope_access FROM principal_permissions WHERE principal_type = 'oauth_grant' ORDER BY 1");
+      expect(rows).toEqual([
+        { permission_id: "test.widgets", resource_scope_access: "all" },
+        { permission_id: "test.widgets_edit", resource_scope_access: "selected" },
+      ]);
+
+      // The routes check `test.widgets`, the one stored for the whole team
+      expect((await call("/one/widgets/widget_a", accessToken)).status).toBe(200);
+      expect((await call("/one/widgets/widget_b", accessToken)).status).toBe(404);
+      const wholeTeam = await call("/one/all-widgets", accessToken);
+      expect([wholeTeam.status, (await wholeTeam.json()).code]).toEqual([403, "outside_resource_scope"]);
+      expect(await (await call("/one/widgets", accessToken)).json()).toEqual({
+        reach: { access: "selected", resourceIds: ["widget_a"], resourceType: "test.widget" },
+      });
+      // And it is reported as it is enforced
+      expect(await verified(accessToken)).toEqual([
+        credentialTeam("one", "One", ["test.widgets", "test.widgets_edit"], [{ access: "selected", resourceIds: ["widget_a"], resourceType: "test.widget" }]),
+      ]);
+    });
+    test("a grant without a limited permission of the kind stays unrestricted", async () => {
+      const accessToken = await mixed(true);
+      expect((await call("/one/widgets/widget_b", accessToken)).status).toBe(200);
+      expect((await call("/one/all-widgets", accessToken)).status).toBe(200);
+      expect(await verified(accessToken)).toEqual([
+        credentialTeam("one", "One", ["test.widgets", "test.widgets_edit"], [{ access: "all", resourceType: "test.widget" }]),
+      ]);
+    });
+  });
+
+  test("shows what it reaches on /auth/verify, also where it isn't limited", async () => {
+    const accessToken = await limitedTo("widget_b", "widget_a");
+    const response = await core.request("/auth/verify", { headers: { Authorization: `Bearer ${accessToken}` } });
+    const teams = (await response.json()).teams.toSorted((a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id));
+    expect(teams).toEqual([
+      credentialTeam("one", "One", ["test.read", "test.widgets"], [{ resourceIds: ["widget_a", "widget_b"], resourceType: "test.widget", access: "selected" }]),
+      credentialTeam("two", "Two", ["test.read", "test.widgets"], [{ resourceType: "test.widget", access: "all" }]),
+    ]);
+  });
+});
+
 describe("GET /auth/verify with an OAuth access token", () => {
   const verify = async (token: string) => {
     const response = await core.request("/auth/verify", { headers: { Authorization: `Bearer ${token}` } });
@@ -331,7 +477,7 @@ describe("GET /auth/verify with an OAuth access token", () => {
   test("lists the team of a grant for one team, with the permissions the token holds there", async () => {
     const { accessToken } = await tokenFor("member", ["one"], ["test.read", "test.write"]);
     expect(await verify(accessToken)).toEqual({
-      body: { success: true, teams: [{ id: "one", name: "One", permissions: ["test.read", "test.write"] }] },
+      body: { success: true, teams: [credentialTeam("one", "One", ["test.read", "test.write"])] },
       status: 200,
     });
   });
@@ -341,8 +487,8 @@ describe("GET /auth/verify with an OAuth access token", () => {
     const { body, status } = await verify(accessToken);
     expect(status).toBe(200);
     expect(body.teams.toSorted((a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id))).toEqual([
-      { id: "one", name: "One", permissions: ["test.read", "test.write"] },
-      { id: "two", name: "Two", permissions: ["test.read"] },
+      credentialTeam("one", "One", ["test.read", "test.write"]),
+      credentialTeam("two", "Two", ["test.read"]),
     ]);
     expect((await call("/two/write", accessToken)).status).toBe(403);
   });
@@ -350,14 +496,14 @@ describe("GET /auth/verify with an OAuth access token", () => {
   test("leaves out a permission the user lost, as the team routes refuse it", async () => {
     const { accessToken } = await tokenFor("member", ["one"], ["test.read", "test.write"]);
     await pool.query("DELETE FROM user_permissions WHERE user_id = 'member' AND team_id = 'one' AND permission_id = 'test.read'");
-    expect((await verify(accessToken)).body.teams).toEqual([{ id: "one", name: "One", permissions: ["test.write"] }]);
+    expect((await verify(accessToken)).body.teams).toEqual([credentialTeam("one", "One", ["test.write"])]);
     expect((await call("/one/read", accessToken)).status).toBe(403);
   });
 
   test("leaves out a team its user left", async () => {
     const { accessToken } = await tokenFor("member", ["one", "two"], ["test.read"]);
     await pool.query("DELETE FROM team_members WHERE user_id = 'member' AND team_id = 'two'");
-    expect((await verify(accessToken)).body.teams).toEqual([{ id: "one", name: "One", permissions: ["test.read"] }]);
+    expect((await verify(accessToken)).body.teams).toEqual([credentialTeam("one", "One", ["test.read"])]);
   });
 
   test("never lists a global permission", async () => {
@@ -365,7 +511,7 @@ describe("GET /auth/verify with an OAuth access token", () => {
       ('first_party_both', 'first_party', '{test.read,test.global}', '{authorization_code}', '{http://127.0.0.1/callback}', 'none')`);
     const { accessToken } = await tokenFor("admin", ["one"], ["test.read", "test.global"], [], "first_party_both");
     expect((await call("/global", accessToken)).status).toBe(200);
-    expect((await verify(accessToken)).body.teams).toEqual([{ id: "one", name: "One", permissions: ["test.read"] }]);
+    expect((await verify(accessToken)).body.teams).toEqual([credentialTeam("one", "One", ["test.read"])]);
 
     const { accessToken: globalOnly } = await tokenFor("admin", [], ["test.global"], [], "first_party_cli");
     expect(await verify(globalOnly)).toEqual({ body: { success: true, teams: [] }, status: 200 });
@@ -373,7 +519,7 @@ describe("GET /auth/verify with an OAuth access token", () => {
 
   test("lists for an admin's token only what the admin holds in the team", async () => {
     const { accessToken } = await tokenFor("admin", ["one"], ["test.read", "test.write"]);
-    expect((await verify(accessToken)).body.teams).toEqual([{ id: "one", name: "One", permissions: ["test.read"] }]);
+    expect((await verify(accessToken)).body.teams).toEqual([credentialTeam("one", "One", ["test.read"])]);
     expect((await call("/one/write", accessToken)).status).toBe(403);
   });
 
@@ -384,7 +530,7 @@ describe("GET /auth/verify with an OAuth access token", () => {
       "INSERT INTO principal_permissions (principal_type, principal_id, team_id, permission_id) VALUES ('oauth_grant', $1, 'one', 'test.never')",
       [grant.id]
     );
-    expect((await verify(accessToken)).body.teams).toEqual([{ id: "one", name: "One", permissions: ["test.read"] }]);
+    expect((await verify(accessToken)).body.teams).toEqual([credentialTeam("one", "One", ["test.read"])]);
     expect((await call("/one/never", accessToken)).status).toBe(403);
   });
 

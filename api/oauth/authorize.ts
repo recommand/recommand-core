@@ -1,5 +1,6 @@
 import { createAuthorizationCode } from "@core/data/oauth-authorization-codes";
 import { findClient } from "@core/data/oauth-clients";
+import { findInvalidConsentResourceScope } from "@core/data/oauth-grants";
 import { listExplicitGlobalPermissionIds, listMemberTeamPermissionIds } from "@core/data/permissions";
 import { getUserTeams } from "@core/data/teams";
 import { describeErrorResponse, describeSuccessResponse, describeValidationErrorResponse, permissionScopeSchema } from "@core/lib/api-docs";
@@ -11,7 +12,7 @@ import { buildRedirect, parseAuthorizationRequest } from "@core/lib/oauth/author
 import { isLoopbackRedirectUri } from "@core/lib/oauth/redirect-uri";
 import { apiResource, mcpResource } from "@core/lib/oauth/resource";
 import { permissionDelegationSchema } from "./responses";
-import { getRegisteredPermission } from "@core/lib/permissions";
+import { getRegisteredPermission, getRegisteredResourceScopeTypes, getResourceScopeType } from "@core/lib/permissions";
 import { rateLimit, withRateLimitHeaders } from "@core/lib/rate-limit";
 import { withTranslation } from "@core/lib/translation-middleware";
 import type { TranslationFunction } from "@core/lib/translations";
@@ -56,17 +57,49 @@ const consentPermissionSchema = z
     id: z.string(),
     name: z.string(),
     resource: z.string().nullable(),
+    resourceScopeType: z.string().nullable().openapi({
+      description: "The id of the kind of resource the user can limit this permission to; null for one that always reaches the whole team.",
+    }),
     scope: permissionScopeSchema,
   })
   .openapi({ ref: "OAuthConsentPermission" });
+
+const consentResourceScopeTypeSchema = z
+  .object({
+    description: z.string().optional().openapi({ description: "What limiting the app to some of these resources does, for whoever chooses them." }),
+    id: z.string().openapi({ description: "The id of the kind of resource." }),
+    name: z.string().openapi({ description: "What the resources are called, in plural." }),
+    notLimitedLabel: z.string().optional().openapi({
+      description: "A few words that mark a permission a limit to some of these resources doesn't apply to.",
+    }),
+  })
+  .openapi({ ref: "OAuthConsentResourceScopeType" });
 
 const consentTeamSchema = z
   .object({
     id: z.string(),
     name: z.string(),
     permissionIds: z.array(z.string()).openapi({ description: "The requested permissions the user holds in this team." }),
+    resourceScopeTypes: z.array(consentResourceScopeTypeSchema).openapi({
+      description: "The kinds of resource the user can limit the app to in this team.",
+    }),
   })
   .openapi({ ref: "OAuthConsentTeam" });
+
+const consentResourceSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+  })
+  .openapi({ ref: "OAuthConsentResource" });
+
+const consentResourceScopeSchema = z
+  .object({
+    resourceIds: z.array(z.string().min(1)).min(1).max(1000).openapi({ description: "The resources the app can reach, at least one." }),
+    resourceType: z.string().min(1).openapi({ description: "The kind of resource, as the team's `resourceScopeTypes` list it." }),
+    teamId: z.string().min(1),
+  })
+  .openapi({ ref: "OAuthConsentResourceScope" });
 
 const consentSchema = z
   .object({
@@ -87,6 +120,11 @@ const authorizationLimits = [
 const limitAuthorizations = () =>
   rateLimit(authorizationLimits, (c) => actionFailure({ request: [c.get("t")`Too many requests, try again later`] }));
 
+// Asked once for each team the user limits, apart from the consent's own requests
+const resourceLimits = [
+  { key: (c: Context) => c.get("user").id, limit: 120, name: "oauth.authorize.resources.user", windowMs: 10 * 60 * 1_000 },
+];
+
 // Only someone signed in to the web app consents, not an API key; checked before
 // the limit, so another credential doesn't use up the user's requests
 const requireWebAppSignIn = createMiddleware<AuthenticatedUserContext & { Variables: { t: TranslationFunction } }>(async (c, next) =>
@@ -104,11 +142,21 @@ const listTeamChoices = async (userId: string, teamPermissionIds: string[]) => {
   return Promise.all(
     teams.map(async (team) => {
       const held = new Set(await listMemberTeamPermissionIds(userId, team.id));
+      const permissionIds = teamPermissionIds.filter((permissionId) => held.has(permissionId));
 
       return {
         id: team.id,
         name: team.name,
-        permissionIds: teamPermissionIds.filter((permissionId) => held.has(permissionId)),
+        permissionIds,
+        // What one of these permissions can be limited to, where the user can see the resources to pick from
+        resourceScopeTypes: getRegisteredResourceScopeTypes()
+          .filter(
+            (type) =>
+              held.has(type.readPermissionId) &&
+              permissionIds.some((permissionId) => getRegisteredPermission(permissionId)?.resourceScopeType === type.id)
+          )
+          .map(({ description, id, name, notLimitedLabel }) => ({ description, id, name, notLimitedLabel }))
+          .toSorted((a, b) => a.name.localeCompare(b.name)),
       };
     })
   );
@@ -211,6 +259,7 @@ const _getAuthorization = server.get(
               id: permission.id,
               name: permission.name,
               resource: permission.resource ?? null,
+              resourceScopeType: permission.resourceScopeType ?? null,
               scope: permission.scope ?? ("team" as const),
             };
           }),
@@ -220,6 +269,43 @@ const _getAuthorization = server.get(
         redirectTo: null,
       })
     );
+  }
+);
+
+const _getAuthorizationResources = server.get(
+  "/oauth/authorize/resources",
+  requireAuth(),
+  describeRoute({
+    description: "List a team's resources of one kind, for the user to pick the ones an app can reach on the consent screen.",
+    hide: true,
+    operationId: "listOAuthConsentResources",
+    // The sign-in check comes before the limit, so its `401` has no rate limit headers
+    responses: {
+      ...withRateLimitHeaders(resourceLimits, {
+        ...describeSuccessResponse("The team's resources of this kind, sorted by name", z.object({ resources: z.array(consentResourceSchema) })),
+        ...describeErrorResponse(403, "The user can't see these resources as a member of the team"),
+      }),
+      ...describeErrorResponse(401, "The user isn't signed in to the web app"),
+      ...withRateLimitHeaders(resourceLimits, describeErrorResponse(429, "The user asked for too many lists of resources")),
+    },
+    summary: "List OAuth Consent Resources",
+    tags: ["OAuth"],
+  }),
+  withTranslation(),
+  requireWebAppSignIn,
+  rateLimit(resourceLimits, (c) => actionFailure({ request: [c.get("t")`Too many requests, try again later`] })),
+  zodValidator("query", z.object({ resourceType: z.string().min(1), teamId: z.string().min(1) })),
+  async (c) => {
+    const { resourceType, teamId } = c.req.valid("query");
+    const type = getResourceScopeType(resourceType);
+    // As a member, as the consent grants: an admin's consent carries no admin access
+    if (!type || !(await listMemberTeamPermissionIds(c.get("user").id, teamId)).includes(type.readPermissionId)) {
+      return c.json(actionFailure({ request: [c.get("t")`You can't see these in this team`] }), 403);
+    }
+
+    const resources = await type.listResources(teamId);
+
+    return c.json(actionSuccess({ resources: resources.map(({ id, name }) => ({ id, name })).toSorted((a, b) => a.name.localeCompare(b.name)) }));
   }
 );
 
@@ -251,13 +337,15 @@ const _decideAuthorization = server.post(
       parameters: parametersSchema,
       // The permissions the user chose, from those the teams offer; absent when the user denies the request
       permissionIds: z.array(z.string()).optional(),
+      // Per team and kind of resource, the ones the user limited the app to; whatever isn't listed is granted for the whole team
+      resourceScopes: z.array(consentResourceScopeSchema).max(100).optional(),
       // The teams the user picked; null when the user denies the request
       teamIds: z.array(z.string().min(1)).nullable(),
     })
   ),
   async (c) => {
     const t = c.get("t");
-    const { parameters, permissionIds: chosen, teamIds } = c.req.valid("json");
+    const { parameters, permissionIds: chosen, resourceScopes = [], teamIds } = c.req.valid("json");
     const result = await parseAuthorizationRequest(parameters, (clientId) => findClient(clientId));
     if (result.type === "invalid") {
       return c.json(actionFailure({ request: [result.description] }), 400);
@@ -327,12 +415,22 @@ const _decideAuthorization = server.post(
       );
     }
 
+    const invalidResourceScope = await findInvalidConsentResourceScope(
+      userId,
+      new Map(teams.map((team) => [team.id, team.permissionIds.filter((permissionId) => permissionIds.includes(permissionId))])),
+      resourceScopes
+    );
+    if (invalidResourceScope) {
+      return c.json(actionFailure({ resourceScopes: [t`Choose again what the app has access to in each team`] }), 400);
+    }
+
     const code = await createAuthorizationCode({
       clientId: request.client.id,
       codeChallenge: request.codeChallenge,
       permissionIds,
       redirectUri: request.redirectUri,
       resources: request.resources,
+      resourceScopes,
       teamIds: teams.map((team) => team.id),
       userId,
     });
@@ -340,7 +438,17 @@ const _decideAuthorization = server.post(
       ...teams.map((team) =>
         audit(c, {
           action: "grant_access",
-          metadata: { permissionIds: team.permissionIds.filter((permissionId) => permissionIds.includes(permissionId)) },
+          metadata: {
+            permissionIds: team.permissionIds.filter((permissionId) => permissionIds.includes(permissionId)),
+            // Only when the user limited the app in this team
+            ...(resourceScopes.some((resourceScope) => resourceScope.teamId === team.id)
+              ? {
+                  resourceScopes: resourceScopes
+                    .filter((resourceScope) => resourceScope.teamId === team.id)
+                    .map(({ resourceIds, resourceType }) => ({ resourceIds, resourceType })),
+                }
+              : {}),
+          },
           objectId: request.client.id,
           objectType: "core.oauth_client",
           subsystem: "core.oauth",
@@ -369,6 +477,6 @@ const _decideAuthorization = server.post(
   }
 );
 
-export type OAuthAuthorize = typeof _getAuthorization | typeof _decideAuthorization;
+export type OAuthAuthorize = typeof _getAuthorization | typeof _getAuthorizationResources | typeof _decideAuthorization;
 
 export default server;

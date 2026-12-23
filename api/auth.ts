@@ -19,7 +19,7 @@ import { sendEmail } from "@core/lib/email";
 import { getEmailTemplate } from "@core/emails";
 import { randomBytes } from "crypto";
 import { describeRoute } from "hono-openapi";
-import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
+import { describeErrorResponse, describeSuccessResponse, resourceScopeSchema } from "@core/lib/api-docs";
 import { createServerT, resolveSupportedLanguage, toSupportedLanguage } from "@core/lib/translations-server";
 import { audit, hashAuditIdentifier } from "@core/lib/audit";
 import { isPublicSignupEnabled } from "@core/lib/signup";
@@ -784,7 +784,11 @@ const credentialTeamSchema = z
     }),
     permissions: z.array(z.string()).openapi({
       description:
-        "The ids of the team permissions the credential holds in this team, such as `core.api_keys.read`, sorted. A permission put on an API key, or granted to an OAuth client, counts only while the key's owner or the user who granted it holds it as well, as operations that require a permission check both.",
+        "The ids of the team permissions the credential holds in this team, such as `core.api_keys.read`, sorted. `resourceScopes` says which of the team's resources it reaches with them. A permission put on an API key, or granted to an OAuth client, counts only while the key's owner or the user who granted it holds it as well, as operations that require a permission check both.",
+    }),
+    resourceScopes: z.array(resourceScopeSchema).openapi({
+      description:
+        "Which of this team's resources the credential reaches, with one entry for each kind of resource its permissions are about, sorted by kind. An API key or an OAuth client can be limited to some of them. An entry with `access` `all` says outright that it isn't limited for that kind.",
     }),
   })
   .openapi({ ref: "CredentialTeam" });

@@ -39,7 +39,7 @@ describe("requirePermission", () => {
       content: { "application/json": { schema: { $ref: "#/components/schemas/InsufficientPermissionErrorResponse" } } },
     });
     expect(document.components?.schemas?.InsufficientPermissionErrorResponse).toMatchObject({
-      properties: { code: { const: "insufficient_permission" } },
+      properties: { code: { anyOf: [{ enum: ["insufficient_permission", "outside_resource_scope"] }, { type: "string" }] } },
     });
   });
 });

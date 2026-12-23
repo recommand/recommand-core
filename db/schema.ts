@@ -1,5 +1,6 @@
 import {
   boolean,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -10,6 +11,7 @@ import {
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import type { ConsentResourceScope } from "@core/lib/permissions";
 import { ulid } from "ulid";
 import { autoUpdateTimestamp } from "@recommand/db/custom-types";
 
@@ -118,6 +120,10 @@ export const apiKeys = pgTable(
 
 export const principalTypes = pgEnum("principal_types", ["api_key", "oauth_grant"]);
 
+// Which of the team's resources a granted permission reaches: `all` of them, or only the
+// `selected` ones in `principal_permission_resource_scopes`
+export const resourceScopeAccesses = pgEnum("resource_scope_accesses", ["all", "selected"]);
+
 export const principalPermissions = pgTable(
   "principal_permissions",
   {
@@ -127,6 +133,9 @@ export const principalPermissions = pgTable(
       .references(() => teams.id, { onDelete: "cascade" })
       .notNull(),
     permissionId: text("permission_id").notNull(),
+    // Stated on every row, so a grant limited to selected resources never comes to reach the whole
+    // team because its resources are gone: it then reaches nothing
+    resourceScopeAccess: resourceScopeAccesses("resource_scope_access").default("all").notNull(),
     grantedByUserId: text("granted_by_user_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: autoUpdateTimestamp(),
@@ -145,6 +154,46 @@ export const principalPermissions = pgTable(
       table.principalId,
       table.teamId
     ),
+  ]
+);
+
+// The resources a grant whose `resource_scope_access` is `selected` reaches, one row for each. The
+// resources belong to other packages, so nothing here references them: the package that owns one
+// removes its rows when the resource is deleted.
+export const principalPermissionResourceScopes = pgTable(
+  "principal_permission_resource_scopes",
+  {
+    principalType: principalTypes("principal_type").notNull(),
+    principalId: text("principal_id").notNull(),
+    teamId: text("team_id").notNull(),
+    permissionId: text("permission_id").notNull(),
+    resourceType: text("resource_type").notNull(),
+    resourceId: text("resource_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [
+        table.principalType,
+        table.principalId,
+        table.teamId,
+        table.permissionId,
+        table.resourceType,
+        table.resourceId,
+      ],
+      name: "principal_permission_resource_scopes_pk",
+    }),
+    foreignKey({
+      columns: [table.principalType, table.principalId, table.teamId, table.permissionId],
+      foreignColumns: [
+        principalPermissions.principalType,
+        principalPermissions.principalId,
+        principalPermissions.teamId,
+        principalPermissions.permissionId,
+      ],
+      name: "principal_permission_resource_scopes_grant_fk",
+    }).onDelete("cascade"),
+    index("principal_permission_resource_scopes_resource_idx").on(table.resourceType, table.resourceId),
   ]
 );
 
@@ -224,6 +273,8 @@ export const oauthAuthorizationCodes = pgTable("oauth_authorization_codes", {
   permissionIds: text("permission_ids").notNull().array().notNull(),
   redirectUri: text("redirect_uri").notNull(),
   resources: text("resources").notNull().array().notNull(),
+  // What the user limited the consent to, per team and kind of resource; whatever isn't listed is granted for the whole team
+  resourceScopes: jsonb("resource_scopes").$type<ConsentResourceScope[]>().default([]).notNull(),
   // Set when a code is presented again before its grant was recorded
   reusedAt: timestamp("reused_at", { withTimezone: true }),
   teamIds: text("team_ids").notNull().array().notNull(),
