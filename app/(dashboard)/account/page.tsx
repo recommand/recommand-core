@@ -10,6 +10,7 @@ import { FormField, FormGrid, fieldLabelClassName } from "@core/components/form-
 import { Section } from "@core/components/section";
 import { StatusLabel } from "@core/components/ui/status-pixel";
 import { PasswordInput } from "@core/components/form/password-input";
+import { NotificationPreferencesCard } from "@core/components/notifications/notification-preferences-card";
 import { AsyncButton } from "@core/components/async-button";
 import { CreateTeamButton } from "@core/components/create-team-button";
 import { toast } from "@core/components/ui/sonner";
@@ -167,6 +168,8 @@ export default function AccountPage() {
               </Button>
             </div>
           </Section>
+
+          <NotificationPreferencesCard />
 
           <SessionsCard />
 
