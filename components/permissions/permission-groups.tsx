@@ -13,6 +13,11 @@ type Props = {
   idPrefix: string;
   /** What is saved now, so the list can mark what the selection adds and removes. */
   initialIds?: string[];
+  /**
+   * What marks the permissions a limit to some resources doesn't apply to, by permission id,
+   * while there is such a limit: it is clear from the list that they keep reaching the whole team.
+   */
+  notLimitedLabels?: Record<string, string>;
   onChange: (permissionIds: string[]) => void;
   permissions: GroupedPermission[];
   selectedIds: string[];
@@ -34,6 +39,7 @@ export const PermissionGroups: FunctionComponent<Props> = ({
   disabled = false,
   idPrefix,
   initialIds,
+  notLimitedLabels = {},
   onChange,
   permissions,
   selectedIds,
@@ -68,6 +74,8 @@ export const PermissionGroups: FunctionComponent<Props> = ({
         const allSelected = selectedCount === groupIds.length;
         const added = groupIds.filter((id) => changeOf(id) === "added").length;
         const removed = groupIds.filter((id) => changeOf(id) === "removed").length;
+        // Said on the group's row when it goes for all of the group
+        const notLimitedLabel = groupIds.every((id) => notLimitedLabels[id] === notLimitedLabels[groupIds[0]]) ? notLimitedLabels[groupIds[0]] : undefined;
         const groupId = `${idPrefix}-${resource || "other"}`;
 
         return (
@@ -94,6 +102,10 @@ export const PermissionGroups: FunctionComponent<Props> = ({
 
                 <span className="min-w-0 flex-1 text-sm text-foreground/80">
                   {allSelected ? t`All ${groupIds.length}` : t`${selectedCount} of ${groupIds.length}`}
+                  {/* Stands out once the group gives something */}
+                  {notLimitedLabel ? (
+                    <span className={selectedCount > 0 ? "text-warning-foreground" : "text-muted-foreground"}> · {notLimitedLabel}</span>
+                  ) : null}
                   {added > 0 ? <span className="text-warning-foreground"> · {t`${added} added`}</span> : null}
                   {removed > 0 ? <span className="text-warning-foreground"> · {t`${removed} removed`}</span> : null}
                 </span>
@@ -124,6 +136,12 @@ export const PermissionGroups: FunctionComponent<Props> = ({
                     <label className="flex min-w-0 flex-col gap-0.5" htmlFor={id}>
                       <span className="text-sm font-medium">
                         {t(permission.name)}
+                        {notLimitedLabels[permission.id] ? (
+                          <span className={cn("font-normal", checked ? "text-warning-foreground" : "text-muted-foreground")}>
+                            {" "}
+                            · {notLimitedLabels[permission.id]}
+                          </span>
+                        ) : null}
                         {change ? (
                           <span className="font-normal text-warning-foreground">
                             {" "}

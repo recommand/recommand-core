@@ -124,6 +124,9 @@ const resourceScopeTypeSchema = z
     description: z.string().optional().openapi({ description: "What limiting a key to some of these resources does, for whoever chooses them." }),
     id: z.string().openapi({ description: "The id of the kind of resource." }),
     name: z.string().openapi({ description: "What the resources are called, in plural." }),
+    notLimitedLabel: z.string().optional().openapi({
+      description: "A few words that mark a permission a limit to some of these resources doesn't apply to.",
+    }),
     resources: z
       .array(
         z
@@ -318,7 +321,7 @@ const _getResourceScopeTypes = server.get(
   async (c) => {
     try {
       const resourceScopeTypes = await Promise.all(
-        getRegisteredResourceScopeTypes().map(async ({ description, id, listResources, name, readPermissionId }) => {
+        getRegisteredResourceScopeTypes().map(async ({ description, id, listResources, name, notLimitedLabel, readPermissionId }) => {
           // Only the resources the credential may see: a key limited to some of them doesn't learn the names of the others
           const resourceScope = await getRequestResourceScope(c, readPermissionId);
           const resources = resourceScope ? await listResources(c.var.team.id) : [];
@@ -327,6 +330,7 @@ const _getResourceScopeTypes = server.get(
             description,
             id,
             name,
+            notLimitedLabel,
             resources: resources.filter((resource) => resourceScopeCovers(resourceScope, { id: resource.id, type: id })),
           };
         })

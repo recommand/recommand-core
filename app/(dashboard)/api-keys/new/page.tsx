@@ -10,7 +10,7 @@ import {
   useCreationPermission,
   useResourceScopeTypes,
 } from "@core/components/api-keys/api-key-shared";
-import { ResourceScopeChoiceField, type ResourceScopeChoice } from "@core/components/permissions/resource-scope-choice";
+import { ResourceScopeChoiceField, useNotLimitedLabels, type ResourceScopeChoice } from "@core/components/permissions/resource-scope-choice";
 import { AsyncButton } from "@core/components/async-button";
 import { FormField } from "@core/components/form-section";
 import { PageTemplate } from "@core/components/page-template";
@@ -40,6 +40,7 @@ import { Link, useNavigate } from "react-router";
 
 export default function NewApiKeyPage() {
   const { t } = useTranslation();
+  const labelNotLimited = useNotLimitedLabels();
   const { format } = useDateFormat();
   const navigate = useNavigate();
   const activeTeam = useActiveTeam();
@@ -82,6 +83,11 @@ export default function NewApiKeyPage() {
     available.permissions.some((permission) => permission.resourceScopeType === type.id)
   );
   const permissionInput = toPermissionInput(selectedIds, available.permissions, resourceScopeChoices);
+  // Limited to some resources, the key still reaches the whole team with the permissions these mark
+  const notLimitedLabels = labelNotLimited(
+    listedPermissions,
+    limitableTypes.filter((type) => resourceScopeChoices[type.id]?.access === "selected")
+  );
   // Limited to resources without any of them, the key would reach nothing
   const hasEmptyResourceScope = Object.values(resourceScopeChoices).some(
     (choice) => choice.access === "selected" && choice.resourceIds.length === 0
@@ -343,6 +349,7 @@ export default function NewApiKeyPage() {
             {available.status === "loaded" ? (
               <PermissionGroups
                 idPrefix="new-key"
+                notLimitedLabels={notLimitedLabels}
                 onChange={(ids) => setPermissionIds(managesTeam ? [...ids, MANAGE_TEAM_PERMISSION] : ids)}
                 permissions={listedPermissions}
                 selectedIds={listedSelectedIds}

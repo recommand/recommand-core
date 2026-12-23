@@ -15,6 +15,11 @@ export type ConsentPermission = {
 };
 
 type Props = {
+  /**
+   * What marks the permissions a limit to some resources doesn't apply to, by permission id,
+   * while there is such a limit: it is clear from the list that they keep reaching the whole team.
+   */
+  notLimitedLabels?: Record<string, string>;
   onChange: (permissionIds: string[]) => void;
   permissions: ConsentPermission[];
   selectedIds: string[];
@@ -27,7 +32,7 @@ const FOLD_AFTER = 7;
  * opening the group chooses per permission. Permissions that start unticked are
  * marked, and their groups come first and are never folded away.
  */
-export const ConsentPermissionList: FunctionComponent<Props> = ({ onChange, permissions, selectedIds }) => {
+export const ConsentPermissionList: FunctionComponent<Props> = ({ notLimitedLabels = {}, onChange, permissions, selectedIds }) => {
   const { language, t } = useTranslation();
   const [openResources, setOpenResources] = useState<string[]>([]);
   const [showAll, setShowAll] = useState(false);
@@ -45,6 +50,8 @@ export const ConsentPermissionList: FunctionComponent<Props> = ({ onChange, perm
         const groupIds = group.permissions.map((permission) => permission.id);
         const selectedCount = groupIds.filter((id) => selectedIds.includes(id)).length;
         const allSelected = selectedCount === groupIds.length;
+        // Said on the group's row when it goes for all of the group
+        const notLimitedLabel = groupIds.every((id) => notLimitedLabels[id] === notLimitedLabels[groupIds[0]]) ? notLimitedLabels[groupIds[0]] : undefined;
         const isOpen = openResources.includes(group.resource);
         const isLast = index === visible.length - 1 && folded.length === 0;
         const rowId = `consent-group-${group.resource || "other"}`;
@@ -75,6 +82,10 @@ export const ConsentPermissionList: FunctionComponent<Props> = ({ onChange, perm
 
                 <span className="min-w-0 grow basis-0 text-[13px] text-foreground/80">
                   {allSelected ? t`All ${groupIds.length}` : t`${selectedCount} of ${groupIds.length}`}
+                  {/* Stands out once the group gives something */}
+                  {notLimitedLabel ? (
+                    <span className={selectedCount > 0 ? "text-warning-foreground" : "text-muted-foreground"}>{` · ${notLimitedLabel}`}</span>
+                  ) : null}
                 </span>
 
                 <ChevronRight className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-90")} />
@@ -99,6 +110,12 @@ export const ConsentPermissionList: FunctionComponent<Props> = ({ onChange, perm
 
                           {permission.delegation === "opt_in" ? (
                             <span className="font-normal text-warning-foreground">{` · ${t`Off by default`}`}</span>
+                          ) : null}
+
+                          {notLimitedLabels[permission.id] ? (
+                            <span className={cn("font-normal", checked ? "text-warning-foreground" : "text-muted-foreground")}>
+                              {` · ${notLimitedLabels[permission.id]}`}
+                            </span>
                           ) : null}
                         </span>
 

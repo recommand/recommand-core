@@ -7,7 +7,14 @@ import type { FunctionComponent } from "react";
 import { useState } from "react";
 
 /** A kind of resource a credential can be limited to, with the team's resources of that kind. */
-export type ResourceScopeTypeOption = { description?: string; id: string; name: string; resources: { id: string; name: string }[] };
+export type ResourceScopeTypeOption = {
+  description?: string;
+  id: string;
+  name: string;
+  /** A few words that mark a permission a limit to some of these resources doesn't apply to. */
+  notLimitedLabel?: string;
+  resources: { id: string; name: string }[];
+};
 
 /** Which resources of one kind a credential reaches: all of the team's, or only the ones listed. */
 export type ResourceScopeChoice = { resourceIds: string[]; access: "selected" } | { access: "all" };
@@ -149,6 +156,31 @@ export const ResourceScopeChoiceField: FunctionComponent<Props> = ({
     </div>
   );
 };
+
+/**
+ * What marks each team permission that a limit doesn't apply to, by permission id: the words of
+ * every kind of resource the credential is limited for and the permission isn't about. Those
+ * permissions keep reaching the whole team, so the lists say so next to them.
+ */
+export function useNotLimitedLabels() {
+  const { t } = useTranslation();
+
+  return (
+    permissions: { id: string; resourceScopeType?: string | null; scope?: string }[],
+    limitedTypes: Pick<ResourceScopeTypeOption, "id" | "name" | "notLimitedLabel">[]
+  ): Record<string, string> =>
+    Object.fromEntries(
+      permissions
+        .filter((permission) => permission.scope === "team")
+        .flatMap((permission) => {
+          const labels = limitedTypes
+            .filter((type) => type.id !== permission.resourceScopeType)
+            .map((type) => (type.notLimitedLabel ? t(type.notLimitedLabel) : t`Not restricted by the ${t(type.name)} selection`));
+
+          return labels.length > 0 ? [[permission.id, labels.join(" · ")]] : [];
+        })
+    );
+}
 
 /** A choice in a few words, for a list or a summary. */
 export function useResourceScopeChoiceSummary() {

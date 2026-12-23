@@ -69,6 +69,9 @@ const consentResourceScopeTypeSchema = z
     description: z.string().optional().openapi({ description: "What limiting the app to some of these resources does, for whoever chooses them." }),
     id: z.string().openapi({ description: "The id of the kind of resource." }),
     name: z.string().openapi({ description: "What the resources are called, in plural." }),
+    notLimitedLabel: z.string().optional().openapi({
+      description: "A few words that mark a permission a limit to some of these resources doesn't apply to.",
+    }),
   })
   .openapi({ ref: "OAuthConsentResourceScopeType" });
 
@@ -152,7 +155,7 @@ const listTeamChoices = async (userId: string, teamPermissionIds: string[]) => {
               held.has(type.readPermissionId) &&
               permissionIds.some((permissionId) => getRegisteredPermission(permissionId)?.resourceScopeType === type.id)
           )
-          .map(({ description, id, name }) => ({ description, id, name }))
+          .map(({ description, id, name, notLimitedLabel }) => ({ description, id, name, notLimitedLabel }))
           .toSorted((a, b) => a.name.localeCompare(b.name)),
       };
     })

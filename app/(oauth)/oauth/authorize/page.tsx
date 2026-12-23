@@ -3,7 +3,7 @@ import { AsyncButton } from "@core/components/async-button";
 import { AuthHeading, AuthLayout } from "@core/components/auth-layout";
 import { ConnectAppAside } from "@core/components/oauth/connect-app-aside";
 import { ConsentPermissionList } from "@core/components/oauth/consent-permission-list";
-import { type ResourceScopeChoice, ResourceScopeChoiceField } from "@core/components/permissions/resource-scope-choice";
+import { type ResourceScopeChoice, ResourceScopeChoiceField, useNotLimitedLabels } from "@core/components/permissions/resource-scope-choice";
 import { Alert, AlertDescription, AlertTitle } from "@core/components/ui/alert";
 import { Button } from "@core/components/ui/button";
 import { Checkbox } from "@core/components/ui/checkbox";
@@ -41,7 +41,7 @@ type Consent = {
     scope: "global" | "team";
   }[];
   redirectHost: string;
-  teams: { id: string; name: string; permissionIds: string[]; resourceScopeTypes: { description?: string; id: string; name: string }[] }[];
+  teams: { id: string; name: string; permissionIds: string[]; resourceScopeTypes: { description?: string; id: string; name: string; notLimitedLabel?: string }[] }[];
 };
 
 type Resource = { id: string; name: string };
@@ -103,6 +103,7 @@ const AuthorizePage: FunctionComponent = () => {
   // The resources to pick from, loaded once the user limits the app in a team
   const [resources, setResources] = useState<Record<string, Resource[] | "failed" | "loading">>({});
   const { t } = useTranslation();
+  const labelNotLimited = useNotLimitedLabels();
 
   const loadResources = async (teamId: string, resourceType: string) => {
     const key = limitKey(teamId, resourceType);
@@ -236,6 +237,12 @@ const AuthorizePage: FunctionComponent = () => {
   const requestedTeamCount = consent.permissions.filter((permission) => permission.scope === "team").length;
   // Limited to resources without any of them, the app would reach nothing there
   const hasEmptyResourceScope = listResourceScopes(consent).some((resourceScope) => resourceScope.resourceIds.length === 0);
+  // Where the app is limited to some resources, it still reaches the whole team with the permissions these mark
+  const limitedTypeIds = [...new Set(listResourceScopes(consent).map((resourceScope) => resourceScope.resourceType))];
+  const notLimitedLabels = labelNotLimited(
+    offeredPermissions,
+    limitedTypeIds.flatMap((typeId) => consent.teams.flatMap((team) => team.resourceScopeTypes).find((type) => type.id === typeId) ?? [])
+  );
 
   return (
     <AuthLayout
@@ -394,7 +401,7 @@ const AuthorizePage: FunctionComponent = () => {
           id="consent-permissions"
           title={t`What the app can do`}
         >
-          <ConsentPermissionList onChange={setSelectedIds} permissions={offeredPermissions} selectedIds={selectedIds} />
+          <ConsentPermissionList notLimitedLabels={notLimitedLabels} onChange={setSelectedIds} permissions={offeredPermissions} selectedIds={selectedIds} />
         </Section>
       ) : !requestsTeamPermissions ? (
         <p className="text-sm text-muted-foreground">{t`You don't hold the permissions this app requires.`}</p>

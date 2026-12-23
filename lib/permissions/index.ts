@@ -129,6 +129,12 @@ export type ResourceScopeType = {
   id: string;
   /** The team's resources of this type, for whoever picks the ones a grant reaches. */
   listResources: (teamId: string) => Promise<{ id: string; name: string }[]>;
+  /**
+   * A few words that mark a permission a limit to some of these resources doesn't apply to, shown
+   * next to its name while a credential is being limited: it says outright that the permission
+   * isn't restricted by that choice.
+   */
+  notLimitedLabel?: string;
   /** What the resources are called, in plural. */
   name: string;
   /** The team permission that lets a credential see these resources, so only what it reaches is listed to it. */
