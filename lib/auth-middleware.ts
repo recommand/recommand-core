@@ -44,8 +44,9 @@ export type AuthenticatedTeamContext = {
  * Gives `middleware` an OpenAPI description, which every route it guards gains. `describeRoute()`
  * returns a middleware that carries its description as a symbol property, which `Object.assign`
  * copies onto `middleware`. A middleware carries one description, so `spec` has to hold all of it.
- * The descriptions of a route's handlers are merged in order, one response status at a time, so a
- * route that describes a response after the middleware has the last word.
+ * The descriptions of a route's handlers are merged one response status at a time. A route that
+ * describes a status the middleware describes too keeps both responses: their bodies become an
+ * `anyOf` when they differ, and their descriptions are joined as paragraphs.
  */
 export const describeMiddleware = <M extends object>(middleware: M, spec: DescribeRouteOptions): M =>
   Object.assign(middleware, describeRoute(spec));
