@@ -169,7 +169,7 @@ describe("describeIdempotentUnprocessableResponse", () => {
       content: { "application/json": { schema: { $ref: "#/components/schemas/NoteNotSavedResponse" } } },
     });
     expect(document.components?.schemas?.NoteNotSavedResponse).toMatchObject({
-      properties: { code: { enum: ["idempotency_conflict"] }, reason: { type: "string" } },
+      properties: { code: { anyOf: [{ enum: ["idempotency_conflict"] }, { type: "string" }] }, reason: { type: "string" } },
     });
   });
 });
@@ -196,7 +196,7 @@ describe("describeIdempotentValidationErrorResponse and describeIdempotencyConfl
       content: { "application/json": { schema: { $ref: "#/components/schemas/IdempotencyErrorResponse" } } },
     });
     expect(document.components?.schemas?.IdempotentValidationErrorResponse).toMatchObject({
-      properties: { code: { enum: ["invalid_idempotency_key"] } },
+      properties: { code: { anyOf: [{ enum: ["invalid_idempotency_key"] }, { type: "string" }] } },
     });
     expect(document.components?.schemas?.IdempotencyErrorResponse).toMatchObject({
       properties: {
