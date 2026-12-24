@@ -1,6 +1,6 @@
 {
   "id": "76ca14b1-fcd8-4b35-9543-adf41b4a1001",
-  "prevId": "3d6bf76a-3314-41f9-b10b-3dac7b4ab643",
+  "prevId": "14d57222-55e9-46e4-98b9-06d1722e3410",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -680,6 +680,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "resource_scopes": {
+          "name": "resource_scopes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
         "reused_at": {
           "name": "reused_at",
           "type": "timestamp with time zone",
@@ -1104,6 +1111,117 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.principal_permission_resource_scopes": {
+      "name": "principal_permission_resource_scopes",
+      "schema": "",
+      "columns": {
+        "principal_type": {
+          "name": "principal_type",
+          "type": "principal_types",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "principal_id": {
+          "name": "principal_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "team_id": {
+          "name": "team_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "permission_id": {
+          "name": "permission_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "resource_type": {
+          "name": "resource_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "resource_id": {
+          "name": "resource_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "principal_permission_resource_scopes_resource_idx": {
+          "name": "principal_permission_resource_scopes_resource_idx",
+          "columns": [
+            {
+              "expression": "resource_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "resource_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "principal_permission_resource_scopes_grant_fk": {
+          "name": "principal_permission_resource_scopes_grant_fk",
+          "tableFrom": "principal_permission_resource_scopes",
+          "tableTo": "principal_permissions",
+          "columnsFrom": [
+            "principal_type",
+            "principal_id",
+            "team_id",
+            "permission_id"
+          ],
+          "columnsTo": [
+            "principal_type",
+            "principal_id",
+            "team_id",
+            "permission_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "principal_permission_resource_scopes_pk": {
+          "name": "principal_permission_resource_scopes_pk",
+          "columns": [
+            "principal_type",
+            "principal_id",
+            "team_id",
+            "permission_id",
+            "resource_type",
+            "resource_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.principal_permissions": {
       "name": "principal_permissions",
       "schema": "",
@@ -1132,6 +1250,14 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "resource_scope_access": {
+          "name": "resource_scope_access",
+          "type": "resource_scope_accesses",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'all'"
         },
         "granted_by_user_id": {
           "name": "granted_by_user_id",
@@ -2665,6 +2791,14 @@
       "values": [
         "api_key",
         "oauth_grant"
+      ]
+    },
+    "public.resource_scope_accesses": {
+      "name": "resource_scope_accesses",
+      "schema": "public",
+      "values": [
+        "all",
+        "selected"
       ]
     },
     "public.rule_delivery_status": {

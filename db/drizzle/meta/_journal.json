@@ -278,6 +278,13 @@
     {
       "idx": 39,
       "version": "7",
+      "when": 1797871395027,
+      "tag": "20261221164315_resource_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
       "when": 1793319283283,
       "tag": "20261030001443_goofy_paibok",
       "breakpoints": true

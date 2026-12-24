@@ -4,10 +4,13 @@ import {
   defaultKeyPermissionIds,
   EMPTY_API_KEYS_UI_CONFIG,
   type NewKey,
+  toPermissionInput,
   TryItBlock,
   useAvailableKeyPermissions,
   useCreationPermission,
+  useResourceScopeTypes,
 } from "@core/components/api-keys/api-key-shared";
+import { ResourceScopeChoiceField, useNotLimitedLabels, type ResourceScopeChoice } from "@core/components/permissions/resource-scope-choice";
 import { AsyncButton } from "@core/components/async-button";
 import { FormField } from "@core/components/form-section";
 import { PageTemplate } from "@core/components/page-template";
@@ -37,6 +40,7 @@ import { Link, useNavigate } from "react-router";
 
 export default function NewApiKeyPage() {
   const { t } = useTranslation();
+  const labelNotLimited = useNotLimitedLabels();
   const { format } = useDateFormat();
   const navigate = useNavigate();
   const activeTeam = useActiveTeam();
@@ -44,6 +48,7 @@ export default function NewApiKeyPage() {
   const uiConfig = useUIConfig<ApiKeysUIConfig>(API_KEYS_UI_CONFIG, EMPTY_API_KEYS_UI_CONFIG);
   const creationPermission = useCreationPermission(teamId);
   const available = useAvailableKeyPermissions(teamId);
+  const resourceScopeTypes = useResourceScopeTypes(teamId);
 
   const [name, setName] = useState("");
   const [keyType, setKeyType] = useState<"basic" | "jwt">("basic");
@@ -53,6 +58,8 @@ export default function NewApiKeyPage() {
   const [expirationUnit, setExpirationUnit] = useState<"hours" | "days">("hours");
   // `null` until the user changes the permissions, meaning the default
   const [permissionIds, setPermissionIds] = useState<string[] | null>(null);
+  // Per kind of resource, which ones the key reaches; the whole team for a kind that isn't in here
+  const [resourceScopeChoices, setResourceScopeChoices] = useState<Record<string, ResourceScopeChoice>>({});
   // The key once it is created, with its secret, which is shown on this page only
   const [created, setCreated] = useState<(NewKey & { name: string }) | null>(null);
 
@@ -71,15 +78,31 @@ export default function NewApiKeyPage() {
   const canGiveManageTeam = listedPermissions.length < available.permissions.length;
   const listedSelectedIds = selectedIds.filter((id) => id !== MANAGE_TEAM_PERMISSION);
   const managesTeam = selectedIds.includes(MANAGE_TEAM_PERMISSION);
+  // Only the kinds one of these permissions is about
+  const limitableTypes = resourceScopeTypes.resourceScopeTypes.filter((type) =>
+    available.permissions.some((permission) => permission.resourceScopeType === type.id)
+  );
+  const permissionInput = toPermissionInput(selectedIds, available.permissions, resourceScopeChoices);
+  // Limited to some resources, the key still reaches the whole team with the permissions these mark
+  const notLimitedLabels = labelNotLimited(
+    listedPermissions,
+    limitableTypes.filter((type) => resourceScopeChoices[type.id]?.access === "selected")
+  );
+  // Limited to resources without any of them, the key would reach nothing
+  const hasEmptyResourceScope = Object.values(resourceScopeChoices).some(
+    (choice) => choice.access === "selected" && choice.resourceIds.length === 0
+  );
 
   const canCreate =
     Boolean(teamId) &&
     creationPermission.status === "permitted" &&
     available.status === "loaded" &&
     Boolean(name.trim()) &&
-    isValidExpiration;
+    isValidExpiration &&
+    !hasEmptyResourceScope;
 
-  const isFormDirty = created === null && (name.trim() !== "" || permissionIds !== null);
+  const isFormDirty =
+    created === null && (name.trim() !== "" || permissionIds !== null || Object.keys(resourceScopeChoices).length > 0);
   // Leaving loses the secret for good, or what was filled in, so it asks first
   const { prompt, runUnguarded } = useUnsavedChanges(created !== null || isFormDirty, {
     prompt: created
@@ -104,7 +127,7 @@ export default function NewApiKeyPage() {
         type: keyType,
         expiresInSeconds: hasExpiration ? expiresInSeconds : undefined,
         // Sent also without a choice: the server's own default would include managing the team
-        permissionIds: selectedIds,
+        ...permissionInput,
       },
     });
     const json = await response.json();
@@ -326,6 +349,7 @@ export default function NewApiKeyPage() {
             {available.status === "loaded" ? (
               <PermissionGroups
                 idPrefix="new-key"
+                notLimitedLabels={notLimitedLabels}
                 onChange={(ids) => setPermissionIds(managesTeam ? [...ids, MANAGE_TEAM_PERMISSION] : ids)}
                 permissions={listedPermissions}
                 selectedIds={listedSelectedIds}
@@ -370,25 +394,45 @@ export default function NewApiKeyPage() {
           </div>
         </div>
 
-        {canGiveManageTeam ? (
-          <section aria-labelledby="new-key-manage-team" className="flex flex-col gap-2.5">
-            <div className="flex flex-col gap-0.5">
-              <h2 className="text-base font-title" id="new-key-manage-team">
-                {t`Managing the team`}
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                {t`Kept apart from the other permissions, because it reaches further than all of them.`}
-              </p>
-            </div>
+        <div className="flex min-w-0 flex-col gap-8">
+          {limitableTypes.map((type) => (
+            <section aria-labelledby={`new-key-${type.id}`} className="flex flex-col gap-2.5" key={type.id}>
+              <div className="flex flex-col gap-0.5">
+                <h2 className="text-base font-title" id={`new-key-${type.id}`}>
+                  {t(type.name)}
+                </h2>
+                {type.description ? <p className="text-sm text-muted-foreground">{t(type.description)}</p> : null}
+              </div>
 
-            <ManageTeamPermission
-              checked={managesTeam}
-              idPrefix="new-key"
-              onChange={(checked) => setPermissionIds(checked ? [...listedSelectedIds, MANAGE_TEAM_PERMISSION] : listedSelectedIds)}
-              subject="key"
-            />
-          </section>
-        ) : null}
+              <ResourceScopeChoiceField
+                choice={resourceScopeChoices[type.id] ?? { access: "all" }}
+                idPrefix="new-key"
+                onChange={(choice) => setResourceScopeChoices((choices) => ({ ...choices, [type.id]: choice }))}
+                resourceScopeType={type}
+              />
+            </section>
+          ))}
+
+          {canGiveManageTeam ? (
+            <section aria-labelledby="new-key-manage-team" className="flex flex-col gap-2.5">
+              <div className="flex flex-col gap-0.5">
+                <h2 className="text-base font-title" id="new-key-manage-team">
+                  {t`Managing the team`}
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  {t`Kept apart from the other permissions, because it reaches further than all of them.`}
+                </p>
+              </div>
+
+              <ManageTeamPermission
+                checked={managesTeam}
+                idPrefix="new-key"
+                onChange={(checked) => setPermissionIds(checked ? [...listedSelectedIds, MANAGE_TEAM_PERMISSION] : listedSelectedIds)}
+                subject="key"
+              />
+            </section>
+          ) : null}
+        </div>
       </div>
     </PageTemplate>
   );

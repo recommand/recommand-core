@@ -13,12 +13,44 @@ const { createGrant } = await import("../../data/oauth-grants");
 const { issueTokens } = await import("../../data/oauth-tokens");
 const { requireAuth } = await import("../../lib/auth-middleware");
 const { registry } = await import("../../lib/metrics");
-const { registerPermission } = await import("../../lib/permissions");
+const { registerPermission, registerResourceScopeType } = await import("../../lib/permissions");
 const { McpToolError, registerTool } = await import("../../lib/mcp/tools");
 const { createSession } = await import("../../lib/session");
 
 registerPermission({ delegation: "all", id: "test.read", name: "Read", prerequisiteActorPermissionIds: [] });
 registerPermission({ delegation: "all", id: "test.write", name: "Write", prerequisiteActorPermissionIds: [] });
+// About the team's things, which a consent can limit it to
+registerPermission({ delegation: "all", id: "test.things", name: "Things", prerequisiteActorPermissionIds: [], resourceScopeType: "test.thing" });
+registerPermission({ delegation: "all", id: "test.things_edit", name: "Edit things", prerequisiteActorPermissionIds: [], resourceScopeType: "test.thing" });
+registerResourceScopeType({
+  id: "test.thing",
+  listResources: async () => [
+    { id: "thing_a", name: "A" },
+    { id: "thing_b", name: "B" },
+  ],
+  name: "Things",
+  readPermissionId: "test.things",
+});
+
+registerTool({
+  annotations: { openWorldHint: false, readOnlyHint: true },
+  description: "Count the team's things, without looking at which of them the credential reaches.",
+  handler: async () => ({ counted: 2 }),
+  input: z.object({}),
+  name: "count_things",
+  permissions: ["test.things"],
+  title: "Count things",
+});
+registerTool({
+  annotations: { openWorldHint: false, readOnlyHint: true },
+  description: "List the things the credential reaches.",
+  handler: async ({ resourceScopes }) => ({ reach: resourceScopes["test.things"] }),
+  input: z.object({}),
+  name: "list_things",
+  permissions: ["test.things"],
+  resourceScoped: true,
+  title: "List things",
+});
 
 registerTool({
   annotations: { openWorldHint: false, readOnlyHint: true },
@@ -318,6 +350,95 @@ describe("the MCP endpoint", () => {
       message: "This connection lacks the test.read and test.write permissions in team one.",
     });
     expect((await callTool(await bearer(["one"], ["test.read", "test.write"]), "copy")).structuredContent).toEqual({ copied: true });
+  });
+
+  describe("for a credential limited to some of a team's resources", () => {
+    const limited = async () => {
+      await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('member', 'one', 'test.things')");
+      const { grant } = await createGrant({
+        client: (await findClient("dcr_app"))!,
+        permissionIds: ["test.read", "test.things"],
+        resourceScopes: [{ resourceIds: ["thing_a"], resourceType: "test.thing", teamId: "one" }],
+        teamIds: ["one"],
+        userId: "member",
+      });
+      const { accessToken } = (await issueTokens({ grantId: grant.id, resources: [mcpResource], withRefreshToken: false }))!;
+
+      return `Bearer ${accessToken}`;
+    };
+
+    test("lists and runs only the tools that narrow themselves to them", async () => {
+      const authorization = await limited();
+      expect(await listedTools(authorization)).toEqual(["list_teams", "list_things", "echo", "open"]);
+      expect((await callTool(authorization, "list_things")).structuredContent).toEqual({
+        reach: { resourceIds: ["thing_a"], resourceType: "test.thing", access: "selected" },
+      });
+      expect((await callTool(authorization, "echo", { text: "hi" })).structuredContent).toMatchObject({ team: "one" });
+    });
+
+    test("refuses a tool that would reach the whole team, and audits it", async () => {
+      const result = await callTool(await limited(), "count_things");
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent).toEqual({
+        code: "outside_resource_scope",
+        message: "This connection holds the test.things permission for some of team one's resources only, and count_things needs it for the whole team.",
+      });
+      const { rows } = await pool.query("SELECT object_id, reason_code, team_id FROM audit_events WHERE object_type = 'core.mcp_tool'");
+      expect(rows).toEqual([{ object_id: "count_things", reason_code: "outside_resource_scope", team_id: "one" }]);
+    });
+
+    describe("with `test.things` stored for the whole team next to a limited permission about things", () => {
+      // As an update leaves a credential when a permission only then becomes about a kind of resource
+      const limitedThing = { reach: { access: "selected", resourceIds: ["thing_a"], resourceType: "test.thing" } };
+      const refused = {
+        code: "outside_resource_scope",
+        message: "This connection holds the test.things permission for some of team one's resources only, and count_things needs it for the whole team.",
+      };
+      const mixedGrant = async () => {
+        await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('member', 'one', 'test.things'), ('member', 'one', 'test.things_edit')");
+        const { grant } = await createGrant({
+          client: (await findClient("dcr_app"))!,
+          permissionIds: ["test.things", "test.things_edit"],
+          resourceScopes: [{ resourceIds: ["thing_a"], resourceType: "test.thing", teamId: "one" }],
+          teamIds: ["one"],
+          userId: "member",
+        });
+        await pool.query("UPDATE principal_permissions SET resource_scope_access = 'all' WHERE principal_id = $1 AND permission_id = 'test.things'", [grant.id]);
+        await pool.query("DELETE FROM principal_permission_resource_scopes WHERE principal_id = $1 AND permission_id = 'test.things'", [grant.id]);
+        const { accessToken } = (await issueTokens({ grantId: grant.id, resources: [mcpResource], withRefreshToken: false }))!;
+
+        return `Bearer ${accessToken}`;
+      };
+      const mixedKey = async () => {
+        await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('member', 'one', 'test.things'), ('member', 'one', 'test.things_edit')");
+        const authorization = await basic(["test.things", "test.things_edit"]);
+        await pool.query("UPDATE principal_permissions SET resource_scope_access = 'selected' WHERE principal_id = 'key' AND permission_id = 'test.things_edit'");
+        await pool.query(`INSERT INTO principal_permission_resource_scopes (principal_type, principal_id, team_id, permission_id, resource_type, resource_id)
+          VALUES ('api_key', 'key', 'one', 'test.things_edit', 'test.thing', 'thing_a')`);
+
+        return authorization;
+      };
+
+      test("an OAuth grant gets the tools as limited as its other permission", async () => {
+        const authorization = await mixedGrant();
+        expect((await callTool(authorization, "list_things")).structuredContent).toEqual(limitedThing);
+        expect((await callTool(authorization, "count_things")).structuredContent).toEqual(refused);
+        expect(await listedTools(authorization)).not.toContain("count_things");
+      });
+      test("an API key gets the tools as limited as its other permission", async () => {
+        const authorization = await mixedKey();
+        expect((await callTool(authorization, "list_things")).structuredContent).toEqual(limitedThing);
+        expect((await callTool(authorization, "count_things")).structuredContent).toEqual(refused);
+        expect(await listedTools(authorization)).not.toContain("count_things");
+      });
+    });
+
+    test("hands a tool the whole team for a credential that isn't limited", async () => {
+      await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('member', 'one', 'test.things')");
+      const authorization = await bearer(["one"], ["test.things"]);
+      expect((await callTool(authorization, "list_things")).structuredContent).toEqual({ reach: { access: "all" } });
+      expect((await callTool(authorization, "count_things")).structuredContent).toEqual({ counted: 2 });
+    });
   });
 
   test("audits a call to a team the credential doesn't reach outside that team", async () => {

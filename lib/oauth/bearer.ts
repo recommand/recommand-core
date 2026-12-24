@@ -4,6 +4,7 @@ import { users } from "@core/db/schema";
 import { apiResource, protectedResourceMetadataUrl, requestResource } from "@core/lib/oauth/resource";
 import { db } from "@recommand/db";
 import { eq } from "drizzle-orm";
+import type { PermissionGrant } from "@core/lib/permissions";
 import type { Context } from "hono";
 import type { Session } from "../session";
 
@@ -13,7 +14,8 @@ export type RequestGrant = {
   clientId: string | null;
   globalPermissionIds: string[];
   id: string;
-  permissionIdsByTeam: Map<string, string[]>;
+  /** Per team, the permissions the grant holds there, each with the resources it reaches. */
+  permissionGrantsByTeam: Map<string, PermissionGrant[]>;
 };
 
 const bearerToken = (c: Context): string | null => {
@@ -81,7 +83,7 @@ export const verifyOAuthAccessToken = async (c: Context): Promise<Session | null
       clientId: verified.grant.clientId,
       globalPermissionIds: verified.globalPermissionIds,
       id: verified.grant.id,
-      permissionIdsByTeam: verified.permissionIdsByTeam,
+      permissionGrantsByTeam: verified.permissionGrantsByTeam,
     },
     isAdmin: false,
     language: user.language ?? "en",

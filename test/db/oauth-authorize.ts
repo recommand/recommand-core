@@ -7,10 +7,21 @@ process.env.JWT_SECRET = "oauth-authorize-test-only-signing-key";
 process.env.BASE_URL = "https://recommand.example.com";
 const { createSession } = await import("../../lib/session");
 const { default: oauthAuthorize } = await import("../../api/oauth/authorize");
-const { registerPermission } = await import("../../lib/permissions");
+const { registerPermission, registerResourceScopeType } = await import("../../lib/permissions");
 const { CLI_CLIENT_ID, ensureCliOAuthClient } = await import("../../lib/oauth/cli-client");
 
 registerPermission({ id: "test.support", name: "Support", prerequisiteActorPermissionIds: [], scope: "global" });
+// About the team's things, which a consent can limit it to
+registerPermission({ delegation: "all", id: "test.things", name: "Things", prerequisiteActorPermissionIds: [], resourceScopeType: "test.thing" });
+registerResourceScopeType({
+  id: "test.thing",
+  listResources: async (teamId) => [
+    { id: `${teamId}_b`, name: "B" },
+    { id: `${teamId}_a`, name: "A" },
+  ],
+  name: "Things",
+  readPermissionId: "test.things",
+});
 
 const app = new Hono<AuthenticatedUserContext>();
 app.get("/login/:userId", async (c) => {
@@ -55,9 +66,15 @@ const show = async (parameters: Record<string, string> = request, userId = "memb
 
   return { body: (await response.json()) as any, headers: response.headers, status: response.status };
 };
-const decide = async (teamIds: string[] | null, permissionIds?: string[], parameters: Record<string, string> = request, userId = "member") => {
+const decide = async (
+  teamIds: string[] | null,
+  permissionIds?: string[],
+  parameters: Record<string, string> = request,
+  userId = "member",
+  resourceScopes?: unknown
+) => {
   const response = await app.request("/oauth/authorize", {
-    body: JSON.stringify({ parameters, permissionIds, teamIds }),
+    body: JSON.stringify({ parameters, permissionIds, resourceScopes, teamIds }),
     headers: { ...(await cookie(userId)), "Content-Type": "application/json" },
     method: "POST",
   });
@@ -113,8 +130,8 @@ describe("showing the consent screen", () => {
       redirectHost: "app.example.com",
     });
     expect(body.consent.teams.toSorted((a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name))).toEqual([
-      { id: "one", name: "One", permissionIds: ["core.rules.read", "core.rules.write"] },
-      { id: "three", name: "Three", permissionIds: ["core.rules.read"] },
+      { id: "one", name: "One", permissionIds: ["core.rules.read", "core.rules.write"], resourceScopeTypes: [] },
+      { id: "three", name: "Three", permissionIds: ["core.rules.read"], resourceScopeTypes: [] },
     ]);
     expect((await show(request, "admin")).body.consent.teams).toEqual([]);
   });
@@ -259,6 +276,79 @@ describe("deciding on the request", () => {
     await pool.query("UPDATE oauth_clients SET allowed_permissions = NULL WHERE id = 'first_party_cli'");
     const unlimited = await show(fpRequest);
     expect(unlimited.body.consent.permissions.map((permission: { id: string }) => permission.id)).toEqual(["core.rules.read", "core.rules.write"]);
+  });
+});
+
+describe("limiting the app to some of a team's resources", () => {
+  const things = { ...request, scope: "core.rules.read test.things" };
+  const limit = (resourceIds: string[], teamId = "one") => [{ resourceIds, resourceType: "test.thing", teamId }];
+  const listResources = async (teamId: string, userId = "member", resourceType = "test.thing") => {
+    const response = await app.request(`/oauth/authorize/resources?${new URLSearchParams({ resourceType, teamId })}`, {
+      headers: await cookie(userId),
+    });
+
+    return { body: (await response.json()) as any, status: response.status };
+  };
+
+  beforeEach(async () => {
+    await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('member', 'one', 'test.things')");
+  });
+
+  test("offers it where a requested permission is about them and the user can see them", async () => {
+    const { consent } = (await show(things)).body;
+    expect(consent.permissions.map((permission: any) => [permission.id, permission.resourceScopeType])).toEqual([
+      ["core.rules.read", null],
+      ["test.things", "test.thing"],
+    ]);
+    expect(consent.teams.toSorted((a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name))).toEqual([
+      { id: "one", name: "One", permissionIds: ["core.rules.read", "test.things"], resourceScopeTypes: [{ id: "test.thing", name: "Things" }] },
+      { id: "three", name: "Three", permissionIds: ["core.rules.read"], resourceScopeTypes: [] },
+    ]);
+    // Not asked for, so there is nothing to limit
+    expect((await show()).body.consent.teams.every((team: any) => team.resourceScopeTypes.length === 0)).toBe(true);
+  });
+
+  test("lists a team's resources to a member who can see them, and to no one else", async () => {
+    expect(await listResources("one")).toEqual({
+      body: { resources: [{ id: "one_a", name: "A" }, { id: "one_b", name: "B" }], success: true },
+      status: 200,
+    });
+    expect((await listResources("three")).status).toBe(403);
+    expect((await listResources("two")).status).toBe(403);
+    expect((await listResources("one", "member", "test.unknown")).status).toBe(403);
+    // An admin consents as a member, and is a member of no team here
+    expect((await listResources("one", "admin")).status).toBe(403);
+    expect((await app.request("/oauth/authorize/resources?teamId=one&resourceType=test.thing")).status).toBe(401);
+  });
+
+  test("stores the choice with the code, and records it", async () => {
+    const { status } = await decide(["one", "three"], undefined, things, "member", limit(["one_a"]));
+    expect(status).toBe(200);
+    expect((await codes()).map((code) => code.resource_scopes)).toEqual([[{ resourceIds: ["one_a"], resourceType: "test.thing", teamId: "one" }]]);
+    const events = await pool.query("SELECT team_id, metadata FROM audit_events WHERE action = 'grant_access' ORDER BY team_id");
+    expect(events.rows.map((event) => [event.team_id, event.metadata.permissionIds, event.metadata.resourceScopes])).toEqual([
+      ["one", ["core.rules.read", "test.things"], [{ resourceIds: ["one_a"], resourceType: "test.thing" }]],
+      ["three", ["core.rules.read"], undefined],
+    ]);
+  });
+
+  test("grants the whole team where nothing is chosen", async () => {
+    expect((await decide(["one"], undefined, things)).status).toBe(200);
+    expect((await codes()).map((code) => code.resource_scopes)).toEqual([[]]);
+  });
+
+  test("refuses a choice that can't be granted, and stores nothing", async () => {
+    const refused = { body: { errors: { resourceScopes: ["Choose again what the app has access to in each team"] }, success: false }, status: 400 };
+    // A resource of another team, a team that wasn't picked, one the user can't see them in, and a permission left out
+    expect(await decide(["one"], undefined, things, "member", limit(["three_a"]))).toEqual(refused);
+    expect(await decide(["one"], undefined, things, "member", limit(["three_a"], "three"))).toEqual(refused);
+    expect(await decide(["one", "three"], undefined, things, "member", limit(["three_a"], "three"))).toEqual(refused);
+    expect(await decide(["one"], ["core.rules.read"], things, "member", limit(["one_a"]))).toEqual(refused);
+    expect(await decide(["one"], undefined, things, "member", [...limit(["one_a"]), ...limit(["one_b"])])).toEqual(refused);
+    expect(await decide(["one"], undefined, things, "member", [{ resourceIds: ["one_a"], resourceType: "test.unknown", teamId: "one" }])).toEqual(refused);
+    // Limited to none of them, the app would reach nothing
+    expect((await decide(["one"], undefined, things, "member", limit([]))).status).toBe(400);
+    expect(await codes()).toEqual([]);
   });
 });
 

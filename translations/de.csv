@@ -599,6 +599,25 @@ You don't hold the permissions this app requires.,Sie verfügen nicht über die 
 You don't hold any of the requested permissions,Sie verfügen über keine der angeforderten Berechtigungen
 {0} will lose access right away.,{0} verliert sofort den Zugriff.
 Global permissions,Globale Berechtigungen
+All of them,Alle
+Also the ones added to the team later.,Auch was dem Team später hinzugefügt wird.
+Only the selected ones,Nur die Auswahl
+Anything added to the team later is not included.,Was dem Team später hinzugefügt wird\, ist nicht enthalten.
+There is nothing to select yet.,Es gibt noch nichts auszuwählen.
+Select at least one.,Wählen Sie mindestens einen Eintrag aus.
+{0} of {1} selected,{0} von {1} ausgewählt
+all,alle
+none,keine
+changed,geändert
+Select at least one\, or give the key access to all of them.,Wählen Sie mindestens einen Eintrag aus oder geben Sie dem Schlüssel Zugriff auf alle.
+The key's access could not be loaded,Der Zugriff des Schlüssels konnte nicht geladen werden
+Saving keeps the access the key has now.,Beim Speichern bleibt der aktuelle Zugriff des Schlüssels erhalten.
+Loading...,Wird geladen...
+Only {0},Nur {0}
+These could not be loaded.,Diese konnten nicht geladen werden.
+Choose again what the app has access to in each team,Wählen Sie erneut aus\, worauf die App in jedem Team zugreifen darf
+You can't see these in this team,Sie können diese in diesem Team nicht einsehen
+Not restricted by the {0} selection,Nicht durch die Auswahl für {0} eingeschränkt
 Change which messages you get,Wählen Sie\, welche Nachrichten Sie erhalten
 The button opens a page where you confirm\, so opening this email changes nothing. It works once\, only for you.,Die Schaltfläche öffnet eine Seite\, auf der Sie bestätigen. Das Öffnen dieser E-Mail ändert also nichts. Sie funktioniert einmal\, nur für Sie.
 The buttons open a page where you confirm\, so opening this email changes nothing. They work once\, only for you.,Die Schaltflächen öffnen eine Seite\, auf der Sie bestätigen. Das Öffnen dieser E-Mail ändert also nichts. Sie funktionieren einmal\, nur für Sie.

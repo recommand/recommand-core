@@ -599,6 +599,25 @@ You don't hold the permissions this app requires.,Je hebt niet de machtigingen d
 You don't hold any of the requested permissions,Je hebt geen van de gevraagde machtigingen
 {0} will lose access right away.,{0} verliest meteen de toegang.
 Global permissions,Algemene machtigingen
+All of them,Alle
+Also the ones added to the team later.,Ook wat later aan het team wordt toegevoegd.
+Only the selected ones,Alleen de selectie
+Anything added to the team later is not included.,Wat later aan het team wordt toegevoegd\, hoort er niet bij.
+There is nothing to select yet.,Er valt nog niets te selecteren.
+Select at least one.,Selecteer er minstens één.
+{0} of {1} selected,{0} van {1} geselecteerd
+all,alle
+none,geen
+changed,gewijzigd
+Select at least one\, or give the key access to all of them.,Selecteer er minstens één\, of geef de sleutel toegang tot alles.
+The key's access could not be loaded,De toegang van de sleutel kon niet worden geladen
+Saving keeps the access the key has now.,Bij opslaan blijft de huidige toegang van de sleutel behouden.
+Loading...,Laden...
+Only {0},Alleen {0}
+These could not be loaded.,Deze konden niet worden geladen.
+Choose again what the app has access to in each team,Kies opnieuw waar de app in elk team toegang toe heeft
+You can't see these in this team,Je kunt deze niet bekijken in dit team
+Not restricted by the {0} selection,Niet beperkt door de selectie van {0}
 Change which messages you get,Kies welke berichten je krijgt
 The button opens a page where you confirm\, so opening this email changes nothing. It works once\, only for you.,De knop opent een pagina waar je bevestigt\, dus deze e-mail openen verandert niets. Hij werkt één keer\, alleen voor jou.
 The buttons open a page where you confirm\, so opening this email changes nothing. They work once\, only for you.,De knoppen openen een pagina waar je bevestigt\, dus deze e-mail openen verandert niets. Ze werken één keer\, alleen voor jou.

@@ -18,18 +18,28 @@ const client = rc<OAuthConnectedApps>("core");
 
 type ConnectedPermission = { delegation: "all" | "opt_in"; id: string; name: string; resource: string | null };
 
+// A kind of resource the app's permissions are limited to in a team, with the ones they reach
+type LimitedResourceScopeType = { id: string; name: string; resources: { id: string; name: string }[] };
+
 type ConnectedApp = {
   client: { firstParty: boolean; host: string | null; id: string; name: string | null; uri: string | null };
   connectedAt: string;
   globalPermissions: ConnectedPermission[];
   lastUsedAt: string | null;
-  teams: { id: string; name: string; permissions: ConnectedPermission[] }[];
+  teams: { id: string; name: string; permissions: ConnectedPermission[]; resourceScopeTypes: LimitedResourceScopeType[] }[];
 };
 
 const FOLD_AFTER = 3;
 
-/** What an app holds in one team: a count, and per resource the permissions when opened. */
-const TeamAccess: FunctionComponent<{ permissions: ConnectedPermission[]; teamName: string }> = ({ permissions, teamName }) => {
+/**
+ * What an app holds in one team: a count, and per resource the permissions when opened. Where the user
+ * limited the app to some of the team's resources, those are named first.
+ */
+const TeamAccess: FunctionComponent<{
+  permissions: ConnectedPermission[];
+  resourceScopeTypes: LimitedResourceScopeType[];
+  teamName: string;
+}> = ({ permissions, resourceScopeTypes, teamName }) => {
   const { language, t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -53,6 +63,12 @@ const TeamAccess: FunctionComponent<{ permissions: ConnectedPermission[]; teamNa
 
         <span className="shrink-0 text-[13px] text-foreground/80">
           {permissions.length === 1 ? t`1 permission` : t`${permissions.length} permissions`}
+          {resourceScopeTypes.map((type) => (
+            <span key={type.id}>
+              {" · "}
+              {t(type.name)}: {type.resources.length}
+            </span>
+          ))}
         </span>
 
         <ChevronRight className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-90")} />
@@ -60,6 +76,16 @@ const TeamAccess: FunctionComponent<{ permissions: ConnectedPermission[]; teamNa
 
       {isOpen ? (
         <dl className="flex flex-col px-3.5 pt-1 pb-1.5">
+          {resourceScopeTypes.map((type) => (
+            <div className="flex flex-col gap-1 border-b border-border py-2 sm:flex-row sm:gap-3" key={type.id}>
+              <dt className="shrink-0 text-[13px] font-medium text-foreground sm:w-[150px]">{t(type.name)}</dt>
+
+              <dd className="grow basis-0 text-[13px] text-foreground/80">
+                {type.resources.length > 0 ? t`Only ${type.resources.map((resource) => resource.name).join(", ")}` : t`none`}
+              </dd>
+            </div>
+          ))}
+
           {visible.map((group, index) => (
             <div
               className={cn(
@@ -205,10 +231,10 @@ export const ConnectedAppsCard: FunctionComponent = () => {
 
                   <div className="flex flex-col gap-2 sm:pl-11">
                     {app.globalPermissions.length > 0 ? (
-                      <TeamAccess permissions={app.globalPermissions} teamName={t`Global permissions`} />
+                      <TeamAccess permissions={app.globalPermissions} resourceScopeTypes={[]} teamName={t`Global permissions`} />
                     ) : null}
                     {app.teams.map((team) => (
-                      <TeamAccess key={team.id} permissions={team.permissions} teamName={team.name} />
+                      <TeamAccess key={team.id} permissions={team.permissions} resourceScopeTypes={team.resourceScopeTypes} teamName={team.name} />
                     ))}
                   </div>
                 </li>

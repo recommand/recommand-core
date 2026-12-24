@@ -22,6 +22,48 @@ export const permissionScopeSchema = z
     ref: "PermissionScope",
   });
 
+const resourceScopeResourceType = z.string().openapi({
+  description: "The id of the kind of resource this is about.",
+});
+
+/**
+ * Which of a team's resources of one kind a credential reaches. It holds for the credential as a
+ * whole: every permission it has about that kind of resource reaches the same ones.
+ */
+export const resourceScopeSchema = z
+  .discriminatedUnion("access", [
+    z
+      .object({
+        access: z.literal("all").openapi({ description: "The credential reaches every resource of this kind in the team." }),
+        resourceType: resourceScopeResourceType,
+      })
+      .openapi({ ref: "AllResourcesScope" }),
+    z
+      .object({
+        access: z.literal("selected").openapi({ description: "The credential reaches only the resources listed." }),
+        resourceIds: z.array(z.string()).max(1000).openapi({
+          description: "The ids of the resources the credential reaches. One that lists none reaches nothing of this kind.",
+        }),
+        resourceType: resourceScopeResourceType,
+      })
+      .openapi({ ref: "SelectedResourcesScope" }),
+  ])
+  .openapi({
+    description:
+      "Which of the team's resources of one kind a credential reaches: all of them, or only the ones listed. It applies to every permission of the credential that is about this kind of resource. Its other permissions are for the whole team.",
+    ref: "ResourceScope",
+  });
+
+/**
+ * The failure envelope for a credential that holds a permission for some resources only, when the
+ * request needs it for the whole team or asks for other resources in its query or body. Not for a
+ * resource the path names: that answers as one that doesn't exist, so the refusal doesn't say it does.
+ */
+export const outsideResourceScope = (permissionId: string) => ({
+  ...actionFailure(`This credential holds the ${permissionId} permission for some resources only, and this request needs more than those.`),
+  code: "outside_resource_scope" as const,
+});
+
 /**
  * An enum the API answers with and may gain values, published open: the known values or any
  * other string, so a client generated from the document takes a value added later instead of
@@ -158,9 +200,9 @@ export function describeErrorResponse(
 // without access to its documents, and those answers carry no `code`
 export const insufficientPermissionBody = z
   .object({
-    code: z.literal("insufficient_permission").optional().openapi({
+    code: openEnum(z.enum(["insufficient_permission", "outside_resource_scope"])).optional().openapi({
       description:
-        "Set when the credential lacks the permission the operation requires; the message names it. Other `403` responses of the operation come without it.",
+        "`insufficient_permission` when the credential lacks the permission the operation requires. `outside_resource_scope` when it holds the permission for some resources only and the request needs it for the whole team or asks for other resources in its query or body. The message names the permission. A resource named in the path that such a credential doesn't reach is answered as one that doesn't exist, with the operation's `404`. Other `403` responses of the operation come without it.",
     }),
   })
   .openapi({ ref: "InsufficientPermissionErrorResponse" });

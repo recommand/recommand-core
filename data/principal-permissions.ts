@@ -1,6 +1,17 @@
-import { listGrantGlobalPermissionIds, listGrantPermissionIds } from "@core/data/oauth-grants";
-import { principalGlobalPermissions, principalPermissions } from "@core/db/schema";
-import { getDelegablePermission, getRegisteredPermission } from "@core/lib/permissions";
+import { listGrantGlobalPermissionIds, listGrantPermissionGrants } from "@core/data/oauth-grants";
+import { principalGlobalPermissions, principalPermissionResourceScopes, principalPermissions } from "@core/db/schema";
+import type { CredentialResourceScope, PermissionGrant, ResourceScope, ScopedResource } from "@core/lib/permissions";
+import {
+  credentialResourceScopes,
+  effectivePermissionGrants,
+  getDelegablePermission,
+  getRegisteredPermission,
+  getResourceScopeType,
+  resourceScopeContains,
+  resourceScopeCovers,
+  ALL_RESOURCE_SCOPE,
+  teamPermissionGrants,
+} from "@core/lib/permissions";
 import { db } from "@recommand/db";
 import { and, eq, inArray } from "drizzle-orm";
 import type { PermissionReader } from "./permissions";
@@ -18,87 +29,124 @@ import {
 export type ActorPrincipal =
   | { type: "user"; userId: string }
   | { apiKeyId: string; ownerIsAdmin: boolean; ownerUserId: string; teamId: string; type: "api_key" }
-  // `permissionIds`: what the grant holds in the team, when the request already loaded it
-  | { globalPermissionIds?: string[]; grantId: string; permissionIds?: string[]; type: "oauth_grant"; userId: string };
+  // `permissionGrants`: what the grant holds in the team, when the request already loaded it
+  | { globalPermissionIds?: string[]; grantId: string; permissionGrants?: PermissionGrant[]; type: "oauth_grant"; userId: string };
 
-export const hasPrincipalPermission = async (
+/** A resource scope that can't be put on a permission: the wrong kind of resource, none at all, or one the team doesn't have. */
+export class InvalidResourceScopeError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InvalidResourceScopeError";
+  }
+}
+
+/**
+ * The resources a principal's team permission reaches in a team, or `null` when it doesn't hold
+ * the permission there. A user holds a permission for the whole team. An API key or OAuth grant
+ * holds one for what it was given reaches, while the key's owner or the grant's user still holds it.
+ */
+export const getPrincipalResourceScope = async (
   principal: ActorPrincipal,
   teamId: string,
   permissionId: string
-): Promise<boolean> => {
+): Promise<ResourceScope | null> => {
   if (principal.type === "user") {
-    return hasPermission(principal.userId, teamId, permissionId);
+    return (await hasPermission(principal.userId, teamId, permissionId)) ? ALL_RESOURCE_SCOPE : null;
   }
 
   if (principal.type === "api_key") {
     // A key acts in its own team; only an admin's key reaches other teams
     if (getRegisteredPermission(permissionId)?.scope !== "team" || (principal.teamId !== teamId && !principal.ownerIsAdmin)) {
-      return false;
+      return null;
     }
 
-    const granted = await hasStoredPrincipalPermission(
-      "api_key",
-      principal.apiKeyId,
-      permissionId
-    );
-    if (!granted) {
-      return false;
+    // All of the key's grants, not only this one: what the others are limited to counts for it too
+    const grant = (await listPrincipalPermissionGrants("api_key", principal.apiKeyId)).find((candidate) => candidate.permissionId === permissionId);
+    if (!grant) {
+      return null;
     }
 
-    return hasPermission(principal.ownerUserId, teamId, permissionId);
+    return (await hasPermission(principal.ownerUserId, teamId, permissionId)) ? grant.resourceScope : null;
   }
 
   if (principal.type === "oauth_grant") {
     // Also refuses a permission whose delegation changed after the consent
     if (!getDelegablePermission(permissionId)) {
-      return false;
+      return null;
     }
 
-    const granted = principal.permissionIds
-      ? principal.permissionIds.includes(permissionId)
-      : ((await listGrantPermissionIds(principal.grantId)).get(teamId) ?? []).includes(permissionId);
+    const granted = (principal.permissionGrants ?? (await listGrantPermissionGrants(principal.grantId)).get(teamId) ?? []).find(
+      (grant) => grant.permissionId === permissionId
+    );
     if (!granted) {
-      return false;
+      return null;
     }
 
     // Unlike an API key, never through the admin bypass: an OAuth token carries
     // at most what its user holds as a member of the team
-    return (await listMemberTeamPermissionIds(principal.userId, teamId)).includes(permissionId);
+    return (await listMemberTeamPermissionIds(principal.userId, teamId)).includes(permissionId) ? granted.resourceScope : null;
   }
 
   throw new Error("Invalid principal type");
 };
 
 /**
- * The team permissions a principal holds in a team, as `hasPrincipalPermission`
- * decides them one at a time, for a caller that checks several at once.
+ * Whether a principal holds a team permission for what a request acts on. Without a `resource`,
+ * it must hold the permission for the whole team: a grant limited to some resources is refused,
+ * so a check that names no resource never lets such a grant reach the others.
+ */
+export const hasPrincipalPermission = async (
+  principal: ActorPrincipal,
+  teamId: string,
+  permissionId: string,
+  resource?: ScopedResource | null
+): Promise<boolean> => resourceScopeCovers(await getPrincipalResourceScope(principal, teamId, permissionId), resource);
+
+/**
+ * The team permissions a principal holds in a team, each with the resources it reaches, as
+ * `getPrincipalResourceScope` decides them one at a time, for a caller that needs them all.
+ */
+export const listPrincipalTeamPermissionGrants = async (principal: ActorPrincipal, teamId: string): Promise<PermissionGrant[]> => {
+  if (principal.type === "user") {
+    return teamPermissionGrants(await listOwnerTeamPermissionIds(principal.userId, teamId));
+  }
+
+  if (principal.type === "oauth_grant") {
+    const [granted, held] = await Promise.all([
+      principal.permissionGrants ?? listGrantPermissionGrants(principal.grantId).then((byTeam) => byTeam.get(teamId) ?? []),
+      listMemberTeamPermissionIds(principal.userId, teamId),
+    ]);
+
+    return granted.filter(({ permissionId }) => !!getDelegablePermission(permissionId) && held.includes(permissionId));
+  }
+
+  // A key acts in its own team; only an admin's key reaches other teams
+  if (principal.teamId !== teamId && !principal.ownerIsAdmin) {
+    return [];
+  }
+
+  const [stored, owned] = await Promise.all([
+    // Stored in the key's own team, wherever it acts
+    listPrincipalPermissionGrants("api_key", principal.apiKeyId),
+    listOwnerTeamPermissionIds(principal.ownerUserId, teamId),
+  ]);
+
+  return stored.filter(({ permissionId }) => getRegisteredPermission(permissionId)?.scope === "team" && owned.includes(permissionId));
+};
+
+/**
+ * The team permissions a principal holds for the whole of a team, as `hasPrincipalPermission`
+ * decides them one at a time without a resource, for a caller that checks several at once. A
+ * permission the principal holds for some resources only is left out.
  */
 export const listPrincipalTeamPermissionIds = async (principal: ActorPrincipal, teamId: string): Promise<string[]> => {
   if (principal.type === "user") {
     return listOwnerTeamPermissionIds(principal.userId, teamId);
   }
 
-  if (principal.type === "api_key") {
-    // A key acts in its own team; only an admin's key reaches other teams
-    if (principal.teamId !== teamId && !principal.ownerIsAdmin) {
-      return [];
-    }
-
-    const [stored, owned] = await Promise.all([
-      // Stored in the key's own team, wherever it acts
-      listPrincipalPermissionIds("api_key", principal.apiKeyId),
-      listOwnerTeamPermissionIds(principal.ownerUserId, teamId),
-    ]);
-
-    return stored.filter((permissionId) => getRegisteredPermission(permissionId)?.scope === "team" && owned.includes(permissionId));
-  }
-
-  const [granted, held] = await Promise.all([
-    principal.permissionIds ?? listGrantPermissionIds(principal.grantId).then((byTeam) => byTeam.get(teamId) ?? []),
-    listMemberTeamPermissionIds(principal.userId, teamId),
-  ]);
-
-  return granted.filter((permissionId) => !!getDelegablePermission(permissionId) && held.includes(permissionId));
+  return (await listPrincipalTeamPermissionGrants(principal, teamId))
+    .filter(({ resourceScope }) => resourceScope.access === "all")
+    .map(({ permissionId }) => permissionId);
 };
 
 /**
@@ -138,25 +186,102 @@ export const hasPrincipalGlobalPermission = async (principal: ActorPrincipal, pe
 export type PrincipalType = "api_key" | "oauth_grant";
 export type PrincipalPermission = typeof principalPermissions.$inferSelect;
 
+type StoredPermissionGrant = PermissionGrant & { principalId: string };
+
+/**
+ * The grants of whole principals, in every team or in one, each with its resource scope as
+ * `effectivePermissionGrants` gives it. A grant limited to resources lists the ones stored for
+ * the kind of resource its permission can be limited to. One whose permission can no longer be
+ * limited to resources is left out, as it reaches nothing. Never a part of a principal's grants
+ * in a team: what one of them reaches depends on the others.
+ */
+const listPermissionGrants = async (
+  principalType: PrincipalType,
+  principalIds: string[],
+  teamId?: string,
+  reader: PermissionReader = db
+): Promise<StoredPermissionGrant[]> => {
+  const where = and(
+    eq(principalPermissions.principalType, principalType),
+    inArray(principalPermissions.principalId, principalIds),
+    teamId === undefined ? undefined : eq(principalPermissions.teamId, teamId)
+  );
+  const rows = await reader
+    .select({
+      permissionId: principalPermissions.permissionId,
+      principalId: principalPermissions.principalId,
+      principalType: principalPermissions.principalType,
+      resourceScopeAccess: principalPermissions.resourceScopeAccess,
+      teamId: principalPermissions.teamId,
+    })
+    .from(principalPermissions)
+    .where(where);
+  const limited = rows.filter((row) => row.resourceScopeAccess === "selected");
+  const resources = limited.length === 0
+    ? []
+    : await reader
+      .select({
+        permissionId: principalPermissionResourceScopes.permissionId,
+        principalId: principalPermissionResourceScopes.principalId,
+        principalType: principalPermissionResourceScopes.principalType,
+        resourceId: principalPermissionResourceScopes.resourceId,
+        resourceType: principalPermissionResourceScopes.resourceType,
+        teamId: principalPermissionResourceScopes.teamId,
+      })
+      .from(principalPermissionResourceScopes)
+      .where(
+        and(
+          inArray(principalPermissionResourceScopes.principalId, [...new Set(limited.map((row) => row.principalId))]),
+          inArray(principalPermissionResourceScopes.permissionId, [...new Set(limited.map((row) => row.permissionId))])
+        )
+      );
+
+  const stored = rows.flatMap((row) => {
+    if (row.resourceScopeAccess === "all") {
+      return [{ permissionId: row.permissionId, principalId: row.principalId, resourceScope: ALL_RESOURCE_SCOPE, teamId: row.teamId }];
+    }
+
+    const resourceType = getRegisteredPermission(row.permissionId)?.resourceScopeType;
+    if (!resourceType) {
+      return [];
+    }
+
+    return [{
+      permissionId: row.permissionId,
+      principalId: row.principalId,
+      teamId: row.teamId,
+      resourceScope: {
+        resourceIds: resources
+          .filter(
+            (resource) =>
+              resource.principalType === row.principalType &&
+              resource.principalId === row.principalId &&
+              resource.teamId === row.teamId &&
+              resource.permissionId === row.permissionId &&
+              resource.resourceType === resourceType
+          )
+          .map((resource) => resource.resourceId)
+          .toSorted(),
+        resourceType,
+        access: "selected" as const,
+      },
+    }];
+  });
+
+  // One principal's grants in one team at a time
+  return [...Map.groupBy(stored, ({ principalId, teamId: storedTeamId }) => JSON.stringify([principalId, storedTeamId])).values()].flatMap(
+    (principalGrants) => effectivePermissionGrants(principalGrants).map((grant) => ({ ...grant, principalId: principalGrants[0].principalId }))
+  );
+};
+
 // A key's permissions are stored in its own team and apply wherever the key may
 // act: its own team, or, for an admin's key, any team
-export const listPrincipalPermissionIds = async (
+export const listPrincipalPermissionGrants = async (
   principalType: PrincipalType,
   principalId: string,
   reader: PermissionReader = db
-): Promise<string[]> => {
-  const rows = await reader
-    .select({ permissionId: principalPermissions.permissionId })
-    .from(principalPermissions)
-    .where(
-      and(
-        eq(principalPermissions.principalType, principalType),
-        eq(principalPermissions.principalId, principalId)
-      )
-    );
-
-  return rows.map((row) => row.permissionId);
-};
+): Promise<PermissionGrant[]> =>
+  (await listPermissionGrants(principalType, [principalId], undefined, reader)).map(({ permissionId, resourceScope }) => ({ permissionId, resourceScope }));
 
 // A stored id no package registers any more, such as one the migration copied
 // from the owner, is no permission, so it isn't listed
@@ -209,55 +334,48 @@ export const listPrincipalGlobalPermissionsForIds = async (
   );
 };
 
-export const listPrincipalPermissionsForIds = async (
+export const listPrincipalPermissionGrantsForIds = async (
   principalType: PrincipalType,
   principalIds: string[],
   teamId: string
-): Promise<Map<string, string[]>> => {
+): Promise<Map<string, PermissionGrant[]>> => {
   if (principalIds.length === 0) {
     return new Map();
   }
 
-  const rows = await db
-    .select({
-      permissionId: principalPermissions.permissionId,
-      principalId: principalPermissions.principalId,
-    })
-    .from(principalPermissions)
-    .where(
-      and(
-        eq(principalPermissions.principalType, principalType),
-        eq(principalPermissions.teamId, teamId),
-        inArray(principalPermissions.principalId, principalIds)
-      )
-    );
+  const grants = await listPermissionGrants(principalType, principalIds, teamId);
 
   return new Map(
     principalIds.map((id) => [
       id,
-      rows.filter((row) => row.principalId === id).map((row) => row.permissionId),
+      grants
+        .filter((grant) => grant.principalId === id)
+        .map(({ permissionId, resourceScope }) => ({ permissionId, resourceScope })),
     ])
   );
 };
 
+/** Whether a principal was given the team permission for the whole team, not for some resources only. */
 export const hasStoredPrincipalPermission = async (
   principalType: PrincipalType,
   principalId: string,
   permissionId: string
-): Promise<boolean> => {
-  const [row] = await db
-    .select({ permissionId: principalPermissions.permissionId })
-    .from(principalPermissions)
-    .where(
-      and(
-        eq(principalPermissions.principalType, principalType),
-        eq(principalPermissions.principalId, principalId),
-        eq(principalPermissions.permissionId, permissionId)
-      )
-    )
-    .limit(1);
+): Promise<boolean> =>
+  (await listPrincipalPermissionGrants(principalType, principalId)).some(
+    (grant) => grant.permissionId === permissionId && grant.resourceScope.access === "all"
+  );
 
-  return Boolean(row);
+/**
+ * Takes a resource that no longer exists out of every grant limited to it. Such a grant keeps
+ * its other resources, and reaches nothing once none are left: it never widens to the team.
+ */
+export const removeResourceFromResourceScopes = async (
+  resource: ScopedResource,
+  executor: Pick<typeof db, "delete"> = db
+): Promise<void> => {
+  await executor
+    .delete(principalPermissionResourceScopes)
+    .where(and(eq(principalPermissionResourceScopes.resourceType, resource.type), eq(principalPermissionResourceScopes.resourceId, resource.id)));
 };
 
 export type PermissionWriter = Pick<typeof db, "delete" | "insert" | "select">;
@@ -265,7 +383,10 @@ export type PermissionWriter = Pick<typeof db, "delete" | "insert" | "select">;
 /**
  * Replaces the permissions of a key: its team permissions in its team, and its global permissions.
  * Without `permissionIds`, the key gets every team permission its owner holds, and no more than the
- * key acting for them, but no global permission. Returns the permissions the key now holds.
+ * key acting for them, but no global permission. `resourceScopes` limits the key to some of the
+ * team's resources of a kind, and every permission it gets about that kind reaches only those.
+ * Without one for a kind, the key reaches the most its creator can give: the whole team, or what
+ * the key acting for them is limited to. Returns what the key now holds.
  */
 export const setPrincipalPermissions = async (input: {
   actorApiKeyId?: string;
@@ -274,28 +395,68 @@ export const setPrincipalPermissions = async (input: {
   permissionIds?: string[];
   principalId: string;
   principalType: PrincipalType;
+  resourceScopes?: CredentialResourceScope[];
   teamId: string;
-}, executor?: PermissionWriter): Promise<string[]> => {
+}, executor?: PermissionWriter): Promise<{ permissionIds: string[]; resourceScopes: CredentialResourceScope[] }> => {
   const write = async (tx: PermissionWriter) => {
     const ownerTeamIds = await listOwnerTeamPermissionIds(input.ownerUserId, input.teamId, tx);
     const ownerIds = [...ownerTeamIds, ...(await listOwnerGlobalPermissionIds(input.ownerUserId, tx))];
-    const actorKeyIds = input.actorApiKeyId
-      ? new Set([
-        ...(await listPrincipalPermissionIds("api_key", input.actorApiKeyId, tx)),
-        ...(await listPrincipalGlobalPermissionIds("api_key", input.actorApiKeyId, tx)),
-      ])
+    const actorKey = input.actorApiKeyId
+      ? {
+        globalIds: await listPrincipalGlobalPermissionIds("api_key", input.actorApiKeyId, tx),
+        grants: new Map(
+          (await listPrincipalPermissionGrants("api_key", input.actorApiKeyId, tx)).map((grant) => [grant.permissionId, grant.resourceScope])
+        ),
+      }
       : null;
-    // A global permission reaches beyond the team, so a key only gets one that is asked for
-    const uniqueIds = [...new Set(input.permissionIds ?? ownerTeamIds.filter((id) => !actorKeyIds || actorKeyIds.has(id)))];
 
-    uniqueIds.forEach((permissionId) => {
+    const resourceScopes = input.resourceScopes ?? [];
+    resourceScopes.forEach((resourceScope, index) => {
+      if (!getResourceScopeType(resourceScope.resourceType)) {
+        throw new InvalidResourceScopeError(`A key can't be limited to "${resourceScope.resourceType}" resources`);
+      }
+
+      if (resourceScopes.findIndex((other) => other.resourceType === resourceScope.resourceType) !== index) {
+        throw new InvalidResourceScopeError(`"${resourceScope.resourceType}" resources are listed more than once`);
+      }
+
+      if (resourceScope.access === "selected" && resourceScope.resourceIds.length === 0) {
+        throw new InvalidResourceScopeError(`The key is limited to "${resourceScope.resourceType}" resources but lists none`);
+      }
+    });
+
+    // A global permission reaches beyond the team, so a key only gets one that is asked for
+    const requestedIds = [...new Set(input.permissionIds ?? ownerTeamIds.filter((permissionId) => !actorKey || actorKey.grants.has(permissionId)))];
+    const grants = requestedIds.map((permissionId): PermissionGrant => {
       const permission = getRegisteredPermission(permissionId);
       if (!permission) {
         throw new PermissionNotRegisteredError(permissionId);
       }
 
-      if (actorKeyIds && !actorKeyIds.has(permissionId)) {
-        throw new NotAuthorizedError("API keys cannot grant permissions they do not have");
+      const stated = permission.scope === "team" ? resourceScopes.find(({ resourceType }) => resourceType === permission.resourceScopeType) : undefined;
+      if (stated?.access === "selected") {
+        return { permissionId, resourceScope: { resourceIds: [...new Set(stated.resourceIds)].toSorted(), resourceType: stated.resourceType, access: "selected" } };
+      }
+
+      // Without a resource scope for its kind, the most the creator can give
+      return { permissionId, resourceScope: (stated ? undefined : actorKey?.grants.get(permissionId)) ?? ALL_RESOURCE_SCOPE };
+    });
+    const unused = resourceScopes.find(
+      (resourceScope) =>
+        resourceScope.access === "selected" &&
+        !grants.some(({ resourceScope: granted }) => granted.access === "selected" && granted.resourceType === resourceScope.resourceType)
+    );
+    if (unused) {
+      throw new InvalidResourceScopeError(`None of the key's permissions is about "${unused.resourceType}" resources`);
+    }
+
+    grants.forEach(({ permissionId, resourceScope }) => {
+      if (actorKey) {
+        const actorResourceScope = actorKey.grants.get(permissionId);
+        const held = actorResourceScope ? resourceScopeContains(actorResourceScope, resourceScope) : actorKey.globalIds.includes(permissionId);
+        if (!held) {
+          throw new NotAuthorizedError("API keys cannot grant permissions they do not have");
+        }
       }
 
       if (!ownerIds.includes(permissionId)) {
@@ -305,6 +466,30 @@ export const setPrincipalPermissions = async (input: {
       }
     });
 
+    // Only once the caller may give these grants, so the answer tells no one else which resources the team has
+    const resourceTypes = [...new Set(grants.flatMap(({ resourceScope }) => (resourceScope.access === "selected" ? [resourceScope.resourceType] : [])))];
+    const teamResourceIds = new Map(
+      await Promise.all(
+        resourceTypes.map(async (resourceType) => {
+          const resources = (await getResourceScopeType(resourceType)?.listResources(input.teamId)) ?? [];
+
+          return [resourceType, resources.map(({ id }) => id)] as const;
+        })
+      )
+    );
+    grants.forEach(({ resourceScope }) => {
+      if (resourceScope.access !== "selected") {
+        return;
+      }
+
+      const known = teamResourceIds.get(resourceScope.resourceType) ?? [];
+      const unknownId = resourceScope.resourceIds.find((resourceId) => !known.includes(resourceId));
+      if (unknownId) {
+        throw new InvalidResourceScopeError(`"${unknownId}" is not one of the team's "${resourceScope.resourceType}" resources`);
+      }
+    });
+
+    // Removes the resources of the grants with them
     await tx
       .delete(principalPermissions)
       .where(
@@ -323,18 +508,37 @@ export const setPrincipalPermissions = async (input: {
         )
       );
 
-    const globalIds = uniqueIds.filter((permissionId) => getRegisteredPermission(permissionId)?.scope === "global");
-    const teamIds = uniqueIds.filter((permissionId) => !globalIds.includes(permissionId));
-    if (teamIds.length > 0) {
+    const globalIds = grants
+      .map(({ permissionId }) => permissionId)
+      .filter((permissionId) => getRegisteredPermission(permissionId)?.scope === "global");
+    const teamGrants = grants.filter(({ permissionId }) => !globalIds.includes(permissionId));
+    if (teamGrants.length > 0) {
       await tx.insert(principalPermissions).values(
-        teamIds.map((permissionId) => ({
+        teamGrants.map(({ permissionId, resourceScope }) => ({
           grantedByUserId: input.actorUserId,
           permissionId,
           principalId: input.principalId,
           principalType: input.principalType,
+          resourceScopeAccess: resourceScope.access,
           teamId: input.teamId,
         }))
       );
+    }
+
+    const resources = teamGrants.flatMap(({ permissionId, resourceScope }) =>
+      resourceScope.access === "selected"
+        ? resourceScope.resourceIds.map((resourceId) => ({
+          permissionId,
+          principalId: input.principalId,
+          principalType: input.principalType,
+          resourceId,
+          resourceType: resourceScope.resourceType,
+          teamId: input.teamId,
+        }))
+        : []
+    );
+    if (resources.length > 0) {
+      await tx.insert(principalPermissionResourceScopes).values(resources);
     }
 
     if (globalIds.length > 0) {
@@ -348,7 +552,10 @@ export const setPrincipalPermissions = async (input: {
       );
     }
 
-    return uniqueIds;
+    return {
+      permissionIds: [...teamGrants.map(({ permissionId }) => permissionId), ...globalIds],
+      resourceScopes: credentialResourceScopes(teamGrants),
+    };
   };
 
   return executor ? write(executor) : db.transaction(write);

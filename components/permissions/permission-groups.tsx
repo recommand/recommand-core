@@ -13,6 +13,11 @@ type Props = {
   idPrefix: string;
   /** What is saved now, so the list can mark what the selection adds and removes. */
   initialIds?: string[];
+  /**
+   * What marks the permissions a limit to some resources doesn't apply to, by permission id,
+   * while there is such a limit: it is clear from the list that they keep reaching the whole team.
+   */
+  notLimitedLabels?: Record<string, string>;
   onChange: (permissionIds: string[]) => void;
   permissions: GroupedPermission[];
   selectedIds: string[];
@@ -34,6 +39,7 @@ export const PermissionGroups: FunctionComponent<Props> = ({
   disabled = false,
   idPrefix,
   initialIds,
+  notLimitedLabels = {},
   onChange,
   permissions,
   selectedIds,
@@ -68,11 +74,14 @@ export const PermissionGroups: FunctionComponent<Props> = ({
         const allSelected = selectedCount === groupIds.length;
         const added = groupIds.filter((id) => changeOf(id) === "added").length;
         const removed = groupIds.filter((id) => changeOf(id) === "removed").length;
+        // Said on the group's row when it goes for all of the group
+        const notLimitedLabel = groupIds.every((id) => notLimitedLabels[id] === notLimitedLabels[groupIds[0]]) ? notLimitedLabels[groupIds[0]] : undefined;
         const groupId = `${idPrefix}-${resource || "other"}`;
 
         return (
           <Collapsible className="border-b last:border-b-0" key={resource}>
-            <div className="flex items-center gap-3 px-4 py-3">
+            {/* The padding is the trigger's, so the whole row opens the group, not only its line of text */}
+            <div className="flex items-center pl-4">
               <Checkbox
                 aria-label={resourceName(resource)}
                 checked={allSelected}
@@ -88,11 +97,15 @@ export const PermissionGroups: FunctionComponent<Props> = ({
                 }
               />
 
-              <CollapsibleTrigger className="group/trigger flex min-w-0 flex-1 items-center gap-3 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <CollapsibleTrigger className="group/trigger flex min-w-0 flex-1 items-center gap-3 py-3 pr-4 pl-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
                 <span className="w-32 shrink-0 text-sm font-medium @md:w-56">{resourceName(resource)}</span>
 
                 <span className="min-w-0 flex-1 text-sm text-foreground/80">
                   {allSelected ? t`All ${groupIds.length}` : t`${selectedCount} of ${groupIds.length}`}
+                  {/* Stands out once the group gives something */}
+                  {notLimitedLabel ? (
+                    <span className={selectedCount > 0 ? "text-warning-foreground" : "text-muted-foreground"}> · {notLimitedLabel}</span>
+                  ) : null}
                   {added > 0 ? <span className="text-warning-foreground"> · {t`${added} added`}</span> : null}
                   {removed > 0 ? <span className="text-warning-foreground"> · {t`${removed} removed`}</span> : null}
                 </span>
@@ -120,9 +133,15 @@ export const PermissionGroups: FunctionComponent<Props> = ({
                       />
                     </div>
 
-                    <label className={cn("flex min-w-0 flex-col gap-0.5", !disabled && "cursor-pointer")} htmlFor={id}>
+                    <label className="flex min-w-0 flex-col gap-0.5" htmlFor={id}>
                       <span className="text-sm font-medium">
                         {t(permission.name)}
+                        {notLimitedLabels[permission.id] ? (
+                          <span className={cn("font-normal", checked ? "text-warning-foreground" : "text-muted-foreground")}>
+                            {" "}
+                            · {notLimitedLabels[permission.id]}
+                          </span>
+                        ) : null}
                         {change ? (
                           <span className="font-normal text-warning-foreground">
                             {" "}
@@ -180,7 +199,7 @@ export const ManageTeamPermission: FunctionComponent<ManageTeamProps> = ({
           <Checkbox checked={checked} disabled={disabled} id={id} onCheckedChange={(value) => onChange(value === true)} />
         </div>
 
-        <label className={cn("flex min-w-0 flex-1 flex-col gap-0.5", !disabled && "cursor-pointer")} htmlFor={id}>
+        <label className="flex min-w-0 flex-1 flex-col gap-0.5" htmlFor={id}>
           <span className="text-sm font-medium">
             {t`Manage team`}
             {changed ? <span className="font-normal text-warning-foreground"> · {checked ? t`added` : t`removed`}</span> : null}

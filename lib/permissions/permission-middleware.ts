@@ -7,13 +7,14 @@ import type { AuthenticatedUserContext } from "../auth-middleware";
 import { describeMiddleware, listReachableTeamIds, refuseOAuthToken, unauthorizedResponse } from "../auth-middleware";
 import { actionFailure } from "@recommand/lib/utils";
 import type { ActorPrincipal } from "@core/data/principal-permissions";
-import { hasPrincipalPermission, listPrincipalTeamPermissionIds } from "@core/data/principal-permissions";
+import { getPrincipalResourceScope, listPrincipalTeamPermissionGrants } from "@core/data/principal-permissions";
 import { getTeam } from "@core/data/teams";
-import { describeErrorResponse, insufficientPermission, insufficientPermissionBody } from "@core/lib/api-docs";
+import { describeErrorResponse, insufficientPermission, insufficientPermissionBody, outsideResourceScope } from "@core/lib/api-docs";
 import { verifySession } from "../session";
 import { audit } from "@core/lib/audit";
 import { presentsBearerToken, setBearerChallenge } from "@core/lib/oauth/bearer";
-import { getDelegablePermission } from "@core/lib/permissions";
+import type { ResourceScope, ScopedResource } from "@core/lib/permissions";
+import { credentialResourceScopes, getDelegablePermission, resourceScopeCovers } from "@core/lib/permissions";
 import { hasRequestGlobalPermission } from "@core/lib/permissions/request-global-permission";
 
 /**
@@ -25,26 +26,42 @@ export const requestPrincipal = (c: Context, user: { id: string; isAdmin: boolea
   const grant = c.get("grant");
 
   return grant
-    ? { grantId: grant.id, permissionIds: grant.permissionIdsByTeam.get(teamId) ?? [], type: "oauth_grant" as const, userId: user.id }
+    ? { grantId: grant.id, permissionGrants: grant.permissionGrantsByTeam.get(teamId) ?? [], type: "oauth_grant" as const, userId: user.id }
     : apiKey
       ? { apiKeyId: apiKey.id, ownerIsAdmin: user.isAdmin, ownerUserId: user.id, teamId: apiKey.teamId, type: "api_key" as const }
       : { type: "user" as const, userId: user.id };
 };
 
-/** Whether the request's user, or the API key or OAuth grant it authenticated with, holds the team permission in its team. */
-export const hasRequestPermission = async <E extends AuthenticatedUserContext>(c: Context<E>, permissionId: string) => {
+/**
+ * The resources the request's user, or the API key or OAuth grant it authenticated with, reaches
+ * with the team permission in its team, or `null` when it doesn't hold the permission there.
+ */
+export const getRequestResourceScope = async <E extends AuthenticatedUserContext>(
+  c: Context<E>,
+  permissionId: string
+): Promise<ResourceScope | null> => {
   const user = c.var.user;
   const teamId = c.get("team")?.id;
   if (!user || !teamId) {
-    return false;
+    return null;
   }
 
-  return hasPrincipalPermission(requestPrincipal(c, user, teamId), teamId, permissionId);
+  return getPrincipalResourceScope(requestPrincipal(c, user, teamId), teamId, permissionId);
 };
 
 /**
- * The teams the request's credential reaches, each with its name and the team permissions the credential holds there,
- * as the team routes check them, or `undefined` when the request authenticated with neither an API key nor an OAuth
+ * Whether the request's user, or the API key or OAuth grant it authenticated with, holds the team
+ * permission in its team for `resource`, or, without one, for the whole team.
+ */
+export const hasRequestPermission = async <E extends AuthenticatedUserContext>(
+  c: Context<E>,
+  permissionId: string,
+  resource?: ScopedResource | null
+) => resourceScopeCovers(await getRequestResourceScope(c, permissionId), resource);
+
+/**
+ * The teams the request's credential reaches, each with its name, the team permissions the credential holds there
+ * and which of the team's resources it reaches with them, as the team routes check them, or `undefined` when the request authenticated with neither an API key nor an OAuth
  * access token: a signed-in user holds permissions per team, and such a request names no team. An API key lists
  * only its own team, an OAuth access token each team of its grant its user can still act in.
  */
@@ -58,21 +75,56 @@ export const listRequestTeams = async <E extends AuthenticatedUserContext>(c: Co
     (await listReachableTeamIds(c)).map(async (teamId) => {
       const [team, permissions] = await Promise.all([
         getTeam(teamId),
-        listPrincipalTeamPermissionIds(requestPrincipal(c, user, teamId), teamId),
+        listPrincipalTeamPermissionGrants(requestPrincipal(c, user, teamId), teamId),
       ]);
 
-      return { id: teamId, name: team.name, permissions: permissions.toSorted() };
+      return {
+        id: teamId,
+        name: team.name,
+        permissions: permissions.map(({ permissionId }) => permissionId).toSorted(),
+        // Stated for each kind of resource, also where the credential isn't limited
+        resourceScopes: credentialResourceScopes(permissions),
+      };
     })
   );
 };
 
 /**
- * Lets the request through when its user, or the API key or OAuth grant it authenticated with, holds the team permission.
+ * What a route does for a credential that holds its permission for some resources only.
+ * Without `resource`, only a credential that holds the permission
+ * for the whole team passes, so a route that was never taught about resource scopes can't leak past one.
+ */
+export type RequirePermissionOptions =
+  | {
+      /**
+       * Lets the request pass whatever the credential reaches, for a route that narrows what it returns
+       * or changes to `c.var.resourceScope` itself, as a list does.
+       */
+      resource?: "filtered";
+    }
+  | {
+      /**
+       * The route's own answer for a resource that doesn't exist. A credential gets it for a resource
+       * out of its reach as well, so it can't tell a resource it may not see from one that isn't there.
+       */
+      notFound: (c: Context) => Promise<Response> | Response;
+      /**
+       * Names the resource the request acts on, and the request passes when the credential's resource
+       * scope reaches it. `null` is for a resource that doesn't exist or that belongs to the whole team,
+       * which no resource scope reaches. `undefined` is for a request that names no resource: it needs
+       * the permission for the whole team, and is refused with `outside_resource_scope`.
+       */
+      resource: (c: Context) => Promise<ScopedResource | null | undefined> | ScopedResource | null | undefined;
+    };
+
+/**
+ * Lets the request through when its user, or the API key or OAuth grant it authenticated with, holds the team permission
+ * for what the request acts on, and sets `c.var.resourceScope` to the resources it reaches with it.
  * The operation's OpenAPI description gains the 403, which names the permission, and lists the permission on
  * its `httpBasic` and `jwt` security requirements, and on `oauth2` when an app can be granted it. A route that sets
  * its own `security` must do so before this middleware, since a later description replaces it.
  */
-export function requirePermission(permissionId: string) {
+export function requirePermission(permissionId: string, options: RequirePermissionOptions = {}) {
   const middleware = createMiddleware<AuthenticatedUserContext>(async (c, next) => {
     const user = c.var.user;
     if (!user) {
@@ -99,7 +151,8 @@ export function requirePermission(permissionId: string) {
       return c.json(actionFailure("Unauthorized"), 401);
     }
 
-    if (!(await hasRequestPermission(c, permissionId))) {
+    const resourceScope = await getRequestResourceScope(c, permissionId);
+    if (!resourceScope) {
       await audit(c, {
         action: "authorize",
         subsystem: "core.permissions",
@@ -118,6 +171,27 @@ export function requirePermission(permissionId: string) {
 
       return c.json(insufficientPermission(permissionId), 403);
     }
+
+    if (resourceScope.access === "selected" && options.resource !== "filtered") {
+      const resource = "notFound" in options ? await options.resource(c) : undefined;
+      if (!resourceScopeCovers(resourceScope, resource)) {
+        await audit(c, {
+          action: "authorize",
+          subsystem: "core.permissions",
+          outcome: "denied",
+          objectType: "core.permission",
+          objectId: permissionId,
+          teamId,
+          reasonCode: "outside_resource_scope",
+        });
+
+        // Only a request that names no resource is told why: for one that does, the refusal itself
+        // would say the resource exists
+        return "notFound" in options && resource !== undefined ? options.notFound(c) : c.json(outsideResourceScope(permissionId), 403);
+      }
+    }
+
+    c.set("resourceScope", resourceScope);
 
     await next();
   });

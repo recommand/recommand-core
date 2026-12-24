@@ -1,6 +1,7 @@
 import type { Team } from "@core/data/teams";
 import type { AuthenticatedUserContext } from "@core/lib/auth-middleware";
 import { LIST_TEAMS_TOOL } from "@core/lib/mcp/definitions";
+import type { ResourceScope } from "@core/lib/permissions";
 import type { Context } from "hono";
 import type { z } from "zod";
 
@@ -21,6 +22,11 @@ export type McpToolAnnotations =
  */
 export type McpToolContext = {
   request: Context<AuthenticatedUserContext>;
+  /**
+   * The resources each of the tool's permissions reaches for the call's credential, by permission id.
+   * The whole team for every one of them, unless the tool sets `resourceScoped`.
+   */
+  resourceScopes: Record<string, ResourceScope>;
   team: Team;
 };
 
@@ -40,6 +46,13 @@ export type McpTool<Input extends z.AnyZodObject = z.AnyZodObject> = {
    * tool that needs none, such as one searching the Peppol directory, which every member reaches.
    */
   permissions: string[];
+  /**
+   * Set by a tool that narrows what it reads or changes to `resourceScopes` itself, as it has to for a
+   * credential that holds a permission for some of the team's resources only.
+   * Without it, a call needs each permission for the whole team, so a tool that was never taught about
+   * resource scopes can't reach past one.
+   */
+  resourceScoped?: boolean;
   /** A short, human-readable name. */
   title: string;
 };
