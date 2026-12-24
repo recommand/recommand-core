@@ -123,7 +123,8 @@ export function NewTeamCancelButton() {
       }}
     >
       <AlertDialogTrigger render={cancelButton()} />
-      <AlertDialogContent>
+      {/* Wider than other confirmations, since it has three buttons */}
+      <AlertDialogContent className="data-[size=default]:sm:max-w-xl">
         <AlertDialogHeader>
           <AlertDialogTitle>{t`Stop setting up ${activeTeam.name}?`}</AlertDialogTitle>
           <AlertDialogDescription>

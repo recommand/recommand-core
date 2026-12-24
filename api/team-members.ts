@@ -6,7 +6,8 @@ import { LastTeamManagerError } from "@core/data/permissions";
 import { getMinimalTeamMembers, addTeamMember, removeTeamMember, getUserByEmail, isTeamMember } from "@core/data/team-members";
 import { requireTeamAccess } from "@core/lib/auth-middleware";
 import { withTranslation } from "@core/lib/translation-middleware";
-import { lastTeamManagerFailure, lastTeamManagerResponse, requirePermission } from "@core/lib/permissions/permission-middleware";
+import { listUserIdsWithTwoFactor } from "@core/data/two-factor";
+import { hasRequestPermission, lastTeamManagerFailure, lastTeamManagerResponse, requirePermission } from "@core/lib/permissions/permission-middleware";
 import { createUserForInvitation } from "@core/data/users";
 import { sendEmail } from "@core/lib/email";
 import { getEmailTemplate } from "@core/emails";
@@ -40,9 +41,14 @@ const _getTeamMembers = server.get(
     const t = c.get("t");
     try {
       const members = await getMinimalTeamMembers(c.get("team").id);
+      // Only whoever can require two-factor authentication sees who doesn't have it yet
+      const withTwoFactor = (await hasRequestPermission(c, "core.team.manage"))
+        ? await listUserIdsWithTwoFactor(members.map((member) => member.user.id))
+        : null;
+
       return c.json(
         actionSuccess({
-          members,
+          members: members.map((member) => ({ ...member, twoFactorEnabled: withTwoFactor && withTwoFactor.has(member.user.id) })),
         })
       );
     } catch (error) {

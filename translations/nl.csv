@@ -29,7 +29,7 @@ User not found,Gebruiker niet gevonden
 Unauthorized,Niet geautoriseerd
 Internal server error,Interne serverfout
 Team deleted successfully,Team succesvol verwijderd
-Incorrect password,Onjuist wachtwoord
+Incorrect password. If you just signed up\, first open the link in the email we sent you.,Onjuist wachtwoord. Heb je net een account aangemaakt? Open dan eerst de link in de e-mail die je van ons kreeg.
 Please confirm your email address before logging in,Bevestig je e-mailadres voordat je inlogt
 Account created successfully. Please check your email to confirm your account.,Account succesvol aangemaakt. Controleer je e-mail om je account te bevestigen.
 User already exists,Gebruiker bestaat al
@@ -238,9 +238,8 @@ Public signup is disabled. Ask an existing user to invite you to their team.,Ope
 Public signup is disabled. Ask an existing user to invite you.,Openbare registratie is uitgeschakeld. Vraag een bestaande gebruiker om je uit te nodigen.
 Log in,Inloggen
 Enter your email below to log in to your account.,Vul je e-mailadres in om in te loggen.
-Enter your email below to create your account.,Vul je e-mailadres in om je account aan te maken.
+Enter your email address. We send you a link to confirm it\, and you then choose a password or a passkey.,Vul je e-mailadres in. Je krijgt een link om het te bevestigen en kiest daarna een wachtwoord of een passkey.
 Create your account,Maak je account aan
-Email and password,E-mailadres en wachtwoord
 We send a confirmation link,We sturen je een bevestigingslink
 Getting started · {0} steps,Aan de slag · {0} stappen
 Confirming your email,Je e-mailadres wordt bevestigd
@@ -618,3 +617,157 @@ These could not be loaded.,Deze konden niet worden geladen.
 Choose again what the app has access to in each team,Kies opnieuw waar de app in elk team toegang toe heeft
 You can't see these in this team,Je kunt deze niet bekijken in dit team
 Not restricted by the {0} selection,Niet beperkt door de selectie van {0}
+1 code left to log in with when you lose your device,Nog 1 code over om in te loggen als je je apparaat kwijt bent
+1 member doesn't have it yet,1 lid heeft het nog niet ingesteld
+A code from your authenticator app\, or a recovery code.,Een code uit je authenticator-app of een herstelcode.
+Account security,Accountbeveiliging
+Add,Toevoegen
+Add app,App toevoegen
+Add authenticator app,Authenticator-app toevoegen
+Add passkey,Passkey toevoegen
+Added {0},Toegevoegd op {0}
+Authenticator app,Authenticator-app
+Authenticator app added,Authenticator-app toegevoegd
+Authenticator app not found,Authenticator-app niet gevonden
+Authenticator app removed,Authenticator-app verwijderd
+Authenticator apps,Authenticator-apps
+Back to log in,Terug naar inloggen
+Can't scan it? Enter this key in the app:,Lukt scannen niet? Voer deze sleutel in de app in:
+Code,Code
+Confirm that it's you with your fingerprint\, face\, device PIN or security key.,Bevestig met je vingerafdruk\, gezicht\, beveiligingssleutel of de pincode van je apparaat dat jij het bent.
+Continue with passkey,Doorgaan met passkey
+Copy key,Sleutel kopiëren
+Download,Downloaden
+Enter a code from an app on your phone or computer after your password,Vul na je wachtwoord ook een code in van een app op je telefoon of computer
+Enter one of the recovery codes you saved when you turned on two-factor authentication. Each code works once.,Voer een van de herstelcodes in die je hebt bewaard toen je tweefactorauthenticatie inschakelde. Elke code werkt één keer.
+Enter the 6-digit code your authenticator app shows.,Voer de 6-cijferige code in die je authenticator-app toont.
+Everyone in this team logs in with a second factor. Add a passkey or an authenticator app to continue.,Dit team is alleen toegankelijk met tweefactorauthenticatie. Voeg een passkey of authenticator-app toe om verder te gaan.
+Failed to copy the recovery codes,De herstelcodes konden niet worden gekopieerd
+Failed to load two-factor authentication,Tweefactorauthenticatie kon niet worden geladen
+Go to your account,Ga naar je account
+I saved these codes,Ik heb deze codes bewaard
+If this wasn't you\, change your password right away and contact support.,Was jij dit niet? Wijzig dan meteen je wachtwoord en neem contact op met support.
+Log in with passkey,Inloggen met passkey
+Log in with your fingerprint\, face\, device PIN or security key instead of your password.,Log in met je vingerafdruk\, gezicht\, beveiligingssleutel of de pincode van je apparaat\, in plaats van met je wachtwoord.
+Log in with your fingerprint\, face\, device PIN or security key\, without your password,Log zonder wachtwoord in met je vingerafdruk\, gezicht\, beveiligingssleutel of de pincode van je apparaat
+Make new codes,Nieuwe codes maken
+Make new recovery codes,Nieuwe herstelcodes maken
+Members can use this team with only their password again.,Leden hebben dan weer genoeg aan hun wachtwoord om dit team te gebruiken.
+Members need a passkey or an authenticator app to use this team,Leden hebben een passkey of authenticator-app nodig om dit team te gebruiken
+Members without it lose access to this team until they set it up\, and so do the apps they connected. API keys keep working.,Leden zonder tweefactorauthenticatie verliezen de toegang tot dit team totdat ze het instellen. Dat geldt ook voor de apps die ze hebben gekoppeld. API-sleutels blijven werken.
+Never used,Nooit gebruikt
+New recovery codes were made for your {0} account. The ones you had no longer work.,Er zijn nieuwe herstelcodes gemaakt voor je {0}-account. De codes die je had\, werken niet meer.
+New recovery codes,Nieuwe herstelcodes
+Off,Uit
+On,Aan
+Once you add a passkey or an authenticator app\, your password alone is no longer enough to log in.,Zodra je een passkey of authenticator-app toevoegt\, kun je niet meer inloggen met alleen je wachtwoord.
+Or go to another team:,Of ga naar een ander team:
+Our support team turned off two-factor authentication for your {0} account and signed you out everywhere. Log in with your password and set it up again.,Ons supportteam heeft tweefactorauthenticatie voor je {0}-account uitgeschakeld en je overal uitgelogd. Log in met je wachtwoord en stel het opnieuw in.
+Passkey,Passkey
+Passkey added,Passkey toegevoegd
+Passkey not found,Passkey niet gevonden
+Passkey removed,Passkey verwijderd
+Passkeys,Passkeys
+QR code for your authenticator app,QR-code voor je authenticator-app
+Recovery code,Herstelcode
+Recovery codes,Herstelcodes
+Recovery codes copied to clipboard,Herstelcodes gekopieerd naar klembord
+Remove authenticator app,Authenticator-app verwijderen
+Remove passkey,Passkey verwijderen
+Remove {0},{0} verwijderen
+Require it,Verplichten
+Require two-factor authentication,Tweefactorauthenticatie verplichten
+Requires two-factor authentication,Vereist tweefactorauthenticatie
+Save your recovery codes,Bewaar je herstelcodes
+Scan the QR code with your authenticator app\, then enter the code it shows.,Scan de QR-code met je authenticator-app en voer daarna de code in die de app toont.
+Set up two-factor authentication first,Stel eerst tweefactorauthenticatie in
+Set up two-factor authentication for your own account first.,Stel eerst tweefactorauthenticatie in voor je eigen account.
+Set up two-factor authentication under Account to connect apps to a team that requires it.,Stel onder Account tweefactorauthenticatie in om apps te koppelen aan een team dat dit verplicht.
+Stop requiring it,Niet meer verplichten
+Stop requiring two-factor authentication,Tweefactorauthenticatie niet meer verplichten
+The authenticator app "{0}" was added to your {1} account. Its codes can now be used as your second factor.,De authenticator-app "{0}" is toegevoegd aan je {1}-account. Je kunt de codes uit deze app nu gebruiken als tweede factor.
+The authenticator app "{0}" was removed from your {1} account. Its codes no longer work.,De authenticator-app "{0}" is verwijderd uit je {1}-account. De codes uit deze app werken niet meer.
+The passkey "{0}" was added to your {1} account. It can be used to log in without your password.,De passkey "{0}" is toegevoegd aan je {1}-account. Je kunt er zonder wachtwoord mee inloggen.
+The passkey "{0}" was removed from your {1} account and can no longer be used to log in.,De passkey "{0}" is verwijderd uit je {1}-account. Je kunt er niet meer mee inloggen.
+The passkey prompt was closed or took too long. Try again.,Het passkey-venster is gesloten of het duurde te lang. Probeer het opnieuw.
+This account needs a second factor to log in. Reload the page if it doesn't ask for one.,Om in te loggen op dit account heb je een tweede factor nodig. Word je daar niet om gevraagd? Laad dan de pagina opnieuw.
+This browser doesn't support passkeys,Deze browser ondersteunt geen passkeys
+This code is wrong or was already used,Deze code is onjuist of al gebruikt
+This code is wrong. Check that the clock of your device is right and try the next code.,Deze code is onjuist. Controleer of de klok van je apparaat goed staat en probeer de volgende code.
+This device already has a passkey for your account.,Dit apparaat heeft al een passkey voor je account.
+This passkey could not be verified,Deze passkey kon niet worden geverifieerd
+This passkey isn't registered here. Log in with your password instead.,Deze passkey is hier niet geregistreerd. Log in met je wachtwoord.
+This passkey was already added,Deze passkey is al toegevoegd
+This password is incorrect,Dit wachtwoord is onjuist
+This took too long. Log in again.,Dit duurde te lang. Log opnieuw in.
+This took too long. Try again.,Dit duurde te lang. Probeer het opnieuw.
+This turns off two-factor authentication: your password alone is enough to log in again\, and your recovery codes stop working.,Hiermee schakel je tweefactorauthenticatie uit. Je logt dan weer in met alleen je wachtwoord en je herstelcodes werken niet meer.
+To confirm that it's you.,Om te bevestigen dat jij het bent.
+To recognize it when you have several.,Om ze uit elkaar te houden als je er meerdere hebt.
+Too many attempts. Try again later\, or reset your password.,Te veel pogingen. Probeer het later opnieuw of stel je wachtwoord opnieuw in.
+Too many attempts. Try again later.,Te veel pogingen. Probeer het later opnieuw.
+Two-factor authentication,Tweefactorauthenticatie
+Two-factor authentication is no longer required,Tweefactorauthenticatie is niet meer verplicht
+Two-factor authentication is now required,Tweefactorauthenticatie is nu verplicht
+Two-factor authentication is off,Tweefactorauthenticatie is uitgeschakeld
+Two-factor authentication is on,Tweefactorauthenticatie is ingeschakeld
+Two-factor authentication was turned off for your {0} account. From now on your password is enough to log in.,Tweefactorauthenticatie is uitgeschakeld voor je {0}-account. Vanaf nu log je weer in met alleen je wachtwoord.
+Two-factor authentication was turned on for your {0} account. Logging in with your password now also asks for a second factor. Keep your recovery codes somewhere safe: they let you in when you lose your device.,Tweefactorauthenticatie is ingeschakeld voor je {0}-account. Als je inlogt met je wachtwoord\, vragen we voortaan ook een tweede factor. Bewaar je herstelcodes op een veilige plek: daarmee kun je inloggen als je je apparaat kwijt bent.
+Two-factor code,Tweefactorcode
+Use a passkey,Een passkey gebruiken
+Use a recovery code,Een herstelcode gebruiken
+Use a two-factor code instead,Liever een tweefactorcode gebruiken
+Use an app such as 1Password\, Google Authenticator or Microsoft Authenticator to get a code each time you log in.,Een app zoals 1Password\, Google Authenticator of Microsoft Authenticator toont een code die je invult als je inlogt.
+Use an authenticator app,Een authenticator-app gebruiken
+Use your password instead,Liever je wachtwoord gebruiken
+With one of these codes you can log in when you lose your device. Each code works once. Keep them somewhere safe\, such as a password manager: they are shown only now.,Met deze codes kun je inloggen als je je apparaat kwijt bent. Elke code werkt één keer. Bewaar ze op een veilige plek\, zoals een wachtwoordmanager: je krijgt ze maar één keer te zien.
+You can make new ones under Account.,Onder Account kun je nieuwe codes maken.
+You can no longer log in with {0}.,Je kunt niet meer inloggen met {0}.
+You get 10 new recovery codes. The ones you have now stop working.,Je krijgt 10 nieuwe herstelcodes. De codes die je nu hebt\, werken dan niet meer.
+You have 1 recovery code left,Je hebt nog 1 herstelcode over
+You have the maximum number of authenticator apps. Remove one first.,Je hebt het maximale aantal authenticator-apps bereikt. Verwijder er eerst een.
+You have the maximum number of passkeys. Remove one first.,Je hebt het maximale aantal passkeys bereikt. Verwijder er eerst een.
+You have {0} recovery codes left,Je hebt nog {0} herstelcodes over
+You lose access to {0} until you turn it on again\, because it is required there.,Tweefactorauthenticatie is verplicht voor {0}. Je hebt daar geen toegang meer totdat je het weer inschakelt.
+You receive this email because the security of your {0} account changed.,Je ontvangt deze e-mail omdat de beveiliging van je {0}-account is gewijzigd.
+Your browser or device can't use a passkey here.,Je browser of apparaat kan hier geen passkey gebruiken.
+{0} codes left to log in with when you lose your device,Nog {0} codes over om in te loggen als je je apparaat kwijt bent
+{0} members don't have it yet,{0} leden hebben het nog niet ingesteld
+{0} other teams,{0} andere teams
+{0} requires two-factor authentication,{0} vereist tweefactorauthenticatie
+2FA on,2FA aan
+2FA off,2FA uit
+Confirm that it's you first,Bevestig eerst dat jij het bent
+Create passkey,Passkey maken
+Create your passkey,Maak je passkey
+From now on you log in to {0} with a passkey\, without a password. Keep your recovery codes somewhere safe: you need one to log in when you lose your passkey.,Je logt voortaan zonder wachtwoord in bij {0}\, met een passkey. Bewaar je herstelcodes op een veilige plek: als je je passkey kwijt bent\, heb je er een nodig om in te loggen.
+If this wasn't you\, contact support right away.,Was jij dit niet? Neem dan meteen contact op met support.
+If you lose your passkey\, choose "Forgot your password?" on the login page to set a password\, then log in with that and one of these codes. Each code works once. Keep them somewhere safe: they are shown only now.,Ben je je passkey kwijt? Kies dan "Wachtwoord vergeten?" op de inlogpagina\, stel een wachtwoord in en log daarmee in\, samen met een van deze codes. Elke code werkt één keer. Bewaar ze op een veilige plek: je krijgt ze maar één keer te zien.
+Not set. You log in with a passkey.,Niet ingesteld. Je logt in met een passkey.
+Our support team removed the passkeys from your {0} account and signed you out everywhere. Choose "Forgot your password?" on the login page to get back in.,Ons supportteam heeft de passkeys van je {0}-account verwijderd en je overal uitgelogd. Kies "Wachtwoord vergeten?" op de inlogpagina om weer toegang te krijgen.
+Password set,Wachtwoord ingesteld
+Set password,Wachtwoord instellen
+This account already has a way to log in. Set a new password instead.,Je kunt al inloggen op dit account. Stel een nieuw wachtwoord in.
+This is the only way you log in. Add another passkey or set a password first.,Zonder deze passkey kun je niet meer inloggen. Voeg eerst een andere passkey toe of stel een wachtwoord in.
+This is the only way you log in. To remove it\, first add another passkey or set a password.,Zonder deze passkey kun je niet meer inloggen. Voeg een andere passkey toe of stel een wachtwoord in als je hem wilt verwijderen.
+This passkey could not be verified. Try again.,Deze passkey kon niet worden geverifieerd. Probeer het opnieuw.
+Use a passkey instead,Liever een passkey gebruiken
+Use a password instead,Liever een wachtwoord gebruiken
+Use at least 8 characters. When you log in with it\, you're also asked for your passkey or a two-factor code.,Gebruik minstens 8 tekens. Als je met je wachtwoord inlogt\, vragen we ook je passkey of een tweefactorcode.
+With your email address,Met je e-mailadres
+You already have a password. Change it instead.,Je hebt al een wachtwoord. Je kunt het wel wijzigen.
+You don't have a passkey,Je hebt geen passkey
+You log in with a passkey\, which counts as two factors: your device\, and your fingerprint\, face or PIN.,Je logt in met een passkey. Die telt als twee factoren: je apparaat\, en je vingerafdruk\, gezicht of pincode.
+You log in with a passkey,Je logt in met een passkey
+You log in with your email address and this password from now on.,Je logt voortaan in met je e-mailadres en dit wachtwoord.
+You log in with your fingerprint\, face\, device PIN or security key from now on. You don't need a password.,Daarmee log je voortaan in met je vingerafdruk\, gezicht\, beveiligingssleutel of de pincode van je apparaat. Een wachtwoord heb je niet nodig.
+You'll be asked for your passkey\, to confirm that it's you.,Je bevestigt straks met je passkey dat jij het bent.
+Your account has no password,Je account heeft geen wachtwoord
+Your passkeys were removed,Je passkeys zijn verwijderd
+Add a passkey first,Voeg eerst een passkey toe
+Password removed,Wachtwoord verwijderd
+Remove password,Wachtwoord verwijderen
+The password was removed from your {0} account. From now on you log in with a passkey. Keep your recovery codes somewhere safe: you need one when you lose your passkey.,Het wachtwoord van je {0}-account is verwijderd. Je logt voortaan in met een passkey. Bewaar je herstelcodes op een veilige plek: je hebt er een nodig als je je passkey kwijt bent.
+After this you log in with your passkey only. If you lose it\, you need both access to your email and one of your recovery codes to get back in.,Je logt dan alleen nog in met je passkey. Raak je die kwijt\, dan heb je zowel toegang tot je e-mail als een van je herstelcodes nodig om weer in te loggen.
+If this wasn't you\, remove "{0}" from your account right away\, change your password and contact support.,Was jij dit niet? Verwijder "{0}" dan meteen uit je account\, wijzig je wachtwoord en neem contact op met support.
+If this wasn't you\, remove "{0}" from your account right away and contact support.,Was jij dit niet? Verwijder "{0}" dan meteen uit je account en neem contact op met support.

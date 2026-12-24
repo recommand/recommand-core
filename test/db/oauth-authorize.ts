@@ -25,7 +25,7 @@ registerResourceScopeType({
 
 const app = new Hono<AuthenticatedUserContext>();
 app.get("/login/:userId", async (c) => {
-  await createSession(c, { id: c.req.param("userId"), isAdmin: false });
+  await createSession(c, { id: c.req.param("userId"), isAdmin: false }, "password");
 
   return c.json({ ok: true });
 });
@@ -130,8 +130,8 @@ describe("showing the consent screen", () => {
       redirectHost: "app.example.com",
     });
     expect(body.consent.teams.toSorted((a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name))).toEqual([
-      { id: "one", name: "One", permissionIds: ["core.rules.read", "core.rules.write"], resourceScopeTypes: [] },
-      { id: "three", name: "Three", permissionIds: ["core.rules.read"], resourceScopeTypes: [] },
+      { id: "one", lacksTwoFactor: false, name: "One", permissionIds: ["core.rules.read", "core.rules.write"], resourceScopeTypes: [] },
+      { id: "three", lacksTwoFactor: false, name: "Three", permissionIds: ["core.rules.read"], resourceScopeTypes: [] },
     ]);
     expect((await show(request, "admin")).body.consent.teams).toEqual([]);
   });
@@ -301,8 +301,8 @@ describe("limiting the app to some of a team's resources", () => {
       ["test.things", "test.thing"],
     ]);
     expect(consent.teams.toSorted((a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name))).toEqual([
-      { id: "one", name: "One", permissionIds: ["core.rules.read", "test.things"], resourceScopeTypes: [{ id: "test.thing", name: "Things" }] },
-      { id: "three", name: "Three", permissionIds: ["core.rules.read"], resourceScopeTypes: [] },
+      { id: "one", lacksTwoFactor: false, name: "One", permissionIds: ["core.rules.read", "test.things"], resourceScopeTypes: [{ id: "test.thing", name: "Things" }] },
+      { id: "three", lacksTwoFactor: false, name: "Three", permissionIds: ["core.rules.read"], resourceScopeTypes: [] },
     ]);
     // Not asked for, so there is nothing to limit
     expect((await show()).body.consent.teams.every((team: any) => team.resourceScopeTypes.length === 0)).toBe(true);

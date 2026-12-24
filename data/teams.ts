@@ -112,7 +112,7 @@ export async function isMember(userId: string, teamId: string) {
 
 export async function updateTeam(
   teamId: string,
-  updates: Partial<Pick<typeof teams.$inferInsert, 'name' | 'teamDescription' | 'logoUrl' | 'language'>>
+  updates: Partial<Pick<typeof teams.$inferInsert, 'name' | 'teamDescription' | 'logoUrl' | 'language' | 'requireTwoFactor'>>
 ) {
   if (updates.language !== undefined) {
     const language = await toSupportedLanguage(updates.language);

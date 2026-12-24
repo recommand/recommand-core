@@ -7,6 +7,7 @@ import { actionFailure } from "@recommand/lib/utils";
 import { z } from "zod";
 import "zod-openapi/extend";
 import { getTeam, isMember, type Team } from "@core/data/teams";
+import { lacksRequiredTwoFactor } from "@core/data/two-factor";
 import { describeErrorResponse, insufficientPermission, insufficientPermissionBody, openEnum } from "@core/lib/api-docs";
 import { audit } from "@core/lib/audit";
 import type { RequestGrant } from "@core/lib/oauth/bearer";
@@ -24,6 +25,8 @@ export type AuthenticatedUserContext = {
     teamId: string | null;
     apiKey: {
       id: string;
+      // Issued for a team's signed assertion, so it says nothing about its user beyond that team
+      isClientAssertion: boolean;
       teamId: string;
     } | null;
     authenticationMethod: AuthenticationMethod;
@@ -57,6 +60,8 @@ export const unauthorizedResponse = describeErrorResponse(401, "Unauthorized");
 export type AuthOptions = {
   /** An OAuth access token passes too: for a route that only answers about the credential itself, or reads the same for every team, so needs neither a team nor a permission. */
   allowOAuthToken?: boolean;
+  /** The browser session of a user who still has to choose a password or passkey passes too: only for making that choice. */
+  allowBeforeLoginChoice?: boolean;
   /** Only a signed-in browser session passes, not an API key: for what a user manages about their own account. */
   browserSessionOnly?: boolean;
   extensions?: SessionVerificationExtension[];
@@ -65,7 +70,7 @@ export type AuthOptions = {
 export function requireAuth(options: AuthOptions = {}) {
   const middleware = createMiddleware<AuthenticatedUserContext>(async (c, next) => {
     // Verify user's session
-    const session = await verifySession(c, options.extensions);
+    const session = await verifySession(c, options.extensions, { allowBeforeLoginChoice: options.allowBeforeLoginChoice });
     // Fetch user data
     if (!session?.userId) {
       await audit(c, {
@@ -265,7 +270,11 @@ const teamHeaderDescription = {
   },
 } satisfies DescribeRouteOptions;
 
-export type TeamAccessDenialReason = "not_in_grant" | "not_team_member" | "team_id_mismatch" | "unauthenticated";
+/** Refuses a member without two-factor authentication in a team that requires it, with a code clients can act on. */
+export const refuseMissingTwoFactor = (c: Context) =>
+  c.json({ ...actionFailure("This team requires two-factor authentication. Set it up in your account first."), code: "two_factor_required" as const }, 403);
+
+export type TeamAccessDenialReason = "not_in_grant" | "not_team_member" | "team_id_mismatch" | "two_factor_required" | "unauthenticated";
 
 export type TeamAccess = { allowed: true } | { allowed: false; reason: TeamAccessDenialReason };
 
@@ -275,6 +284,10 @@ export type TeamAccess = { allowed: true } | { allowed: false; reason: TeamAcces
  * admin access. A credential bound to a team (an API key or an integration
  * token) reaches only that team, any other session only the teams its user is a
  * member of. Admins reach every team.
+ *
+ * In a team that requires two-factor authentication, a user needs it to act there
+ * themselves or through an app they connected, admins too. A team's own credentials,
+ * such as its API keys, don't: nobody signs in with them.
  */
 export const checkTeamAccess = async (c: Context, teamId: string): Promise<TeamAccess> => {
   const user: { id: string | null; isAdmin: boolean } | null = c.get("user");
@@ -285,23 +298,30 @@ export const checkTeamAccess = async (c: Context, teamId: string): Promise<TeamA
     }
 
     // A team is part of the grant when the grant holds a permission there
-    return (grant.permissionGrantsByTeam.get(teamId) ?? []).length > 0 ? { allowed: true } : { allowed: false, reason: "not_in_grant" };
-  }
+    if ((grant.permissionGrantsByTeam.get(teamId) ?? []).length === 0) {
+      return { allowed: false, reason: "not_in_grant" };
+    }
 
-  if (user?.isAdmin) {
-    return { allowed: true };
+    // Without a client, the team's own key asked for the token, rather than a member who signed in
+    return grant.clientId && (await lacksRequiredTwoFactor(user.id, teamId))
+      ? { allowed: false, reason: "two_factor_required" }
+      : { allowed: true };
   }
 
   const credentialTeamId: string | null = c.get("teamId");
   if (credentialTeamId) {
-    return credentialTeamId === teamId ? { allowed: true } : { allowed: false, reason: "team_id_mismatch" };
+    return user?.isAdmin || credentialTeamId === teamId ? { allowed: true } : { allowed: false, reason: "team_id_mismatch" };
   }
 
   if (!user?.id) {
     return { allowed: false, reason: "unauthenticated" };
   }
 
-  return (await isMember(user.id, teamId)) ? { allowed: true } : { allowed: false, reason: "not_team_member" };
+  if (!user.isAdmin && !(await isMember(user.id, teamId))) {
+    return { allowed: false, reason: "not_team_member" };
+  }
+
+  return (await lacksRequiredTwoFactor(user.id, teamId)) ? { allowed: false, reason: "two_factor_required" } : { allowed: true };
 };
 
 /**
@@ -387,6 +407,10 @@ export function requireTeamAccess(options: TeamAccessOptions = {}) {
           ...(access.reason !== "unauthenticated" && !grant ? { teamId: credentialTeamId ?? teamId } : {}),
           reasonCode: access.reason,
         });
+        if (access.reason === "two_factor_required") {
+          return refuseMissingTwoFactor(c);
+        }
+
         // A team the header names outside the grant answers as one that doesn't exist
         if (grant && teamId === headerTeamId && !namedTeamId) {
           return c.json(actionFailure("Team not found"), 404);

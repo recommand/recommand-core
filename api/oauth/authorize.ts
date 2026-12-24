@@ -3,6 +3,7 @@ import { findClient } from "@core/data/oauth-clients";
 import { findInvalidConsentResourceScope } from "@core/data/oauth-grants";
 import { listExplicitGlobalPermissionIds, listMemberTeamPermissionIds } from "@core/data/permissions";
 import { getUserTeams } from "@core/data/teams";
+import { hasTwoFactor, lacksRequiredTwoFactor } from "@core/data/two-factor";
 import { describeErrorResponse, describeSuccessResponse, describeValidationErrorResponse, permissionScopeSchema } from "@core/lib/api-docs";
 import { audit } from "@core/lib/audit";
 import type { AuthenticatedUserContext } from "@core/lib/auth-middleware";
@@ -79,6 +80,9 @@ const consentTeamSchema = z
   .object({
     id: z.string(),
     name: z.string(),
+    lacksTwoFactor: z.boolean().openapi({
+      description: "Whether the team requires two-factor authentication and the user doesn't have it, so nothing can be granted there yet.",
+    }),
     permissionIds: z.array(z.string()).openapi({ description: "The requested permissions the user holds in this team." }),
     resourceScopeTypes: z.array(consentResourceScopeTypeSchema).openapi({
       description: "The kinds of resource the user can limit the app to in this team.",
@@ -138,14 +142,18 @@ const listTeamChoices = async (userId: string, teamPermissionIds: string[]) => {
   }
 
   const teams = await getUserTeams(userId);
+  const userHasTwoFactor = await hasTwoFactor(userId);
 
   return Promise.all(
     teams.map(async (team) => {
-      const held = new Set(await listMemberTeamPermissionIds(userId, team.id));
+      // An app they connect can't do more in the team than they can themselves
+      const lacksTwoFactor = team.requireTwoFactor && !userHasTwoFactor;
+      const held = new Set(lacksTwoFactor ? [] : await listMemberTeamPermissionIds(userId, team.id));
       const permissionIds = teamPermissionIds.filter((permissionId) => held.has(permissionId));
 
       return {
         id: team.id,
+        lacksTwoFactor,
         name: team.name,
         permissionIds,
         // What one of these permissions can be limited to, where the user can see the resources to pick from
@@ -297,9 +305,14 @@ const _getAuthorizationResources = server.get(
   zodValidator("query", z.object({ resourceType: z.string().min(1), teamId: z.string().min(1) })),
   async (c) => {
     const { resourceType, teamId } = c.req.valid("query");
+    const userId = c.get("user").id;
     const type = getResourceScopeType(resourceType);
     // As a member, as the consent grants: an admin's consent carries no admin access
-    if (!type || !(await listMemberTeamPermissionIds(c.get("user").id, teamId)).includes(type.readPermissionId)) {
+    if (
+      !type ||
+      !(await listMemberTeamPermissionIds(userId, teamId)).includes(type.readPermissionId) ||
+      (await lacksRequiredTwoFactor(userId, teamId))
+    ) {
       return c.json(actionFailure({ request: [c.get("t")`You can't see these in this team`] }), 403);
     }
 

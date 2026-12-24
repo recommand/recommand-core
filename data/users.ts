@@ -3,9 +3,10 @@ import bcrypt from "bcrypt";
 import { verifySession } from "../lib/session";
 import { users } from "../db/schema";
 import { eq, getTableColumns } from "drizzle-orm";
+import { isClientAssertionKey } from "../lib/oauth/client-assertion-key";
 import type { Context } from "@recommand/lib/api";
 import { teamMembers, teams } from "@core/db/schema";
-import { randomBytes } from "crypto";
+import { createHash } from "node:crypto";
 
 export type UserWithoutPassword = Omit<typeof users.$inferSelect, "passwordHash" | "resetToken" | "resetTokenExpires" | "emailVerificationToken" | "emailVerificationExpires">;
 
@@ -26,14 +27,15 @@ export const getUsers = async (): Promise<UserWithoutPassword[]> => {
 };
 
 export const getCurrentUser = async (c: Context) => {
-  // Verify user's session
-  const session = await verifySession(c);
+  // Verify user's session. The choice of how to log in starts with this data, so it's there before it
+  const session = await verifySession(c, [], { allowBeforeLoginChoice: true });
   // Fetch user data
   if (!session?.userId) {
     return null;
   }
   const userId = session.userId;
-  const { passwordHash: password, ...rest } = getTableColumns(users); // exclude "password" column
+  // Never the secrets: with the token of a password reset, whoever holds a session or an API key could take over the account
+  const { emailVerificationExpires, emailVerificationToken, passwordHash, resetToken, resetTokenExpires, ...rest } = getTableColumns(users);
   
   const data = await db
     .select({
@@ -50,8 +52,11 @@ export const getCurrentUser = async (c: Context) => {
   }
 
   // Transform the data to group teams under the user
-  const user = data[0];
-  const userTeams = data.map(row => row.teams).filter(Boolean);
+  // As the credential acts, which may not carry the user's admin access
+  const user = { ...data[0], isAdmin: session.isAdmin };
+  // A key issued for a team's signed assertion says nothing about the user's other teams
+  const onlyTeamId = session.apiKey && isClientAssertionKey(session.apiKey) ? session.apiKey.teamId : null;
+  const userTeams = data.map(row => row.teams).filter((team) => !!team && (!onlyTeamId || team.id === onlyTeamId));
 
   // If user is admin, fetch all teams and mark membership
   if (user.isAdmin) {
@@ -81,9 +86,9 @@ export const getCurrentUser = async (c: Context) => {
   } as UserWithoutPassword & { teams: (typeof teams.$inferSelect & { isMember: boolean })[] };
 };
 
+/** Creates a user without a password: they choose how to log in once their email address is confirmed. */
 export const createUser = async (userInfo: {
   email: string;
-  password: string;
   language?: string;
 }) => {
   const normalizedEmail = normalizeEmail(userInfo.email);
@@ -99,13 +104,10 @@ export const createUser = async (userInfo: {
   }
 
   // Create user
-  const hashedPassword = await bcrypt.hash(userInfo.password, 10);
-
   const [user] = await db
     .insert(users)
     .values({
       email: normalizedEmail,
-      passwordHash: hashedPassword,
       ...(userInfo.language && { language: userInfo.language }),
     })
     .returning({ id: users.id, isAdmin: users.isAdmin });
@@ -128,20 +130,35 @@ export const createUserForInvitation = async (email: string) => {
     return existingUsers[0];
   }
 
-  // Create user with temporary password (they'll need to reset it)
-  const tempPassword = randomBytes(32).toString('hex');
-  const hashedPassword = await bcrypt.hash(tempPassword, 10);
-
+  // Without a password: the invitation lets them choose one, or a passkey
   const [user] = await db
     .insert(users)
     .values({
       email: normalizedEmail,
-      passwordHash: hashedPassword,
       emailVerified: false,
     })
     .returning();
 
   return user;
+};
+
+/** An opaque value that changes whenever the user's password does, for code that has no business with the hash itself. */
+export const findPasswordFingerprint = async (email: string): Promise<string | null> => {
+  const [user] = await db.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.email, normalizeEmail(email))).limit(1);
+
+  return user?.passwordHash ? createHash("sha256").update(user.passwordHash).digest("base64url") : null;
+};
+
+export const hasPassword = async (userId: string): Promise<boolean> => {
+  const [user] = await db.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, userId)).limit(1);
+
+  return !!user?.passwordHash;
+};
+
+export const isUserPassword = async (userId: string, password: string): Promise<boolean> => {
+  const [user] = await db.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, userId)).limit(1);
+
+  return !!user?.passwordHash && bcrypt.compare(password, user.passwordHash);
 };
 
 export const checkBasicAuth = async (username: string, password: string) => {
@@ -165,7 +182,7 @@ export const checkBasicAuth = async (username: string, password: string) => {
     }
   }
 
-  const passwordMatch = await bcrypt.compare(password, user[0].password);
+  const passwordMatch = !!user[0].password && (await bcrypt.compare(password, user[0].password));
   if (!passwordMatch) {
     return {
       user: null,

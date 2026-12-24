@@ -87,7 +87,7 @@ I agree to the,Ich stimme den
 If an account with that email exists and is not verified\, a confirmation email has been sent.,Wenn ein Konto mit dieser E-Mail-Adresse vorhanden und noch nicht verifiziert ist, wurde eine Bestätigungs-E-Mail gesendet.
 If you didn't create an account\, you can safely ignore this email.,Wenn Sie kein Konto erstellt haben, können Sie diese E-Mail ignorieren.
 If you didn't request this\, you can safely ignore this email.,Wenn Sie dies nicht angefordert haben, können Sie diese E-Mail ignorieren.
-Incorrect password,Falsches Passwort
+Incorrect password. If you just signed up\, first open the link in the email we sent you.,Falsches Passwort. Wenn Sie sich gerade erst registriert haben\, öffnen Sie zuerst den Link in der E-Mail\, die wir Ihnen gesendet haben.
 Internal server error,Interner Serverfehler
 Invalid confirmation link,Ungültiger Bestätigungslink
 Invalid file type. Allowed: PNG\, JPEG\, WebP\, SVG,Ungültiger Dateityp. Zulässig sind: PNG, JPEG, WebP und SVG
@@ -238,9 +238,8 @@ Türkçe,Türkisch
 日本語,Japanisch
 Log in,Anmelden
 Enter your email below to log in to your account.,Geben Sie unten Ihre E-Mail-Adresse ein, um sich bei Ihrem Konto anzumelden.
-Enter your email below to create your account.,Geben Sie unten Ihre E-Mail-Adresse ein, um Ihr Konto zu erstellen.
+Enter your email address. We send you a link to confirm it\, and you then choose a password or a passkey.,Geben Sie Ihre E-Mail-Adresse ein. Sie erhalten einen Link zur Bestätigung und wählen danach ein Passwort oder einen Passkey.
 Create your account,Konto erstellen
-Email and password,E-Mail-Adresse und Passwort
 We send a confirmation link,Wir senden einen Bestätigungslink
 Getting started · {0} steps,Erste Schritte · {0} Schritte
 Confirming your email,Ihre E-Mail-Adresse wird bestätigt
@@ -618,3 +617,157 @@ These could not be loaded.,Diese konnten nicht geladen werden.
 Choose again what the app has access to in each team,Wählen Sie erneut aus\, worauf die App in jedem Team zugreifen darf
 You can't see these in this team,Sie können diese in diesem Team nicht einsehen
 Not restricted by the {0} selection,Nicht durch die Auswahl für {0} eingeschränkt
+1 code left to log in with when you lose your device,Noch 1 Code übrig\, um sich anzumelden\, wenn Sie Ihr Gerät verloren haben
+1 member doesn't have it yet,1 Mitglied hat sie noch nicht eingerichtet
+A code from your authenticator app\, or a recovery code.,Ein Code aus Ihrer Authenticator-App oder ein Wiederherstellungscode.
+Account security,Kontosicherheit
+Add,Hinzufügen
+Add app,App hinzufügen
+Add authenticator app,Authenticator-App hinzufügen
+Add passkey,Passkey hinzufügen
+Added {0},Hinzugefügt am {0}
+Authenticator app,Authenticator-App
+Authenticator app added,Authenticator-App hinzugefügt
+Authenticator app not found,Authenticator-App nicht gefunden
+Authenticator app removed,Authenticator-App entfernt
+Authenticator apps,Authenticator-Apps
+Back to log in,Zurück zur Anmeldung
+Can't scan it? Enter this key in the app:,Scannen nicht möglich? Geben Sie diesen Schlüssel in der App ein:
+Code,Code
+Confirm that it's you with your fingerprint\, face\, device PIN or security key.,Bestätigen Sie mit Fingerabdruck\, Gesicht\, Geräte-PIN oder Sicherheitsschlüssel\, dass Sie es sind.
+Continue with passkey,Mit Passkey fortfahren
+Copy key,Schlüssel kopieren
+Download,Herunterladen
+Enter a code from an app on your phone or computer after your password,Geben Sie nach Ihrem Passwort zusätzlich einen Code aus einer App auf Ihrem Smartphone oder Computer ein
+Enter one of the recovery codes you saved when you turned on two-factor authentication. Each code works once.,Geben Sie einen der Wiederherstellungscodes ein\, die Sie beim Aktivieren der Zwei-Faktor-Authentifizierung gespeichert haben. Jeder Code funktioniert einmal.
+Enter the 6-digit code your authenticator app shows.,Geben Sie den 6-stelligen Code ein\, den Ihre Authenticator-App anzeigt.
+Everyone in this team logs in with a second factor. Add a passkey or an authenticator app to continue.,In diesem Team melden sich alle mit einem zweiten Faktor an. Fügen Sie einen Passkey oder eine Authenticator-App hinzu\, um fortzufahren.
+Failed to copy the recovery codes,Die Wiederherstellungscodes konnten nicht kopiert werden
+Failed to load two-factor authentication,Die Zwei-Faktor-Authentifizierung konnte nicht geladen werden
+Go to your account,Zu Ihrem Konto
+I saved these codes,Ich habe diese Codes gespeichert
+If this wasn't you\, change your password right away and contact support.,Wenn Sie das nicht waren\, ändern Sie sofort Ihr Passwort und wenden Sie sich an den Support.
+Log in with passkey,Mit Passkey anmelden
+Log in with your fingerprint\, face\, device PIN or security key instead of your password.,Melden Sie sich mit Fingerabdruck\, Gesicht\, Geräte-PIN oder Sicherheitsschlüssel statt mit Ihrem Passwort an.
+Log in with your fingerprint\, face\, device PIN or security key\, without your password,Melden Sie sich ohne Passwort an: mit Fingerabdruck\, Gesicht\, Geräte-PIN oder Sicherheitsschlüssel
+Make new codes,Neue Codes erstellen
+Make new recovery codes,Neue Wiederherstellungscodes erstellen
+Members can use this team with only their password again.,Mitglieder benötigen dann wieder nur ihr Passwort\, um dieses Team zu nutzen.
+Members need a passkey or an authenticator app to use this team,Mitglieder benötigen einen Passkey oder eine Authenticator-App\, um dieses Team zu nutzen
+Members without it lose access to this team until they set it up\, and so do the apps they connected. API keys keep working.,Mitglieder ohne Zwei-Faktor-Authentifizierung verlieren den Zugriff auf dieses Team\, bis sie sie einrichten. Das gilt auch für die Apps\, die sie verbunden haben. API-Schlüssel funktionieren weiterhin.
+Never used,Noch nie verwendet
+New recovery codes were made for your {0} account. The ones you had no longer work.,Für Ihr {0}-Konto wurden neue Wiederherstellungscodes erstellt. Ihre bisherigen funktionieren nicht mehr.
+New recovery codes,Neue Wiederherstellungscodes
+Off,Aus
+On,Ein
+Once you add a passkey or an authenticator app\, your password alone is no longer enough to log in.,Sobald Sie einen Passkey oder eine Authenticator-App hinzufügen\, reicht Ihr Passwort allein nicht mehr zum Anmelden aus.
+Or go to another team:,Oder wechseln Sie zu einem anderen Team:
+Our support team turned off two-factor authentication for your {0} account and signed you out everywhere. Log in with your password and set it up again.,Unser Support-Team hat die Zwei-Faktor-Authentifizierung für Ihr {0}-Konto deaktiviert und Sie überall abgemeldet. Melden Sie sich mit Ihrem Passwort an und richten Sie sie erneut ein.
+Passkey,Passkey
+Passkey added,Passkey hinzugefügt
+Passkey not found,Passkey nicht gefunden
+Passkey removed,Passkey entfernt
+Passkeys,Passkeys
+QR code for your authenticator app,QR-Code für Ihre Authenticator-App
+Recovery code,Wiederherstellungscode
+Recovery codes,Wiederherstellungscodes
+Recovery codes copied to clipboard,Wiederherstellungscodes in die Zwischenablage kopiert
+Remove authenticator app,Authenticator-App entfernen
+Remove passkey,Passkey entfernen
+Remove {0},{0} entfernen
+Require it,Vorschreiben
+Require two-factor authentication,Zwei-Faktor-Authentifizierung vorschreiben
+Requires two-factor authentication,Erfordert Zwei-Faktor-Authentifizierung
+Save your recovery codes,Speichern Sie Ihre Wiederherstellungscodes
+Scan the QR code with your authenticator app\, then enter the code it shows.,Scannen Sie den QR-Code mit Ihrer Authenticator-App und geben Sie dann den angezeigten Code ein.
+Set up two-factor authentication first,Richten Sie zuerst die Zwei-Faktor-Authentifizierung ein
+Set up two-factor authentication for your own account first.,Richten Sie zuerst die Zwei-Faktor-Authentifizierung für Ihr eigenes Konto ein.
+Set up two-factor authentication under Account to connect apps to a team that requires it.,Richten Sie unter Konto die Zwei-Faktor-Authentifizierung ein\, um Apps mit einem Team zu verbinden\, das sie vorschreibt.
+Stop requiring it,Nicht mehr vorschreiben
+Stop requiring two-factor authentication,Zwei-Faktor-Authentifizierung nicht mehr vorschreiben
+The authenticator app "{0}" was added to your {1} account. Its codes can now be used as your second factor.,Die Authenticator-App "{0}" wurde Ihrem {1}-Konto hinzugefügt. Sie können die Codes dieser App jetzt als zweiten Faktor verwenden.
+The authenticator app "{0}" was removed from your {1} account. Its codes no longer work.,Die Authenticator-App "{0}" wurde aus Ihrem {1}-Konto entfernt. Die Codes dieser App funktionieren nicht mehr.
+The passkey "{0}" was added to your {1} account. It can be used to log in without your password.,Der Passkey "{0}" wurde Ihrem {1}-Konto hinzugefügt. Sie können sich damit ohne Passwort anmelden.
+The passkey "{0}" was removed from your {1} account and can no longer be used to log in.,Der Passkey "{0}" wurde aus Ihrem {1}-Konto entfernt und kann nicht mehr zum Anmelden verwendet werden.
+The passkey prompt was closed or took too long. Try again.,Die Passkey-Abfrage wurde geschlossen oder hat zu lange gedauert. Versuchen Sie es erneut.
+This account needs a second factor to log in. Reload the page if it doesn't ask for one.,Für dieses Konto ist zum Anmelden ein zweiter Faktor erforderlich. Laden Sie die Seite neu\, wenn er nicht abgefragt wird.
+This browser doesn't support passkeys,Dieser Browser unterstützt keine Passkeys
+This code is wrong or was already used,Dieser Code ist falsch oder wurde bereits verwendet
+This code is wrong. Check that the clock of your device is right and try the next code.,Dieser Code ist falsch. Prüfen Sie\, ob die Uhr Ihres Geräts richtig geht\, und versuchen Sie es mit dem nächsten Code.
+This device already has a passkey for your account.,Dieses Gerät hat bereits einen Passkey für Ihr Konto.
+This passkey could not be verified,Dieser Passkey konnte nicht überprüft werden
+This passkey isn't registered here. Log in with your password instead.,Dieser Passkey ist hier nicht registriert. Melden Sie sich stattdessen mit Ihrem Passwort an.
+This passkey was already added,Dieser Passkey wurde bereits hinzugefügt
+This password is incorrect,Dieses Passwort ist falsch
+This took too long. Log in again.,Das hat zu lange gedauert. Melden Sie sich erneut an.
+This took too long. Try again.,Das hat zu lange gedauert. Versuchen Sie es erneut.
+This turns off two-factor authentication: your password alone is enough to log in again\, and your recovery codes stop working.,Damit wird die Zwei-Faktor-Authentifizierung deaktiviert: Ihr Passwort allein reicht wieder zum Anmelden aus\, und Ihre Wiederherstellungscodes funktionieren nicht mehr.
+To confirm that it's you.,Zur Bestätigung\, dass Sie es sind.
+To recognize it when you have several.,Zur Unterscheidung\, wenn Sie mehrere haben.
+Too many attempts. Try again later\, or reset your password.,Zu viele Versuche. Versuchen Sie es später erneut\, oder setzen Sie Ihr Passwort zurück.
+Too many attempts. Try again later.,Zu viele Versuche. Versuchen Sie es später erneut.
+Two-factor authentication,Zwei-Faktor-Authentifizierung
+Two-factor authentication is no longer required,Die Zwei-Faktor-Authentifizierung ist nicht mehr vorgeschrieben
+Two-factor authentication is now required,Die Zwei-Faktor-Authentifizierung ist jetzt vorgeschrieben
+Two-factor authentication is off,Die Zwei-Faktor-Authentifizierung ist deaktiviert
+Two-factor authentication is on,Die Zwei-Faktor-Authentifizierung ist aktiviert
+Two-factor authentication was turned off for your {0} account. From now on your password is enough to log in.,Die Zwei-Faktor-Authentifizierung wurde für Ihr {0}-Konto deaktiviert. Ab jetzt reicht Ihr Passwort zum Anmelden aus.
+Two-factor authentication was turned on for your {0} account. Logging in with your password now also asks for a second factor. Keep your recovery codes somewhere safe: they let you in when you lose your device.,Die Zwei-Faktor-Authentifizierung wurde für Ihr {0}-Konto aktiviert. Bei der Anmeldung mit Ihrem Passwort wird jetzt auch ein zweiter Faktor abgefragt. Bewahren Sie Ihre Wiederherstellungscodes sicher auf: Damit können Sie sich anmelden\, wenn Sie Ihr Gerät verlieren.
+Two-factor code,Zwei-Faktor-Code
+Use a passkey,Passkey verwenden
+Use a recovery code,Wiederherstellungscode verwenden
+Use a two-factor code instead,Stattdessen einen Zwei-Faktor-Code verwenden
+Use an app such as 1Password\, Google Authenticator or Microsoft Authenticator to get a code each time you log in.,Eine App wie 1Password\, Google Authenticator oder Microsoft Authenticator zeigt Ihnen einen Code an\, den Sie beim Anmelden eingeben.
+Use an authenticator app,Authenticator-App verwenden
+Use your password instead,Stattdessen Ihr Passwort verwenden
+With one of these codes you can log in when you lose your device. Each code works once. Keep them somewhere safe\, such as a password manager: they are shown only now.,Mit diesen Codes können Sie sich anmelden\, wenn Sie Ihr Gerät verloren haben. Jeder Code funktioniert einmal. Bewahren Sie sie sicher auf\, zum Beispiel in einem Passwortmanager: Sie werden nur einmal angezeigt.
+You can make new ones under Account.,Unter Konto können Sie neue erstellen.
+You can no longer log in with {0}.,Sie können sich dann nicht mehr mit {0} anmelden.
+You get 10 new recovery codes. The ones you have now stop working.,Sie erhalten 10 neue Wiederherstellungscodes. Ihre bisherigen Codes funktionieren dann nicht mehr.
+You have 1 recovery code left,Sie haben noch 1 Wiederherstellungscode
+You have the maximum number of authenticator apps. Remove one first.,Sie haben die maximale Anzahl an Authenticator-Apps erreicht. Entfernen Sie zuerst eine.
+You have the maximum number of passkeys. Remove one first.,Sie haben die maximale Anzahl an Passkeys erreicht. Entfernen Sie zuerst einen.
+You have {0} recovery codes left,Sie haben noch {0} Wiederherstellungscodes
+You lose access to {0} until you turn it on again\, because it is required there.,Für {0} ist die Zwei-Faktor-Authentifizierung vorgeschrieben. Sie haben dort keinen Zugriff mehr\, bis Sie sie wieder aktivieren.
+You receive this email because the security of your {0} account changed.,Sie erhalten diese E-Mail\, weil sich die Sicherheit Ihres {0}-Kontos geändert hat.
+Your browser or device can't use a passkey here.,Ihr Browser oder Gerät kann hier keinen Passkey verwenden.
+{0} codes left to log in with when you lose your device,Noch {0} Codes übrig\, um sich anzumelden\, wenn Sie Ihr Gerät verloren haben
+{0} members don't have it yet,{0} Mitglieder haben sie noch nicht eingerichtet
+{0} other teams,{0} weitere Teams
+{0} requires two-factor authentication,{0} erfordert Zwei-Faktor-Authentifizierung
+2FA on,2FA an
+2FA off,2FA aus
+Confirm that it's you first,Bestätigen Sie zuerst\, dass Sie es sind
+Create passkey,Passkey erstellen
+Create your passkey,Erstellen Sie Ihren Passkey
+From now on you log in to {0} with a passkey\, without a password. Keep your recovery codes somewhere safe: you need one to log in when you lose your passkey.,Ab jetzt melden Sie sich bei {0} mit einem Passkey und ohne Passwort an. Bewahren Sie Ihre Wiederherstellungscodes sicher auf: Wenn Sie Ihren Passkey verlieren\, benötigen Sie einen davon\, um sich anzumelden.
+If this wasn't you\, contact support right away.,Wenn Sie das nicht waren\, wenden Sie sich sofort an den Support.
+If you lose your passkey\, choose "Forgot your password?" on the login page to set a password\, then log in with that and one of these codes. Each code works once. Keep them somewhere safe: they are shown only now.,Wenn Sie Ihren Passkey verlieren\, wählen Sie auf der Anmeldeseite "Passwort vergessen?"\, legen Sie ein Passwort fest und melden Sie sich damit und mit einem dieser Codes an. Jeder Code funktioniert einmal. Bewahren Sie die Codes sicher auf: Sie werden nur jetzt angezeigt.
+Not set. You log in with a passkey.,Nicht festgelegt. Sie melden sich mit einem Passkey an.
+Our support team removed the passkeys from your {0} account and signed you out everywhere. Choose "Forgot your password?" on the login page to get back in.,Unser Supportteam hat die Passkeys aus Ihrem {0}-Konto entfernt und Sie überall abgemeldet. Wählen Sie auf der Anmeldeseite "Passwort vergessen?"\, um wieder Zugang zu erhalten.
+Password set,Passwort festgelegt
+Set password,Passwort festlegen
+This account already has a way to log in. Set a new password instead.,Für dieses Konto gibt es bereits eine Anmeldemöglichkeit. Legen Sie stattdessen ein neues Passwort fest.
+This is the only way you log in. Add another passkey or set a password first.,Ohne diesen Passkey können Sie sich nicht mehr anmelden. Fügen Sie zuerst einen weiteren Passkey hinzu oder legen Sie ein Passwort fest.
+This is the only way you log in. To remove it\, first add another passkey or set a password.,Ohne diesen Passkey können Sie sich nicht mehr anmelden. Um ihn zu entfernen\, fügen Sie zuerst einen weiteren Passkey hinzu oder legen Sie ein Passwort fest.
+This passkey could not be verified. Try again.,Dieser Passkey konnte nicht überprüft werden. Versuchen Sie es erneut.
+Use a passkey instead,Stattdessen einen Passkey verwenden
+Use a password instead,Stattdessen ein Passwort verwenden
+Use at least 8 characters. When you log in with it\, you're also asked for your passkey or a two-factor code.,Verwenden Sie mindestens 8 Zeichen. Bei der Anmeldung mit dem Passwort werden Sie auch nach Ihrem Passkey oder einem Zwei-Faktor-Code gefragt.
+With your email address,Mit Ihrer E-Mail-Adresse
+You already have a password. Change it instead.,Sie haben bereits ein Passwort. Sie können es stattdessen ändern.
+You don't have a passkey,Sie haben keinen Passkey
+You log in with a passkey\, which counts as two factors: your device\, and your fingerprint\, face or PIN.,Sie melden sich mit einem Passkey an. Er zählt als zwei Faktoren: Ihr Gerät sowie Ihr Fingerabdruck\, Ihr Gesicht oder Ihre PIN.
+You log in with a passkey,Sie melden sich mit einem Passkey an
+You log in with your email address and this password from now on.,Sie melden sich künftig mit Ihrer E-Mail-Adresse und diesem Passwort an.
+You log in with your fingerprint\, face\, device PIN or security key from now on. You don't need a password.,Damit melden Sie sich künftig mit Fingerabdruck\, Gesicht\, Geräte-PIN oder Sicherheitsschlüssel an. Ein Passwort brauchen Sie nicht.
+You'll be asked for your passkey\, to confirm that it's you.,Sie bestätigen gleich mit Ihrem Passkey\, dass Sie es sind.
+Your account has no password,Ihr Konto hat kein Passwort
+Your passkeys were removed,Ihre Passkeys wurden entfernt
+Add a passkey first,Fügen Sie zuerst einen Passkey hinzu
+Password removed,Passwort entfernt
+Remove password,Passwort entfernen
+The password was removed from your {0} account. From now on you log in with a passkey. Keep your recovery codes somewhere safe: you need one when you lose your passkey.,Das Passwort Ihres {0}-Kontos wurde entfernt. Ab jetzt melden Sie sich mit einem Passkey an. Bewahren Sie Ihre Wiederherstellungscodes sicher auf: Sie benötigen einen davon\, wenn Sie Ihren Passkey verlieren.
+After this you log in with your passkey only. If you lose it\, you need both access to your email and one of your recovery codes to get back in.,Danach melden Sie sich nur noch mit Ihrem Passkey an. Wenn Sie ihn verlieren\, benötigen Sie sowohl Zugriff auf Ihre E-Mails als auch einen Ihrer Wiederherstellungscodes\, um sich wieder anzumelden.
+If this wasn't you\, remove "{0}" from your account right away\, change your password and contact support.,Wenn Sie das nicht waren\, entfernen Sie "{0}" sofort aus Ihrem Konto\, ändern Sie Ihr Passwort und wenden Sie sich an den Support.
+If this wasn't you\, remove "{0}" from your account right away and contact support.,Wenn Sie das nicht waren\, entfernen Sie "{0}" sofort aus Ihrem Konto und wenden Sie sich an den Support.

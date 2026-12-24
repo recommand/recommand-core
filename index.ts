@@ -13,16 +13,20 @@ import permissions from "./api/permissions";
 import translations from "./api/translations";
 import languages from "./api/languages";
 import account from "./api/account";
+import twoFactor from "./api/two-factor";
+import login from "./api/login";
 import teamLogo from "./api/team-logo";
 import manifest from "./api/manifest";
 import rules from "./api/rules";
 import { initializeApiKeyCronJobs } from "./data/api-key-cron";
+import { initializeAuthChallengeCronJobs } from "./data/auth-challenge-cron";
 import { initializeIdempotencyKeyCronJobs } from "./data/idempotency-keys-cron";
 import { initializeOAuthClientCronJobs } from "./data/oauth-client-cron";
 import { initializeRuleCronJobs } from "./data/rules/cron";
 import { initializeMetricsServer } from "./lib/metrics";
 import { ensureCliOAuthClient } from "./lib/oauth/cli-client";
 import { forbidFraming } from "./lib/oauth/frame";
+import { hasEncryptionKeys } from "./lib/secret-encryption";
 
 let logger: Logger;
 
@@ -31,9 +35,14 @@ const server = new Server();
 export async function init(app: RecommandApp, server: Server) {
   logger = new Logger(app);
   logger.info("Initializing core app");
+  if (!hasEncryptionKeys()) {
+    logger.warn("ENCRYPTION_KEYS isn't set, so changing JWT_SECRET makes users' authenticator apps unusable");
+  }
+
   await initializeIdempotencyKeyCronJobs(logger);
   await initializeRuleCronJobs(logger);
   initializeApiKeyCronJobs(logger);
+  initializeAuthChallengeCronJobs(logger);
   initializeOAuthClientCronJobs(logger);
   await ensureCliOAuthClient();
   // The key set and the OAuth metadata live under `/.well-known/`, and the MCP server at `/mcp`,
@@ -50,6 +59,7 @@ export function start() {
 }
 
 server.route("/", auth);
+server.route("/", login);
 server.route("/", teamMembers);
 server.route("/", apiKeys);
 server.route("/", oauth);
@@ -58,6 +68,7 @@ server.route("/", permissions);
 server.route("/", translations);
 server.route("/", languages);
 server.route("/", account);
+server.route("/", twoFactor);
 server.route("/", teamLogo);
 server.route("/", manifest);
 server.route("/", rules);

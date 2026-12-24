@@ -22,6 +22,7 @@ import { DetailItem, DetailList } from "@core/components/detail-list";
 import { FormDialog } from "@core/components/form-dialog";
 import { FormField } from "@core/components/form-section";
 import { Section } from "@core/components/section";
+import { TwoFactorRequirement } from "./two-factor-requirement";
 import { SettingsTabs } from "@core/components/settings-tabs";
 import { EditTeamDialog } from "@core/components/team-dialogs";
 import { useNavigate, Link } from "react-router";
@@ -40,6 +41,9 @@ const teamLogoClient = rc<TeamLogo>("core");
 const languagesClient = rc<Languages>("core");
 
 type Language = { code: string; name: string };
+
+// Null for who can't manage the team, and so isn't told
+type ListedMember = MinimalTeamMember & { twoFactorEnabled: boolean | null };
 
 const EMPTY_UI_CONFIG: SettingsUIConfig = {};
 
@@ -96,7 +100,7 @@ function TeamTab({
   const navigate = useNavigate();
   const fetchTeams = useUserStore((x) => x.fetchTeams);
   const uiConfig = useUIConfig<SettingsUIConfig>(SETTINGS_UI_CONFIG, EMPTY_UI_CONFIG);
-  const [teamMembers, setTeamMembers] = useState<MinimalTeamMember[]>([]);
+  const [teamMembers, setTeamMembers] = useState<ListedMember[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -225,7 +229,7 @@ function TeamTab({
   const pendingCount = teamMembers.filter((member) => !member.user.emailVerified).length;
   const isOnlyMember = teamMembers.length <= 1;
 
-  const columns: ColumnDef<MinimalTeamMember>[] = [
+  const columns: ColumnDef<ListedMember>[] = [
     {
       id: "member",
       header: t`Member`,
@@ -268,12 +272,28 @@ function TeamTab({
     {
       id: "status",
       header: t`Status`,
-      cell: ({ row }) =>
-        row.original.user.emailVerified ? (
-          <StatusLabel tone="positive" className="text-sm font-normal whitespace-nowrap">{t`Active`}</StatusLabel>
-        ) : (
-          <StatusLabel tone="attention" shape="outline" className="text-sm font-normal whitespace-nowrap">{t`Invited`}</StatusLabel>
-        ),
+      cell: ({ row }) => {
+        const { twoFactorEnabled, user } = row.original;
+        if (!user.emailVerified) {
+          return <StatusLabel tone="attention" shape="outline" className="text-sm font-normal whitespace-nowrap">{t`Invited`}</StatusLabel>;
+        }
+
+        return (
+          <div className="flex flex-col gap-0.5">
+            <StatusLabel tone="positive" className="text-sm font-normal whitespace-nowrap">{t`Active`}</StatusLabel>
+            {twoFactorEnabled === null ? null : (
+              <span
+                className={cn(
+                  "text-xs whitespace-nowrap",
+                  !twoFactorEnabled && activeTeam?.requireTwoFactor ? "text-warning-foreground" : "text-muted-foreground"
+                )}
+              >
+                {twoFactorEnabled ? t`2FA on` : t`2FA off`}
+              </span>
+            )}
+          </div>
+        );
+      },
     },
     {
       id: "joined",
@@ -316,7 +336,7 @@ function TeamTab({
                 </div>
               );
             },
-          } satisfies ColumnDef<MinimalTeamMember>,
+          } satisfies ColumnDef<ListedMember>,
         ]
       : []),
   ];
@@ -406,6 +426,16 @@ function TeamTab({
             </div>
           </DetailList>
         </Section>
+
+        {canManageTeam && activeTeam && (
+          <TwoFactorRequirement
+            lackingCount={
+              isLoading ? null : teamMembers.filter((member) => member.user.emailVerified && !member.twoFactorEnabled).length
+            }
+            onChanged={fetchTeams}
+            team={activeTeam}
+          />
+        )}
 
         {canManageTeam && (
           <div className="flex items-center justify-between gap-3 rounded-lg border bg-background px-4 py-3">

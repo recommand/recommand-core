@@ -11,6 +11,9 @@ import { Section } from "@core/components/section";
 import { StatusLabel } from "@core/components/ui/status-pixel";
 import { PasswordInput } from "@core/components/form/password-input";
 import { AsyncButton } from "@core/components/async-button";
+import { TwoFactorSection } from "@core/components/two-factor/two-factor-section";
+import { RemovePasswordDialog } from "@core/components/two-factor/remove-password-dialog";
+import { SetPasswordDialog } from "@core/components/two-factor/set-password-dialog";
 import { CreateTeamButton } from "@core/components/create-team-button";
 import { toast } from "@core/components/ui/sonner";
 import { useTranslation } from "@core/hooks/use-translation";
@@ -26,6 +29,7 @@ import type { Account } from "@core/api/account";
 import type { ApiKeys } from "@core/api/api-keys";
 import type { Team } from "@core/data/teams";
 import { stringifyActionFailure } from "@recommand/lib/utils";
+import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { ConnectedAppsCard } from "./connected-apps-card";
 import { SessionsCard } from "./sessions-card";
 
@@ -42,10 +46,13 @@ export default function AccountPage() {
   const navigate = useNavigate();
   const logout = useUserStore((state) => state.logout);
   const fetchUser = useUserStore((state) => state.fetchUser);
+  const hasPasskey = useUserStore((state) => state.hasPasskey);
+  const hasPassword = useUserStore((state) => state.hasPassword);
 
   const [languages, setLanguages] = useState<Language[]>([]);
   const [selectedLanguage, setSelectedLanguage] = useState(user?.language ?? "en");
   const [isPasswordOpen, setIsPasswordOpen] = useState(false);
+  const [isRemovePasswordOpen, setIsRemovePasswordOpen] = useState(false);
 
   const fetchLanguages = useCallback(async () => {
     try {
@@ -160,13 +167,30 @@ export default function AccountPage() {
             <div className="flex items-center justify-between gap-3">
               <div className="flex flex-col gap-0.5">
                 <span className="text-sm">{t`Password`}</span>
-                <span className="text-xs text-muted-foreground">{t`Used to sign in with your email address`}</span>
+                <span className="text-xs text-muted-foreground">
+                  {hasPassword ? t`Used to sign in with your email address` : t`Not set. You log in with a passkey.`}
+                </span>
               </div>
-              <Button variant="outline" size="sm" onClick={() => setIsPasswordOpen(true)}>
-                {t`Change password`}
-              </Button>
+              <div className="flex flex-wrap justify-end gap-2 sm:shrink-0 sm:flex-nowrap">
+                {/* It's confirmed with the passkey, which the browser has to support */}
+                {hasPassword && hasPasskey && browserSupportsWebAuthn() && (
+                  <Button
+                    aria-label={t`Remove password`}
+                    variant="ghost-destructive"
+                    size="sm"
+                    onClick={() => setIsRemovePasswordOpen(true)}
+                  >
+                    {t`Remove`}
+                  </Button>
+                )}
+                <Button variant="outline" size="sm" onClick={() => setIsPasswordOpen(true)}>
+                  {hasPassword ? t`Change password` : t`Set password`}
+                </Button>
+              </div>
             </div>
           </Section>
+
+          <TwoFactorSection />
 
           <SessionsCard />
 
@@ -179,7 +203,9 @@ export default function AccountPage() {
           <TeamsCard />
         </div>
       </div>
-      <ChangePasswordDialog open={isPasswordOpen} onOpenChange={setIsPasswordOpen} />
+      <ChangePasswordDialog open={isPasswordOpen && hasPassword} onOpenChange={setIsPasswordOpen} />
+      <RemovePasswordDialog open={isRemovePasswordOpen} onOpenChange={setIsRemovePasswordOpen} />
+      <SetPasswordDialog open={isPasswordOpen && !hasPassword} onOpenChange={setIsPasswordOpen} />
     </PageTemplate>
   );
 }

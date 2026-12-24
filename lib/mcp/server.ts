@@ -188,6 +188,11 @@ const callTool = async (c: RequestContext, tool: McpTool, teamIds: string[], arg
   const access = await checkTeamAccess(c, teamId);
   if (!access.allowed) {
     await denied(c, tool, access.reason, teamId, false);
+    if (access.reason === "two_factor_required") {
+      return failure(`Team ${teamId} requires two-factor authentication, which the user who connected this app hasn't set up in their account yet.`, {
+        code: "two_factor_required",
+      });
+    }
 
     return failure(`This connection can't act in team ${teamId}. ${LIST_TEAMS_TOOL} lists the teams it can.`, { code: "team_not_reachable" });
   }
