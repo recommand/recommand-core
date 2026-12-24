@@ -77,6 +77,20 @@ export const SecondFactorStep: FunctionComponent<{
     totp: t`Use an authenticator app`,
   };
 
+  const errorMessage = error ? (
+    <p className="text-sm text-destructive" id="two-factor-error" role="alert">
+      {error}
+    </p>
+  ) : null;
+
+  const otherMethods = methods
+    .filter((other) => other !== method)
+    .map((other) => (
+      <Button className="h-11 w-full" key={other} onClick={() => show(other)} size="lg" type="button" variant="outline">
+        {alternatives[other]}
+      </Button>
+    ));
+
   return (
     <div className="flex flex-col gap-6">
       <AuthHeading
@@ -91,10 +105,14 @@ export const SecondFactorStep: FunctionComponent<{
       />
 
       {method === "passkey" ? (
-        <AsyncButton className="h-11 w-full" onClick={() => finish(() => finishLoginWithPasskey(login))} size="lg">
-          <KeyRound className="size-4" />
-          {t`Continue with passkey`}
-        </AsyncButton>
+        <div className="flex flex-col gap-2">
+          {errorMessage}
+          <AsyncButton className="h-11 w-full" onClick={() => finish(() => finishLoginWithPasskey(login))} size="lg">
+            <KeyRound className="size-4" />
+            {t`Continue with passkey`}
+          </AsyncButton>
+          {otherMethods}
+        </div>
       ) : (
         <form className="flex flex-col gap-5" onSubmit={submitCode}>
           <div className="grid gap-2">
@@ -115,34 +133,24 @@ export const SecondFactorStep: FunctionComponent<{
               spellCheck={false}
               value={code}
             />
+            {errorMessage}
           </div>
 
-          <Button className="h-11 w-full" disabled={isSubmitting || code.trim() === ""} size="lg" type="submit">
-            {isSubmitting ? <Spinner aria-hidden /> : null}
-            {t`Log in`}
-          </Button>
+          <div className="flex flex-col gap-2">
+            <Button className="h-11 w-full" disabled={isSubmitting || code.trim() === ""} size="lg" type="submit">
+              {isSubmitting ? <Spinner aria-hidden /> : null}
+              {t`Log in`}
+            </Button>
+            {otherMethods}
+          </div>
         </form>
       )}
 
-      {error ? (
-        <p className="text-sm text-destructive" id="two-factor-error" role="alert">
-          {error}
-        </p>
-      ) : null}
-
-      <div className="flex flex-col items-start gap-2 text-sm">
-        {methods
-          .filter((other) => other !== method)
-          .map((other) => (
-            <button className="underline underline-offset-4 hover:text-foreground/80" key={other} onClick={() => show(other)} type="button">
-              {alternatives[other]}
-            </button>
-          ))}
-
-        <button className="text-muted-foreground underline underline-offset-4 hover:text-foreground" onClick={onBack} type="button">
+      <p className="text-center text-sm">
+        <button className="font-semibold underline underline-offset-4" onClick={onBack} type="button">
           {t`Back to log in`}
         </button>
-      </div>
+      </p>
     </div>
   );
 };
