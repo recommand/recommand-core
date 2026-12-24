@@ -349,7 +349,7 @@ export const describeIdempotentValidationErrorResponse = (description: string) =
         schema: zodResolver(
           validationErrorResponse
             .extend({
-              code: z.enum(["invalid_idempotency_key"]).optional().openapi({
+              code: openEnum(z.enum(["invalid_idempotency_key"])).optional().openapi({
                 description: "Set when the `Idempotency-Key` header isn't a valid key.",
               }),
             })
@@ -411,12 +411,9 @@ export const describeIdempotentUnprocessableResponse = (
     description,
     bodySchema
       .extend({
-        code: z
-          .enum(["idempotency_conflict"])
-          .optional()
-          .openapi({
-            description: "Set when the `Idempotency-Key` was already used for a different request.",
-          }),
+        code: openEnum(z.enum(["idempotency_conflict"])).optional().openapi({
+          description: "Set when the `Idempotency-Key` was already used for a different request.",
+        }),
       })
       .openapi(bodySchemaMetadata(bodySchema))
   );
