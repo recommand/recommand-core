@@ -38,7 +38,7 @@ const db = {
                   : table === teamMembers && member
                     ? [{ userId: 'user_test' }]
                     : [];
-              return Object.assign(Promise.resolve(rows), { limit: async () => rows });
+              return Object.assign(Promise.resolve(rows), { for: async () => rows, limit: async () => rows });
             },
           },
   }),
@@ -68,13 +68,15 @@ const db = {
       ? sessionsDb.update(sessions)
       : {
           set: (data: Partial<NonNullable<typeof currentUser>>) => ({
-            where: async () => {
-              if (currentUser) {
-                Object.assign(currentUser, data);
-              }
+            where: () => {
+              const rows = currentUser ? [Object.assign(currentUser, data)] : [];
+
+              return Object.assign(Promise.resolve(), { returning: async () => rows });
             },
           }),
         },
+  // Of the login challenges, which only a real database holds: see `./db/two-factor.ts`
+  delete: () => ({ where: async () => {} }),
   transaction: async (run: (tx: unknown) => Promise<unknown>) => run(db),
 };
 const key = {
@@ -99,6 +101,8 @@ mock.module('@core/data/teams', () => ({
   resolveTeamLogoUrl: () => null,
   updateTeam: async () => {},
 }));
+// Counts in the database; `db/two-factor.ts` tests the limit
+mock.module('@core/lib/verification-attempts', () => ({ limitVerificationAttempts: async () => null }));
 mock.module('@core/lib/audit', () => ({ audit: async () => {}, hashAuditIdentifier: () => '' }));
 mock.module('@core/lib/translation-middleware', () => ({
   withTranslation: () => async (c: any, next: () => Promise<void>) => {
@@ -119,7 +123,7 @@ const { default: account } = await import('../api/account');
 const { default: auth } = await import('../api/auth');
 const app = new Hono<AuthenticatedUserContext>();
 app.get('/login', async (c) => {
-  await createSession(c, { id: 'user_test', isAdmin: true });
+  await createSession(c, { id: 'user_test', isAdmin: true }, 'password');
   return c.json({ ok: true });
 });
 app.get('/legacy-login', async (c) => {
@@ -257,7 +261,7 @@ describe('admin-only routes', () => {
       content: { 'application/json': { schema: { $ref: '#/components/schemas/InsufficientPermissionErrorResponse' } } },
     });
     expect(document.components?.schemas?.InsufficientPermissionErrorResponse).toMatchObject({
-      properties: { code: { anyOf: [{ enum: ['insufficient_permission', 'outside_resource_scope'] }, { type: 'string' }] } },
+      properties: { code: { anyOf: [{ enum: ['insufficient_permission', 'outside_resource_scope', 'two_factor_required'] }, { type: 'string' }] } },
     });
   });
 });
@@ -345,10 +349,10 @@ describe('password changes', () => {
     expect((await changePassword(current, 'wrong-password')).status).toBe(400);
     expect((await app.request('/team_test/data', { headers: other })).status).toBe(200);
   });
-  test('changing the password with an API key ends every browser session', async () => {
+  test('an API key cannot change the password', async () => {
     const headers = { Cookie: await cookie() };
-    expect((await changePassword(basic, 'old-password')).status).toBe(200);
-    expect((await app.request('/team_test/data', { headers })).status).toBe(401);
+    expect((await changePassword(basic, 'old-password')).status).toBe(403);
+    expect((await app.request('/team_test/data', { headers })).status).toBe(200);
   });
   test('resetting the password ends every session', async () => {
     const headers = { Cookie: await cookie() };

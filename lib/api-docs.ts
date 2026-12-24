@@ -200,9 +200,9 @@ export function describeErrorResponse(
 // without access to its documents, and those answers carry no `code`
 export const insufficientPermissionBody = z
   .object({
-    code: openEnum(z.enum(["insufficient_permission", "outside_resource_scope"])).optional().openapi({
+    code: openEnum(z.enum(["insufficient_permission", "outside_resource_scope", "two_factor_required"])).optional().openapi({
       description:
-        "`insufficient_permission` when the credential lacks the permission the operation requires. `outside_resource_scope` when it holds the permission for some resources only and the request needs it for the whole team or asks for other resources in its query or body. The message names the permission. A resource named in the path that such a credential doesn't reach is answered as one that doesn't exist, with the operation's `404`. Other `403` responses of the operation come without it.",
+        "`insufficient_permission` when the credential lacks the permission the operation requires. `outside_resource_scope` when it holds the permission for some resources only and the request needs it for the whole team or asks for other resources in its query or body. The message names the permission. A resource named in the path that such a credential doesn't reach is answered as one that doesn't exist, with the operation's `404`. `two_factor_required` when the team requires two-factor authentication and the user who connected the app hasn't set it up; API keys don't get it. Other `403` responses of the operation come without it.",
     }),
   })
   .openapi({ ref: "InsufficientPermissionErrorResponse" });

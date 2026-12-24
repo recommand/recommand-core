@@ -3,6 +3,7 @@ import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { Server } from "@recommand/lib/api";
 import { createJwtApiKey } from "@core/data/api-keys";
 import { jwtVerifyClientSignedJWT } from "@core/data/oauth";
+import { CLIENT_ASSERTION_KEY_NAME } from "@core/lib/oauth/client-assertion-key";
 import { JWT_BEARER_GRANT_TYPE } from "@core/lib/oauth/jwt-bearer";
 import { addSeconds, fromUnixTime, differenceInSeconds } from "date-fns";
 import { zodValidator } from "@recommand/lib/zod-validator";
@@ -61,12 +62,12 @@ const _token = server.post(
 
             const expirationDate = verifiedJwt.payload.exp ? fromUnixTime(verifiedJwt.payload.exp) : addSeconds(new Date(), 60 * 60); // Default: 1 hour
 
-            // Create api key
+            // Create api key. Never as an admin: the team signed this, not the member it's for
             const apiKey = await createJwtApiKey({
-                user: {id: verifiedJwt.userId, isAdmin: verifiedJwt.isAdmin},
+                user: {id: verifiedJwt.userId, isAdmin: false},
                 teamId: verifiedJwt.teamId,
                 expirationDate,
-                name: "OAuth2 JWT Bearer Token With Assertion",
+                name: CLIENT_ASSERTION_KEY_NAME,
             })
 
             const expiresIn = differenceInSeconds(expirationDate, new Date());

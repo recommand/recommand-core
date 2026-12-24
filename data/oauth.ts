@@ -1,9 +1,9 @@
-import { teamMembers, teams, users } from "@core/db/schema";
+import { teamMembers, teams } from "@core/db/schema";
 import { db } from "@recommand/db";
 import { and, eq } from "drizzle-orm";
 import { jwtVerify, type JWTPayload, decodeJwt, createLocalJWKSet } from "jose";
 
-export async function jwtVerifyClientSignedJWT(jwt: string, expectedAudience: string | string[]): Promise<{userId: string, isAdmin: boolean, teamId: string, payload: JWTPayload} | false> {
+export async function jwtVerifyClientSignedJWT(jwt: string, expectedAudience: string | string[]): Promise<{userId: string, teamId: string, payload: JWTPayload} | false> {
 
     try{
         // Extract the teamId and userId
@@ -12,21 +12,18 @@ export async function jwtVerifyClientSignedJWT(jwt: string, expectedAudience: st
             return false;
         }
         
-        // Load user info and public key from db
+        // Load the public key from db, for a member of the team
         const res = await db
             .select({
-                isAdmin: users.isAdmin,
                 clientAssertionJwks: teams.clientAssertionJwks,
             })
             .from(teams)
             .innerJoin(teamMembers, and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, userId)))
-            .innerJoin(users, eq(users.id, userId))
             .where(and(eq(teams.id, teamId)))
             .then(x => x[0]);
         if(!res || !res.clientAssertionJwks){
             return false;
         }
-        const isAdmin = res.isAdmin;
         const jwks = JSON.parse(res.clientAssertionJwks);
         const jwksSet = createLocalJWKSet(jwks);
 
@@ -36,7 +33,7 @@ export async function jwtVerifyClientSignedJWT(jwt: string, expectedAudience: st
             audience: expectedAudience,
         });
 
-        return { userId, isAdmin, teamId, payload };
+        return { userId, teamId, payload };
     }catch(error){
         console.error(error);
         return false;

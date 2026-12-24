@@ -5,7 +5,6 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@core/components/ui/dropdown-menu';
@@ -63,23 +62,18 @@ export function NavUser({
             align="end"
             sideOffset={4}
           >
-            <DropdownMenuLabel className="p-0 font-normal [text-transform:none]">
-              <Link
-                to="/account"
-                className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent cursor-default"
-              >
-                <Avatar className="size-8">
-                  <AvatarImage src={user.avatar} alt={user.name} />
-                  <AvatarFallback className="text-xs">
-                    {initials(user.email)}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-medium">{user.name}</span>
-                  <span className="truncate text-xs text-muted-foreground">{user.email}</span>
-                </div>
-              </Link>
-            </DropdownMenuLabel>
+            <DropdownMenuItem render={<Link to="/account" />}>
+              <Avatar className="size-8">
+                <AvatarImage src={user.avatar} alt={user.name} />
+                <AvatarFallback className="text-xs">
+                  {initials(user.email)}
+                </AvatarFallback>
+              </Avatar>
+              <div className="grid flex-1 text-left leading-tight">
+                <span className="truncate font-medium">{user.name}</span>
+                <span className="truncate text-xs text-muted-foreground">{user.email}</span>
+              </div>
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             {Object.entries(userMenuItems).map(([group, items], index) => (
               <React.Fragment key={group}>

@@ -281,6 +281,20 @@
       "when": 1797871395027,
       "tag": "20261221164315_resource_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798025983104,
+      "tag": "20261223113943_two_factor_authentication",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798039854365,
+      "tag": "20261223153054_passwordless_accounts",
+      "breakpoints": true
     }
   ]
 }

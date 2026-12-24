@@ -151,7 +151,7 @@ function GettingStartedSteps({ activeStep, variant }: { activeStep: number; vari
   const steps =
     variant === 'sign-up'
       ? [
-          { id: 'core.account', title: t`Create your account`, summary: t`Email and password` },
+          { id: 'core.account', title: t`Create your account`, summary: t`With your email address` },
           { id: 'core.email', title: t`Confirm your email`, summary: t`We send a confirmation link` },
           ...teamSteps,
         ]

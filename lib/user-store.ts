@@ -7,6 +7,7 @@ import type { Team } from "@core/data/teams";
 import type { CompletedOnboardingStep } from "@core/data/onboarding";
 import { preferredLanguageHeaders } from "@core/lib/preferred-language";
 import { redirectIfSessionExpired, rememberSignOut } from "@core/lib/auth-session-expiry";
+import type { PendingLogin } from "@core/lib/sign-in";
 
 type MinimalCompletedOnboardingStep = Pick<
   CompletedOnboardingStep,
@@ -19,8 +20,10 @@ interface UserState {
   addCompletedOnboardingStep: (step: MinimalCompletedOnboardingStep) => void;
   isLoading: boolean;
   error: string | null;
-  login: (email: string, password: string) => Promise<void>;
-  signup: (email: string, password: string) => Promise<any>;
+  /** Signs in with a password. For a user with two-factor authentication, returns what they have to finish signing in with. */
+  login: (email: string, password: string) => Promise<PendingLogin | null>;
+  /** The user chooses how to log in once their email address is confirmed. */
+  signup: (email: string) => Promise<any>;
   logout: () => Promise<void>;
   clearError: () => void;
   fetchUser: () => Promise<void>;
@@ -35,6 +38,11 @@ interface UserState {
   // Permissions per team (keyed by teamId)
   teamPermissions: Record<string, string[]>;
   globalPermissions: string[];
+
+  hasPasskey: boolean;
+  /** False for a user who logs in with a passkey only, or who still has to choose how to log in. */
+  hasPassword: boolean;
+  twoFactorEnabled: boolean;
 
   // Feature flags from server
   features: { s3Enabled: boolean; teamLogoEnabled: boolean };
@@ -91,9 +99,6 @@ function transformUserData(data: any): UserWithoutPassword & {
 } {
   return {
     ...data,
-    resetTokenExpires: data.resetTokenExpires
-      ? new Date(data.resetTokenExpires)
-      : null,
     createdAt: new Date(data.createdAt),
     updatedAt: new Date(data.updatedAt),
     teams: data.teams?.map((team: any) => ({
@@ -121,6 +126,9 @@ export const useUserStore = create<UserState>((set, get) => ({
   activeTeam: null,
   teamPermissions: {},
   globalPermissions: [],
+  hasPasskey: false,
+  hasPassword: true,
+  twoFactorEnabled: false,
   features: { s3Enabled: false, teamLogoEnabled: false },
 
   fetchUser: async () => {
@@ -139,6 +147,10 @@ export const useUserStore = create<UserState>((set, get) => ({
           completedOnboardingSteps: transformedUser.completedOnboardingSteps,
           teamPermissions: transformedUser.teamPermissions ?? {},
           globalPermissions: transformedUser.globalPermissions ?? [],
+          hasPasskey: userData.data.hasPasskey ?? false,
+          // Absent in the answer of a server from before users could do without one
+          hasPassword: userData.data.hasPassword !== false,
+          twoFactorEnabled: userData.data.twoFactorEnabled,
           features: (userData.data as any).features ?? { s3Enabled: false, teamLogoEnabled: false },
         });
       } else if (!userData.success) {
@@ -169,6 +181,12 @@ export const useUserStore = create<UserState>((set, get) => ({
       if (response.success) {
         // Use fetchUser to get user data after successful login
         await get().fetchUser();
+
+        return null;
+      } else if ("twoFactor" in response) {
+        set({ isLoading: false });
+
+        return response.twoFactor as unknown as PendingLogin;
       } else {
         set({
           error: stringifyActionFailure(response.errors),
@@ -185,12 +203,12 @@ export const useUserStore = create<UserState>((set, get) => ({
     }
   },
 
-  signup: async (email: string, password: string) => {
+  signup: async (email: string) => {
     try {
       set({ isLoading: true, error: null });
       // The account is created in the language picked on the sign-up page.
       const res = await client.auth.signup.$post(
-        { json: { email, password } },
+        { json: { email } },
         { headers: preferredLanguageHeaders() }
       );
       const response = await res.json();
@@ -230,6 +248,9 @@ export const useUserStore = create<UserState>((set, get) => ({
           teams: [],
           teamPermissions: {},
           globalPermissions: [],
+          hasPasskey: false,
+  hasPassword: true,
+  twoFactorEnabled: false,
         });
         setStoredActiveTeamId(null);
       } else {

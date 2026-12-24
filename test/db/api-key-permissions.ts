@@ -8,6 +8,8 @@ import { Hono } from "hono";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import bcrypt from "bcrypt";
 import type { AuthenticatedUserContext } from "../../lib/auth-middleware";
+import { CLIENT_ASSERTION_KEY_NAME } from "../../lib/oauth/client-assertion-key";
+import { holdRequest } from "../hold-request";
 
 const databaseUrl = process.env.CORE_TEST_DATABASE_URL;
 if (!databaseUrl) {
@@ -51,7 +53,7 @@ const globalMigration = fileURLToPath(new URL("../../db/drizzle/20261211113724_p
 const adminMigration = fileURLToPath(new URL("../../db/drizzle/20261211142735_grant_core_admin_to_admin_keys.sql", import.meta.url));
 const app = new Hono<AuthenticatedUserContext>();
 app.get("/login/:userId", async (c) => {
-  await createSession(c, { id: c.req.param("userId"), isAdmin: false });
+  await createSession(c, { id: c.req.param("userId"), isAdmin: false }, "password");
 
   return c.json({ ok: true });
 });
@@ -876,6 +878,188 @@ describe("API-key global grants", () => {
     const other = await create("basic", ["test.global"], undefined, "two");
     await deleteTeam("one");
     expect((await pool.query("SELECT principal_id FROM principal_global_permissions")).rows).toEqual([{ principal_id: other.body.apiKey.id }]);
+  });
+  describe("a key issued for a team's signed assertion", () => {
+    const TEAM_PERMISSIONS = ["core.team.manage", "test.read"];
+    const issue = async (userId: string, teamId = "one") => {
+      const { privateKey, publicKey } = await generateKeyPair("RS256");
+      await pool.query("UPDATE teams SET client_assertion_jwks = $1 WHERE id = $2", [
+        JSON.stringify({ keys: [{ ...(await exportJWK(publicKey)), alg: "RS256" }] }),
+        teamId,
+      ]);
+      const assertion = await new SignJWT({ team_id: teamId, user_id: userId })
+        .setProtectedHeader({ alg: "RS256" })
+        .setAudience(`${process.env.BASE_URL}/api/core/oauth2/token`)
+        .setExpirationTime("10m")
+        .setIssuer(teamId)
+        .setSubject(teamId)
+        .sign(privateKey);
+      const response = await core.request("/oauth2/token", {
+        body: new URLSearchParams({ assertion, grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer" }),
+        method: "POST",
+      });
+
+      return { body: (await response.json()) as any, status: response.status };
+    };
+    const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
+    const status = async (path: string, headers: Record<string, string>) => (await app.request(path, { headers })).status;
+    // As it was signed for an admin before these tokens stopped carrying admin access
+    const olderToken = async ({ id }: { id: string }) =>
+      bearer(await sign({ isAdmin: true, jti: id, sub: "admin", teamId: "one" }, new Date(Date.now() + 600_000)));
+
+    beforeEach(async () => {
+      await pool.query("INSERT INTO team_members (team_id, user_id) VALUES ('one', 'admin')");
+    });
+
+    test("never reaches another team, for an admin either", async () => {
+      const { body } = await issue("admin");
+      for (const headers of [bearer(body.access_token), await olderToken(body)]) {
+        // As any key of another team is answered
+        expect(await read(headers, "two")).toBe(401);
+        expect(await status("/two/manage", headers)).toBe(401);
+        expect(await status("/two/api-keys", headers)).toBe(401);
+        expect(await readAdmin(headers)).toBe(403);
+        expect(await readGlobal(headers)).toBe(403);
+      }
+    });
+
+    test("keeps working in its own team, for a member and for an admin who is one", async () => {
+      for (const userId of ["owner", "admin"]) {
+        const { body, status: issued } = await issue(userId);
+        expect(issued).toBe(200);
+        expect(body).toMatchObject({ expires_in: expect.any(Number), id: expect.any(String), token_type: "Bearer" });
+        expect(await getApiKeyPermissionIds(body.id)).toEqual(expect.arrayContaining(TEAM_PERMISSIONS));
+        const headers = userId === "admin" ? [bearer(body.access_token), await olderToken(body)] : [bearer(body.access_token)];
+        for (const header of headers) {
+          expect(await read(header)).toBe(200);
+          expect(await status("/one/manage", header)).toBe(200);
+          expect(await status("/one/api-keys", header)).toBe(200);
+          // Where the path names no team, the key's own is meant
+          expect(await (await app.request("/team", { headers: header })).json()).toEqual({ team: "one" });
+        }
+      }
+    });
+
+    test("ends when its user leaves the team, an admin too, and isn't issued for someone outside it", async () => {
+      const { body } = await issue("admin");
+      const older = await olderToken(body);
+      await pool.query("DELETE FROM team_members WHERE user_id = 'admin'");
+      expect(await read(bearer(body.access_token))).toBe(401);
+      expect(await read(older)).toBe(401);
+      expect((await issue("admin")).status).toBe(400);
+    });
+
+    test("holds no global permission, also when a migration stored them for its user", async () => {
+      await pool.query("INSERT INTO user_global_permissions (user_id, permission_id) VALUES ('admin', 'test.global')");
+      const own = await create("jwt", ["core.admin", "test.global"], await cookie("admin"));
+      const { body } = await issue("admin");
+      await pool.query(await readFile(adminMigration, "utf8"));
+      await pool.query(
+        "INSERT INTO principal_global_permissions (principal_type, principal_id, permission_id) VALUES ('api_key', $1, 'test.global') ON CONFLICT DO NOTHING",
+        [body.id]
+      );
+      const { rows } = await pool.query("SELECT permission_id FROM principal_global_permissions WHERE principal_id = $1 ORDER BY 1", [body.id]);
+      expect(rows.map((row) => row.permission_id)).toEqual(["core.admin", "test.global"]);
+      for (const headers of [bearer(body.access_token), await olderToken(body)]) {
+        expect(await readGlobal(headers)).toBe(403);
+        expect(await read(headers)).toBe(200);
+      }
+      expect(await getApiKeyPermissionIds(body.id)).not.toContain("test.global");
+      expect(await readGlobal(credentials(own.body.apiKey))).toBe(200);
+    });
+
+    test("can't create a key once the team stopped using assertions, nor give another one global permissions", async () => {
+      const existing = await create("basic", ["test.read"], await cookie("admin"));
+      const { body } = await issue("admin");
+      await pool.query("UPDATE teams SET client_assertion_jwks = NULL");
+      for (const headers of [bearer(body.access_token), await olderToken(body)]) {
+        for (const type of ["basic", "jwt"] as const) {
+          const refused = await create(type, undefined, headers);
+          expect(refused.response.status).toBe(403);
+          expect(refused.body.success).toBe(false);
+        }
+        expect((await update(existing.body.apiKey.id, ["core.admin"], headers)).status).toBe(403);
+        expect(await read(headers)).toBe(200);
+      }
+      // Everyone else can create keys again
+      expect((await create("basic")).response.status).toBe(200);
+    });
+
+    test("can't create a key either when its own is deleted while the request is on its way", async () => {
+      const [first, second] = [(await issue("admin")).body, (await issue("admin")).body];
+      await pool.query("UPDATE teams SET client_assertion_jwks = NULL");
+      const finish = await holdRequest(app, "POST", "/one/api-keys", bearer(first.access_token));
+      expect((await app.request(`/one/api-keys/${first.id}`, { headers: bearer(second.access_token), method: "DELETE" })).status).toBe(200);
+      expect((await finish({ name: "Mine", type: "basic" })).status).toBe(403);
+      expect((await pool.query("SELECT id FROM api_keys")).rows).toEqual([{ id: second.id }]);
+    });
+
+    test("can't give an admin's own key more, only less, and changes a member's own key as before", async () => {
+      const change = async (keyId: string, body: unknown, headers: Record<string, string>) =>
+        (await app.request(`/one/api-keys/${keyId}/permissions`, {
+          body: JSON.stringify(body),
+          headers: { ...headers, "Content-Type": "application/json" },
+          method: "PUT",
+        })).status;
+      const limited = [{ access: "selected", resourceIds: ["thing_a"], resourceType: "test.thing" }];
+      const own = (await create("basic", ["test.read"], await cookie("admin"))).body.apiKey;
+      const scoped = (await create("basic", ["test.scoped", "test.read"], await cookie("admin"))).body.apiKey;
+      expect(await change(scoped.id, { permissionIds: ["test.scoped", "test.read"], resourceScopes: limited }, await cookie("admin"))).toBe(200);
+      const memberKey = (await create("basic", ["test.read"])).body.apiKey;
+
+      const { body } = await issue("admin");
+      for (const headers of [bearer(body.access_token), await olderToken(body)]) {
+        expect(await change(own.id, { permissionIds: ["core.team.manage", "test.read"] }, headers)).toBe(403);
+        expect(await change(scoped.id, { permissionIds: ["test.scoped", "test.read"], resourceScopes: [{ access: "all", resourceType: "test.thing" }] }, headers)).toBe(403);
+        expect(await status("/two/manage", credentials(own))).toBe(403);
+        expect(await getApiKeyPermissionIds(own.id)).toEqual(["test.read"]);
+        expect(await change(own.id, { permissionIds: ["test.read"] }, headers)).toBe(200);
+        expect(await change(scoped.id, { permissionIds: ["test.scoped"] }, headers)).toBe(200);
+      }
+      expect(await change(own.id, { permissionIds: [] }, bearer(body.access_token))).toBe(200);
+
+      const member = bearer((await issue("owner")).body.access_token);
+      expect(await change(memberKey.id, { permissionIds: ["core.team.manage", "test.read"] }, member)).toBe(200);
+      expect(await status("/one/manage", credentials(memberKey))).toBe(200);
+    });
+
+    test("isn't mistaken for a Basic key of the same name", async () => {
+      const own = (await create("basic", ["core.admin"], await cookie("admin"))).body.apiKey;
+      await pool.query("UPDATE api_keys SET name = $1 WHERE id = $2", [CLIENT_ASSERTION_KEY_NAME, own.id]);
+      expect(await readAdmin(credentials(own))).toBe(200);
+    });
+
+    test("says nothing about its user's other teams", async () => {
+      await pool.query("INSERT INTO user_global_permissions (user_id, permission_id) VALUES ('admin', 'test.global'), ('owner', 'test.global')");
+      await pool.query(`INSERT INTO completed_onboarding_steps (user_id, team_id, step_id) VALUES
+        ('owner', 'one', 'here'), ('owner', 'two', 'elsewhere')`);
+      const ask = async (path: string, headers: Record<string, string>) => (await (await core.request(path, { headers })).json()) as any;
+      const ids = (teams: { id: string }[]) => teams.map(({ id }) => id).toSorted();
+      const admin = (await issue("admin")).body;
+      for (const headers of [bearer(admin.access_token), await olderToken(admin)]) {
+        const { data } = await ask("/auth/me", headers);
+        expect(data).toMatchObject({ email: "admin@example.com", globalPermissions: [], id: "admin", isAdmin: false });
+        expect(ids(data.teams)).toEqual(["one"]);
+        expect(ids((await ask("/auth/teams", headers)).data)).toEqual(["one"]);
+      }
+      const member = bearer((await issue("owner")).body.access_token);
+      const { data } = await ask("/auth/me", member);
+      expect(ids(data.teams)).toEqual(["one"]);
+      expect(Object.keys(data.teamPermissions)).toEqual(["one"]);
+      expect(data.globalPermissions).toEqual([]);
+      expect(new Set(data.completedOnboardingSteps.map((step: { stepId: string }) => step.stepId))).toEqual(new Set(["here"]));
+      expect(ids((await ask("/auth/teams", member)).data)).toEqual(["one"]);
+      // A browser session still sees all of it
+      expect(ids((await ask("/auth/me", await cookie())).data.teams)).toEqual(["one", "two"]);
+      const asAdmin = (await ask("/auth/me", await cookie("admin"))).data;
+      expect(asAdmin).toMatchObject({ globalPermissions: ["test.global"], isAdmin: true });
+      expect(ids(asAdmin.teams)).toEqual(["one", "two"]);
+    });
+
+    test("leaves an admin's own keys as they are", async () => {
+      const own = await create("jwt", undefined, await cookie("admin"));
+      expect(await read(credentials(own.body.apiKey), "two")).toBe(200);
+    });
   });
   test("a key issued for a team's signed assertion gets no global permission", async () => {
     await holdGlobal();

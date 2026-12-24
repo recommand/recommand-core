@@ -8,10 +8,12 @@ import { checkApiKey, getApiKey, type ApiKey } from "@core/data/api-keys";
 import { verify, sign } from "./jwt";
 import { addMilliseconds } from "date-fns";
 import { db } from "@recommand/db";
-import { sessions, teamMembers, users } from "@core/db/schema";
+import { authChallenges, sessions, teamMembers, users } from "@core/db/schema";
 import { and, desc, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import type { Tx } from "@core/data/rules/db";
+import { hasTwoFactor } from "@core/data/two-factor";
 import type { RequestGrant } from "./oauth/bearer";
+import { isClientAssertionKey } from "./oauth/client-assertion-key";
 import { verifyOAuthAccessToken } from "./oauth/bearer";
 
 const cookie = {
@@ -30,12 +32,16 @@ const lastSeenInterval = 10 * 60 * 1_000;
 
 type SessionUser = { id: string; isAdmin: boolean; language?: string };
 
-export const createSession = async (c: Context, user: SessionUser) => {
+/** How a session was signed in. */
+export type SessionAuthMethod = NonNullable<(typeof sessions.$inferSelect)["authMethod"]>;
+
+export const createSession = async (c: Context, user: SessionUser, authMethod: SessionAuthMethod) => {
   const now = new Date();
   const expires = addMilliseconds(now, cookie.duration);
   const [session] = await db
     .insert(sessions)
     .values({
+      authMethod,
       expiresAt: expires,
       lastSeenAt: now,
       userAgent: c.req.header("User-Agent")?.slice(0, 512) ?? null,
@@ -92,7 +98,19 @@ export type Session = {
 export type SessionVerificationExtension = (c: Context) => Promise<Session | null>;
 export type AuthenticationMethod = "cookie" | "apiKey" | "extension" | "oauth";
 
-export async function verifySession(c: Context, extensions: SessionVerificationExtension[] = []): Promise<{
+type SessionVerificationOptions = {
+  /**
+   * Also accepts the browser session of a user who has no password or passkey yet, which the link in an
+   * email started: only for what they need to choose how to log in. Everywhere else it doesn't count.
+   */
+  allowBeforeLoginChoice?: boolean;
+};
+
+export async function verifySession(
+  c: Context,
+  extensions: SessionVerificationExtension[] = [],
+  { allowBeforeLoginChoice = false }: SessionVerificationOptions = {}
+): Promise<{
   userId: string | null;
   isAdmin: boolean;
   apiKey: ApiKey | null;
@@ -102,8 +120,9 @@ export async function verifySession(c: Context, extensions: SessionVerificationE
     throw new Error("JWT_SECRET is not set");
   }
 
+  const verifyCookie: SessionVerificationExtension = (context) => verifySessionCookie(context, allowBeforeLoginChoice);
   const verificationMethods: Array<[SessionVerificationExtension, AuthenticationMethod]> = [
-    [verifySessionCookie, "cookie"],
+    [verifyCookie, "cookie"],
     [verifyJwtAuth, "apiKey"],
     [verifyBasicAuth, "apiKey"],
     ...extensions.map((extension) => [extension, "extension"] as [SessionVerificationExtension, AuthenticationMethod]),
@@ -155,6 +174,7 @@ export async function verifySession(c: Context, extensions: SessionVerificationE
   if (result.apiKey) {
     c.set("apiKey", {
       id: result.apiKey.id,
+      isClientAssertion: isClientAssertionKey(result.apiKey),
       teamId: result.apiKey.teamId,
     });
   } else {
@@ -173,7 +193,9 @@ export async function verifySession(c: Context, extensions: SessionVerificationE
 
 /**
  * Ends every stored session of a user, except `except` when given, such as the
- * session that is changing the password.
+ * session that is changing the password. What still waits for the user's answer
+ * ends too: a sign-in waiting for its second factor may have given the old
+ * password, and a second factor being set up may have been started by someone else.
  */
 export const revokeUserSessions = async (
   userId: string,
@@ -187,6 +209,26 @@ export const revokeUserSessions = async (
       isNull(sessions.revokedAt),
       except ? ne(sessions.id, except) : undefined,
     ));
+  await executor.delete(authChallenges).where(eq(authChallenges.userId, userId));
+};
+
+/** The session that asked for a change ended before the change was made. */
+export class SessionEndedError extends Error {
+  constructor() {
+    super("The session ended");
+    this.name = "SessionEndedError";
+  }
+}
+
+/**
+ * Throws when a session has ended. A request passes authentication before its body is read, so by the time
+ * it changes something its session may have been signed out. Without a session, for a cookie from before
+ * they were stored, there's nothing to check.
+ */
+export const assertSessionActive = async (sessionId: string | null, executor: Tx): Promise<void> => {
+  if (sessionId && !(await findActiveSession(sessionId, executor))) {
+    throw new SessionEndedError();
+  }
 };
 
 /** A user's sessions that are neither revoked nor expired, most recently used first. */
@@ -241,8 +283,8 @@ const readSessionCookie = async (c: Context) => {
   return verify(sessionCookie);
 };
 
-const findActiveSession = async (sessionId: string) => {
-  const [session] = await db
+const findActiveSession = async (sessionId: string, executor: Tx | typeof db = db) => {
+  const [session] = await executor
     .select({
       expiresAt: sessions.expiresAt,
       id: sessions.id,
@@ -260,7 +302,7 @@ const findActiveSession = async (sessionId: string) => {
   return session;
 };
 
-async function verifySessionCookie(c: Context): Promise<Session | null> {
+async function verifySessionCookie(c: Context, allowBeforeLoginChoice: boolean): Promise<Session | null> {
   const session = await readSessionCookie(c);
   if (!session?.userId) {
     return null;
@@ -274,11 +316,15 @@ async function verifySessionCookie(c: Context): Promise<Session | null> {
   }
 
   const [user] = await db
-    .select({ id: users.id, isAdmin: users.isAdmin, language: users.language })
+    .select({ id: users.id, isAdmin: users.isAdmin, language: users.language, passwordHash: users.passwordHash })
     .from(users)
     .where(eq(users.id, session.userId as string))
     .limit(1);
   if (!user) return null;
+
+  if (!allowBeforeLoginChoice && !user.passwordHash && !(await hasTwoFactor(user.id))) {
+    return null;
+  }
 
   if (storedSession) {
     if (!storedSession.lastSeenAt || Date.now() - storedSession.lastSeenAt.getTime() >= lastSeenInterval) {
@@ -332,7 +378,9 @@ async function verifyJwtAuth(c: Context): Promise<Session | null> {
   }
 
   let isAdmin = false;
-  if (jwtPayload.isAdmin) {
+  // Tokens issued for a team's signed assertion before they stopped carrying admin access can still say
+  // so. They keep working in their own team.
+  if (jwtPayload.isAdmin && !isClientAssertionKey(apiKey)) {
     // Double check with the database to ensure the user is an admin, as an extra security measure
     const user = await db.select({ isAdmin: users.isAdmin }).from(users).where(eq(users.id, jwtPayload.sub as string)).limit(1);
     if (user.length === 0 || !user[0].isAdmin) {

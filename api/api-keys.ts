@@ -20,10 +20,16 @@ import {
   resourceScopeSchema,
 } from "@core/lib/api-docs";
 import { audit } from "@core/lib/audit";
+import { CLIENT_ASSERTION_KEY_NAME } from "@core/lib/oauth/client-assertion-key";
 import { getRegisteredResourceScopeTypes, resourceScopeCovers } from "@core/lib/permissions";
 import { getRequestResourceScope, requirePermission } from "@core/lib/permissions/permission-middleware";
 
 const server = new Server();
+
+// A key with this name is taken for one issued for a team's signed assertion, which can do less
+const requestedNameSchema = z.string().refine((name) => name !== CLIENT_ASSERTION_KEY_NAME, {
+  message: "This name is reserved for keys issued for a signed assertion. Choose another name.",
+});
 
 const requestedPermissionIdsSchema = z.array(z.string()).optional().openapi({
   description: "The ids of the team and global permissions for the key.",
@@ -47,7 +53,7 @@ export const createApiKeyBodySchema = z.discriminatedUnion("type", [
     expiresInSeconds: z.number().int().min(1).max(MAX_API_KEY_EXPIRES_IN_SECONDS).optional().openapi({
       description: "Seconds until the key expires. Without it, the key doesn't expire.",
     }),
-    name: z.string(),
+    name: requestedNameSchema,
     permissionIds: requestedPermissionIdsSchema,
     resourceScopes: requestedResourceScopesSchema,
     type: z.literal("basic"),
@@ -60,7 +66,7 @@ export const createApiKeyBodySchema = z.discriminatedUnion("type", [
       .max(MAX_API_KEY_EXPIRES_IN_SECONDS)
       .default(24 * 60 * 60)
       .openapi({ description: "Seconds until the key expires." }),
-    name: z.string(),
+    name: requestedNameSchema,
     permissionIds: requestedPermissionIdsSchema,
     resourceScopes: requestedResourceScopesSchema,
     type: z.literal("jwt"),

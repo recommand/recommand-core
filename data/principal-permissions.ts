@@ -1,5 +1,5 @@
 import { listGrantGlobalPermissionIds, listGrantPermissionGrants } from "@core/data/oauth-grants";
-import { principalGlobalPermissions, principalPermissionResourceScopes, principalPermissions } from "@core/db/schema";
+import { apiKeys, principalGlobalPermissions, principalPermissionResourceScopes, principalPermissions } from "@core/db/schema";
 import type { CredentialResourceScope, PermissionGrant, ResourceScope, ScopedResource } from "@core/lib/permissions";
 import {
   credentialResourceScopes,
@@ -12,8 +12,9 @@ import {
   ALL_RESOURCE_SCOPE,
   teamPermissionGrants,
 } from "@core/lib/permissions";
+import { CLIENT_ASSERTION_KEY_NAME } from "@core/lib/oauth/client-assertion-key";
 import { db } from "@recommand/db";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, notExists } from "drizzle-orm";
 import type { PermissionReader } from "./permissions";
 import {
   hasGlobalPermission,
@@ -287,6 +288,16 @@ export const listPrincipalPermissionGrants = async (
 // from the owner, is no permission, so it isn't listed
 const isGlobalPermission = (permissionId: string) => getRegisteredPermission(permissionId)?.scope === "global";
 
+// A key issued for a team's signed assertion holds no global permission, whatever is stored for it: the
+// migrations that gave existing keys those of their owner didn't leave these keys out
+const isNotOfClientAssertionKey = () =>
+  notExists(
+    db
+      .select({ id: apiKeys.id })
+      .from(apiKeys)
+      .where(and(eq(apiKeys.id, principalGlobalPermissions.principalId), eq(apiKeys.type, "jwt"), eq(apiKeys.name, CLIENT_ASSERTION_KEY_NAME)))
+  );
+
 export const listPrincipalGlobalPermissionIds = async (
   principalType: PrincipalType,
   principalId: string,
@@ -298,7 +309,8 @@ export const listPrincipalGlobalPermissionIds = async (
     .where(
       and(
         eq(principalGlobalPermissions.principalType, principalType),
-        eq(principalGlobalPermissions.principalId, principalId)
+        eq(principalGlobalPermissions.principalId, principalId),
+        isNotOfClientAssertionKey()
       )
     );
 
@@ -322,7 +334,8 @@ export const listPrincipalGlobalPermissionsForIds = async (
     .where(
       and(
         eq(principalGlobalPermissions.principalType, principalType),
-        inArray(principalGlobalPermissions.principalId, principalIds)
+        inArray(principalGlobalPermissions.principalId, principalIds),
+        isNotOfClientAssertionKey()
       )
     );
 

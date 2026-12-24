@@ -124,7 +124,7 @@ const app = new Hono<AuthenticatedUserContext>();
 app.route("/", mcp);
 app.get("/api/me", requireAuth(), (c) => c.body(null));
 app.get("/sign-in", async (c) => {
-  await createSession(c, { id: "member", isAdmin: false });
+  await createSession(c, { id: "member", isAdmin: false }, "password");
 
   return c.body(null);
 });

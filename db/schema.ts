@@ -1,4 +1,5 @@
 import {
+  bigint,
   boolean,
   foreignKey,
   index,
@@ -20,7 +21,8 @@ export const users = pgTable("users", {
     .primaryKey()
     .$defaultFn(() => "usr_" + ulid()),
   email: text("email").notNull().unique(),
-  passwordHash: text("password_hash").notNull(),
+  // Null for a user who logs in with a passkey only, or who hasn't chosen how to log in yet
+  passwordHash: text("password_hash"),
   emailVerified: boolean("email_verified").default(false).notNull(),
   emailVerificationToken: text("email_verification_token"),
   emailVerificationExpires: timestamp("email_verification_expires"),
@@ -32,12 +34,24 @@ export const users = pgTable("users", {
   updatedAt: autoUpdateTimestamp(),
 });
 
+// How a session was signed in. A second factor is named after the password it came with
+export const sessionAuthMethods = pgEnum("session_auth_methods", [
+  "email_confirmation",
+  "passkey",
+  "password",
+  "password_passkey",
+  "password_recovery_code",
+  "password_totp",
+]);
+
 export const sessions = pgTable(
   "sessions",
   {
     id: text("id")
       .primaryKey()
       .$defaultFn(() => "ses_" + ulid()),
+    // Null for a session from before this was recorded
+    authMethod: sessionAuthMethods("auth_method"),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
@@ -51,6 +65,106 @@ export const sessions = pgTable(
     updatedAt: autoUpdateTimestamp(),
   },
   (table) => [index("sessions_user_id_idx").on(table.userId)]
+);
+
+// An authenticator app of a user, whose codes are a second factor
+export const totpAuthenticators = pgTable(
+  "totp_authenticators",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => "totp_" + ulid()),
+    // The time step of the last code used, so a code signs in only once
+    lastUsedStep: integer("last_used_step").notNull(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    name: text("name").notNull(),
+    // Encrypted rather than hashed, since checking a code needs the secret itself
+    secretEncrypted: text("secret_encrypted").notNull(),
+
+    userId: text("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: autoUpdateTimestamp(),
+  },
+  (table) => [index("totp_authenticators_user_id_idx").on(table.userId)]
+);
+
+export const passkeys = pgTable(
+  "passkeys",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => "psk_" + ulid()),
+    // The ID the authenticator gave the credential, in base64url
+    credentialId: text("credential_id").notNull().unique(),
+    // How often the authenticator says it was used; most passkeys always say zero
+    counter: bigint("counter", { mode: "number" }).notNull(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    name: text("name").notNull(),
+    // COSE key, in base64url
+    publicKey: text("public_key").notNull(),
+    // How the browser can reach the authenticator, such as `internal` or `usb`
+    transports: text("transports").notNull().array().notNull(),
+
+    userId: text("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: autoUpdateTimestamp(),
+  },
+  (table) => [index("passkeys_user_id_idx").on(table.userId)]
+);
+
+// The codes a user can sign in with once each when they lost their other second factors.
+// They are long and random, so a fast hash, salted with the user's ID, keeps them safe.
+export const recoveryCodes = pgTable(
+  "recovery_codes",
+  {
+    codeHash: text("code_hash").notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+
+    userId: text("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.codeHash] })]
+);
+
+export const authChallengeTypes = pgEnum("auth_challenge_types", [
+  // A passkey confirms a change to how the user logs in
+  "confirmation",
+  // The password was right, and the second factor is still to come
+  "login",
+  "passkey_login",
+  "passkey_setup",
+  "totp_setup",
+]);
+
+// A step of signing in, or of setting up a second factor, that waits for the user's answer.
+// Stored hashed and deleted once used, so an answer counts once.
+export const authChallenges = pgTable(
+  "auth_challenges",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    // The secret an authenticator app is being set up with
+    totpSecretEncrypted: text("totp_secret_encrypted"),
+    type: authChallengeTypes("type").notNull(),
+
+    // Null for `passkey_login`, where the passkey says who the user is
+    userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
+
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("auth_challenges_expires_at_idx").on(table.expiresAt),
+    index("auth_challenges_user_id_idx").on(table.userId),
+  ]
 );
 
 export const userPermissions = pgTable("user_permissions", {
@@ -79,6 +193,8 @@ export const teams = pgTable("teams", {
   logoUrl: text("logo_url"),
   clientAssertionJwks: text("client_assertion_jwks"),
   language: text("language").default("en").notNull(),
+  // Members without a second factor can't act in the team until they set one up
+  requireTwoFactor: boolean("require_two_factor").default(false).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: autoUpdateTimestamp(),
 });

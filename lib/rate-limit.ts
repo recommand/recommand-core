@@ -1,7 +1,7 @@
 import { rateLimitBuckets } from "@core/db/schema";
 import { db } from "@recommand/db";
 import { zodResolver } from "@recommand/lib/zod-validator";
-import { lt, sql } from "drizzle-orm";
+import { and, gt, inArray, lt, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { createHash } from "node:crypto";
@@ -67,13 +67,18 @@ const retryAfterHeaderSchema = z.number().int().min(1).openapi({
   ref: "RetryAfterHeader",
 });
 
-// Counts the request in the limit's current window
-const consume = async (c: Context, limit: RateLimit, now: number): Promise<Usage> => {
-  const windowStart = Math.floor(now / limit.windowMs) * limit.windowMs;
-  const expiresAt = new Date(windowStart + limit.windowMs);
-  const key = createHash("sha256")
+const windowStartAt = (limit: RateLimit, now: number) => Math.floor(now / limit.windowMs) * limit.windowMs;
+
+const bucketKey = (c: Context, limit: RateLimit, windowStart: number) =>
+  createHash("sha256")
     .update(`${limit.name}:${limit.key(c) ?? "*"}:${windowStart}`)
     .digest("base64url");
+
+// Counts the request in the limit's current window
+const consume = async (c: Context, limit: RateLimit, now: number): Promise<Usage> => {
+  const windowStart = windowStartAt(limit, now);
+  const expiresAt = new Date(windowStart + limit.windowMs);
+  const key = bucketKey(c, limit, windowStart);
   const [bucket] = await db
     .insert(rateLimitBuckets)
     .values({ count: 1, expiresAt, key })
@@ -109,6 +114,15 @@ export const consumeRateLimits = async (c: Context, limits: RateLimit[], now = D
   }
 
   return usages;
+};
+
+/** Takes back a request that was counted against these limits, for one that turns out not to count, such as a right password. */
+export const refundRateLimits = async (c: Context, limits: RateLimit[], now = Date.now()): Promise<void> => {
+  const keys = limits.map((limit) => bucketKey(c, limit, windowStartAt(limit, now)));
+  await db
+    .update(rateLimitBuckets)
+    .set({ count: sql`${rateLimitBuckets.count} - 1` })
+    .where(and(inArray(rateLimitBuckets.key, keys), gt(rateLimitBuckets.count, 0)));
 };
 
 /**
