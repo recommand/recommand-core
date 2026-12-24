@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createTotpSecret, findTotpStep, totpCode, totpStep, totpUri } from "../lib/totp";
 
 // "12345678901234567890" in base32, the secret of the test vectors
-const SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+const SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"; // gitleaks:allow: published in RFC 6238
 
 describe("codes of authenticator apps", () => {
   // The last 6 digits of the SHA-1 vectors in RFC 6238, appendix B
