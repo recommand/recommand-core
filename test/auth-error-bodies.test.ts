@@ -8,6 +8,7 @@ process.env.JWT_SECRET ??= "test-only-signing-key-not-for-deployment";
 const { requireTeamAccess } = await import("../lib/auth-middleware");
 const { requirePermission } = await import("../lib/permissions/permission-middleware");
 const { registerPermission, registerResourceScopeType } = await import("../lib/permissions");
+const { describeErrorResponse } = await import("../lib/api-docs");
 
 const generateNotesDocument = () =>
   generateSpecs(
@@ -56,6 +57,23 @@ describe("requirePermission", () => {
     expect((await generateNotesDocument()).paths["/notes"]?.get?.responses?.[403]?.description).toBe(
       "The team requires two-factor authentication, which the user hasn't set up, or the team isn't part of the OAuth access token's grant.\n\nThe credential lacks the `notes.read` permission, or the team can't use this operation."
     );
+  });
+
+  it("documents the answer for a resource it can't find, beside its `403`", async () => {
+    const document = await generateSpecs(
+      new Hono().get(
+        "/notes/:noteId",
+        requirePermission("notes.read", {
+          notFound: (c) => c.json({ success: false }, 404),
+          notFoundResponse: describeErrorResponse(404, "Note not found"),
+          resource: (c) => ({ id: c.req.param("noteId") ?? "", type: "test.note" }),
+        }),
+        (c) => c.json({ success: true })
+      )
+    );
+
+    expect(Object.keys(document.paths["/notes/{noteId}"]?.get?.responses ?? {})).toEqual(["403", "404"]);
+    expect(document.paths["/notes/{noteId}"]?.get?.responses?.[404]).toMatchObject({ description: "Note not found" });
   });
 });
 
