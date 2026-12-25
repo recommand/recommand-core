@@ -89,6 +89,7 @@ const attachApiKeyPermissions = async (input: {
     resourceScopes?: CredentialResourceScope[];
     teamId: string;
     userId: string;
+    withoutAdminAccess?: boolean;
 }, executor: PermissionWriter) => setPrincipalPermissions({
     actorApiKeyId: input.actorApiKeyId,
     actorUserId: input.userId,
@@ -98,6 +99,7 @@ const attachApiKeyPermissions = async (input: {
     principalType: "api_key",
     resourceScopes: input.resourceScopes,
     teamId: input.teamId,
+    withoutAdminAccess: input.withoutAdminAccess,
 }, executor);
 
 /**
@@ -153,6 +155,7 @@ export const setApiKeyPermissions = async (input: {
         principalType: "api_key",
         resourceScopes: input.resourceScopes ?? kept,
         teamId: input.teamId,
+        withoutAdminAccess: isClientAssertionKey(apiKey),
     }, tx);
 
     // An admin's own key acts in every team, which a team's signed assertion may not reach through it either
@@ -353,6 +356,7 @@ export async function createJwtApiKey({user, teamId, expiresInSeconds, expiratio
             resourceScopes,
             teamId,
             userId: user.id,
+            withoutAdminAccess: isClientAssertionKey({ name, type: "jwt" }),
         }, tx);
 
         return {

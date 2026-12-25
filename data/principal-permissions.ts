@@ -29,6 +29,7 @@ import {
 
 export type ActorPrincipal =
   | { type: "user"; userId: string }
+  // `ownerIsAdmin`: the key acts with its owner's admin access, which a key issued for a team's signed assertion never does
   | { apiKeyId: string; ownerIsAdmin: boolean; ownerUserId: string; teamId: string; type: "api_key" }
   // `permissionGrants`: what the grant holds in the team, when the request already loaded it
   | { globalPermissionIds?: string[]; grantId: string; permissionGrants?: PermissionGrant[]; type: "oauth_grant"; userId: string };
@@ -40,6 +41,16 @@ export class InvalidResourceScopeError extends Error {
     this.name = "InvalidResourceScopeError";
   }
 }
+
+/**
+ * Whether a key's owner holds a team permission for the key to use. Only a key that acts with its
+ * owner's admin access gets every team permission through it; any other key, such as one issued for
+ * a team's signed assertion, gets what its owner holds as a member of the team.
+ */
+const holdsOwnerTeamPermission = async (principal: Extract<ActorPrincipal, { type: "api_key" }>, teamId: string, permissionId: string) =>
+  principal.ownerIsAdmin
+    ? hasPermission(principal.ownerUserId, teamId, permissionId)
+    : (await listMemberTeamPermissionIds(principal.ownerUserId, teamId)).includes(permissionId);
 
 /**
  * The resources a principal's team permission reaches in a team, or `null` when it doesn't hold
@@ -67,7 +78,7 @@ export const getPrincipalResourceScope = async (
       return null;
     }
 
-    return (await hasPermission(principal.ownerUserId, teamId, permissionId)) ? grant.resourceScope : null;
+    return (await holdsOwnerTeamPermission(principal, teamId, permissionId)) ? grant.resourceScope : null;
   }
 
   if (principal.type === "oauth_grant") {
@@ -129,7 +140,7 @@ export const listPrincipalTeamPermissionGrants = async (principal: ActorPrincipa
   const [stored, owned] = await Promise.all([
     // Stored in the key's own team, wherever it acts
     listPrincipalPermissionGrants("api_key", principal.apiKeyId),
-    listOwnerTeamPermissionIds(principal.ownerUserId, teamId),
+    (principal.ownerIsAdmin ? listOwnerTeamPermissionIds : listMemberTeamPermissionIds)(principal.ownerUserId, teamId),
   ]);
 
   return stored.filter(({ permissionId }) => getRegisteredPermission(permissionId)?.scope === "team" && owned.includes(permissionId));
@@ -399,7 +410,8 @@ export type PermissionWriter = Pick<typeof db, "delete" | "insert" | "select">;
  * key acting for them, but no global permission. `resourceScopes` limits the key to some of the
  * team's resources of a kind, and every permission it gets about that kind reaches only those.
  * Without one for a kind, the key reaches the most its creator can give: the whole team, or what
- * the key acting for them is limited to. Returns what the key now holds.
+ * the key acting for them is limited to. With `withoutAdminAccess`, an admin owner can give only
+ * what they hold as a member of the team. Returns what the key now holds.
  */
 export const setPrincipalPermissions = async (input: {
   actorApiKeyId?: string;
@@ -410,10 +422,14 @@ export const setPrincipalPermissions = async (input: {
   principalType: PrincipalType;
   resourceScopes?: CredentialResourceScope[];
   teamId: string;
+  withoutAdminAccess?: boolean;
 }, executor?: PermissionWriter): Promise<{ permissionIds: string[]; resourceScopes: CredentialResourceScope[] }> => {
   const write = async (tx: PermissionWriter) => {
-    const ownerTeamIds = await listOwnerTeamPermissionIds(input.ownerUserId, input.teamId, tx);
-    const ownerIds = [...ownerTeamIds, ...(await listOwnerGlobalPermissionIds(input.ownerUserId, tx))];
+    const ownerTeamIds = await (input.withoutAdminAccess ? listMemberTeamPermissionIds : listOwnerTeamPermissionIds)(input.ownerUserId, input.teamId, tx);
+    const ownerIds = [
+      ...ownerTeamIds,
+      ...(await (input.withoutAdminAccess ? listExplicitGlobalPermissionIds : listOwnerGlobalPermissionIds)(input.ownerUserId, tx)),
+    ];
     const actorKey = input.actorApiKeyId
       ? {
         globalIds: await listPrincipalGlobalPermissionIds("api_key", input.actorApiKeyId, tx),
