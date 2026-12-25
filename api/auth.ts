@@ -28,6 +28,7 @@ import { createServerT, resolveSupportedLanguage, toSupportedLanguage } from "@c
 import { audit, hashAuditIdentifier } from "@core/lib/audit";
 import { isPublicSignupEnabled } from "@core/lib/signup";
 import { limitPasswordAttempts } from "@core/lib/password-attempts";
+import { sendTwoFactorRequirementOffEmails } from "@core/lib/two-factor-email";
 import { rateLimit } from "@core/lib/rate-limit";
 import type { Context } from "hono";
 
@@ -912,8 +913,15 @@ const updateTeamEndpoint = server.put(
       const data = c.req.valid("json");
       const team = c.get("team");
 
-      // Whoever turns it on would otherwise lock themselves out of the team
-      if (data.requireTwoFactor && !team.requireTwoFactor && !(await hasTwoFactor(c.get("user").id))) {
+      const changesTwoFactorRequirement = data.requireTwoFactor !== undefined && data.requireTwoFactor !== team.requireTwoFactor;
+      // The requirement doesn't apply to API keys and other credentials nobody signs in with, so they can't change it either
+      if (changesTwoFactorRequirement && c.get("authenticationMethod") !== "cookie") {
+        return c.json(actionFailure(t`Only a signed-in browser session can change whether the team requires two-factor authentication.`), 403);
+      }
+
+      // Whoever turns it on would otherwise lock themselves out of the team. A session that turns it off
+      // already has it, since acting in such a team needs it.
+      if (changesTwoFactorRequirement && !(await hasTwoFactor(c.get("user").id))) {
         return c.json(actionFailure(t`Set up two-factor authentication for your own account first.`), 400);
       }
 
@@ -946,6 +954,9 @@ const updateTeamEndpoint = server.put(
           requireTwoFactor: updatedTeam.requireTwoFactor,
         },
       });
+      if (team.requireTwoFactor && !updatedTeam.requireTwoFactor) {
+        await sendTwoFactorRequirementOffEmails(updatedTeam, c.get("user").id);
+      }
 
       return c.json(actionSuccess({ data: resolveTeamLogoUrl(updatedTeam) }));
     } catch (e) {

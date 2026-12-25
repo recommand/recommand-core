@@ -771,3 +771,10 @@ The password was removed from your {0} account. From now on you log in with a pa
 After this you log in with your passkey only. If you lose it\, you need both access to your email and one of your recovery codes to get back in.,Danach melden Sie sich nur noch mit Ihrem Passkey an. Wenn Sie ihn verlieren\, benötigen Sie sowohl Zugriff auf Ihre E-Mails als auch einen Ihrer Wiederherstellungscodes\, um sich wieder anzumelden.
 If this wasn't you\, remove "{0}" from your account right away\, change your password and contact support.,Wenn Sie das nicht waren\, entfernen Sie "{0}" sofort aus Ihrem Konto\, ändern Sie Ihr Passwort und wenden Sie sich an den Support.
 If this wasn't you\, remove "{0}" from your account right away and contact support.,Wenn Sie das nicht waren\, entfernen Sie "{0}" sofort aus Ihrem Konto und wenden Sie sich an den Support.
+Only a signed-in browser session can change whether the team requires two-factor authentication.,Nur eine angemeldete Browsersitzung kann ändern\, ob das Team die Zwei-Faktor-Authentifizierung vorschreibt.
+You receive this email because you manage {0} on {1}.,Sie erhalten diese E-Mail\, weil Sie {0} auf {1} verwalten.
+Team security,Teamsicherheit
+{0} turned off the two-factor authentication requirement of {1}. From now on its members can act in the team after logging in with their password alone.,{0} hat die vorgeschriebene Zwei-Faktor-Authentifizierung für {1} deaktiviert. Ab sofort können die Mitglieder im Team arbeiten\, nachdem sie sich nur mit ihrem Passwort angemeldet haben.
+The two-factor authentication requirement of {0} was turned off. From now on its members can act in the team after logging in with their password alone.,Die vorgeschriebene Zwei-Faktor-Authentifizierung für {0} wurde deaktiviert. Ab sofort können die Mitglieder im Team arbeiten\, nachdem sie sich nur mit ihrem Passwort angemeldet haben.
+Go to the team,Zum Team
+If this wasn't meant to happen\, turn the requirement back on and contact support.,Falls das nicht beabsichtigt war\, schalten Sie die Vorgabe wieder ein und wenden Sie sich an den Support.

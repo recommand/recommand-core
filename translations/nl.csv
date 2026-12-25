@@ -771,3 +771,10 @@ The password was removed from your {0} account. From now on you log in with a pa
 After this you log in with your passkey only. If you lose it\, you need both access to your email and one of your recovery codes to get back in.,Je logt dan alleen nog in met je passkey. Raak je die kwijt\, dan heb je zowel toegang tot je e-mail als een van je herstelcodes nodig om weer in te loggen.
 If this wasn't you\, remove "{0}" from your account right away\, change your password and contact support.,Was jij dit niet? Verwijder "{0}" dan meteen uit je account\, wijzig je wachtwoord en neem contact op met support.
 If this wasn't you\, remove "{0}" from your account right away and contact support.,Was jij dit niet? Verwijder "{0}" dan meteen uit je account en neem contact op met support.
+Only a signed-in browser session can change whether the team requires two-factor authentication.,Alleen een aangemelde browsersessie kan wijzigen of het team tweefactorauthenticatie verplicht.
+You receive this email because you manage {0} on {1}.,Je ontvangt deze e-mail omdat je {0} beheert op {1}.
+Team security,Teambeveiliging
+{0} turned off the two-factor authentication requirement of {1}. From now on its members can act in the team after logging in with their password alone.,{0} heeft verplichte tweefactorauthenticatie voor {1} uitgeschakeld. Vanaf nu kunnen de leden in het team werken nadat ze met alleen hun wachtwoord zijn ingelogd.
+The two-factor authentication requirement of {0} was turned off. From now on its members can act in the team after logging in with their password alone.,Verplichte tweefactorauthenticatie voor {0} is uitgeschakeld. Vanaf nu kunnen de leden in het team werken nadat ze met alleen hun wachtwoord zijn ingelogd.
+Go to the team,Ga naar het team
+If this wasn't meant to happen\, turn the requirement back on and contact support.,Was dit niet de bedoeling? Zet de verplichting dan weer aan en neem contact op met support.
