@@ -14,7 +14,7 @@ import { verifySession } from "../session";
 import { audit } from "@core/lib/audit";
 import { presentsBearerToken, setBearerChallenge } from "@core/lib/oauth/bearer";
 import type { ResourceScope, ScopedResource } from "@core/lib/permissions";
-import { credentialResourceScopes, getDelegablePermission, resourceScopeCovers } from "@core/lib/permissions";
+import { credentialResourceScopes, getDelegablePermission, getRegisteredPermission, getResourceScopeType, resourceScopeCovers } from "@core/lib/permissions";
 import { hasRequestGlobalPermission } from "@core/lib/permissions/request-global-permission";
 
 /**
@@ -196,7 +196,19 @@ export function requirePermission(permissionId: string, options: RequirePermissi
     await next();
   });
   const documentation = describeRoute({
-    responses: describeErrorResponse(403, `The credential lacks the \`${permissionId}\` permission, or the team can't use this operation.`, insufficientPermissionBody),
+    // A getter, as `security` below: whether the permission can be held for some resources only is
+    // known once the package that registers it has
+    get responses() {
+      const resourceScopeType = getRegisteredPermission(permissionId)?.resourceScopeType;
+      const resources = resourceScopeType ? (getResourceScopeType(resourceScopeType)?.name.toLowerCase() ?? "resources") : null;
+      const limited = resources ? `, holds it for some ${resources} only and this request needs more than those` : "";
+
+      return describeErrorResponse(
+        403,
+        `The credential lacks the \`${permissionId}\` permission${limited}, or the team can't use this operation.`,
+        insufficientPermissionBody
+      );
+    },
     // OpenAPI 3.1 lets a requirement on any scheme list the roles it needs, so an API
     // key, Basic or JWT, documents the permission the route checks. A getter, since a
     // package can register its permissions after the routes that check them, so
