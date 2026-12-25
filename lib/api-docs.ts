@@ -23,7 +23,8 @@ export const permissionScopeSchema = z
   });
 
 const resourceScopeResourceType = z.string().openapi({
-  description: "The id of the kind of resource this is about.",
+  description:
+    "The id of the kind of resource this is about, such as `exchange.company` for a team's companies. More kinds may be added, so a client should keep an entry of a kind it doesn't know.",
 });
 
 /**

@@ -7,6 +7,7 @@ mock.module("@recommand/db", () => ({ db: {} }));
 process.env.JWT_SECRET ??= "test-only-signing-key-not-for-deployment";
 const { requireTeamAccess } = await import("../lib/auth-middleware");
 const { requirePermission } = await import("../lib/permissions/permission-middleware");
+const { registerPermission, registerResourceScopeType } = await import("../lib/permissions");
 
 const generateNotesDocument = () =>
   generateSpecs(
@@ -41,5 +42,19 @@ describe("requirePermission", () => {
     expect(document.components?.schemas?.InsufficientPermissionErrorResponse).toMatchObject({
       properties: { code: { anyOf: [{ enum: ["insufficient_permission", "outside_resource_scope", "two_factor_required"] }, { type: "string" }] } },
     });
+  });
+
+  it("says in the `403` that the credential may hold the permission for some resources only, once that's registered", async () => {
+    const app = new Hono().get("/pets", requirePermission("pets.read"), (c) => c.json({ pets: [], success: true }));
+    // After the route, as a package can register its permissions after the routes that check them
+    registerResourceScopeType({ id: "test.pet", listResources: async () => [], name: "Pets", readPermissionId: "pets.read" });
+    registerPermission({ delegation: "all", id: "pets.read", name: "Read pets", prerequisiteActorPermissionIds: [], resourceScopeType: "test.pet" });
+
+    expect((await generateSpecs(app)).paths["/pets"]?.get?.responses?.[403]?.description).toBe(
+      "The credential lacks the `pets.read` permission, holds it for some pets only and this request needs more than those, or the team can't use this operation."
+    );
+    expect((await generateNotesDocument()).paths["/notes"]?.get?.responses?.[403]?.description).toBe(
+      "The credential lacks the `notes.read` permission, or the team can't use this operation."
+    );
   });
 });
