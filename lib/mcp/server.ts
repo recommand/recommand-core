@@ -1,8 +1,8 @@
 import { getPrincipalResourceScope, listPrincipalTeamPermissionGrants } from "@core/data/principal-permissions";
 import { getTeam } from "@core/data/teams";
 import { audit } from "@core/lib/audit";
-import type { AuthenticatedUserContext } from "@core/lib/auth-middleware";
-import { checkTeamAccess, listReachableTeamIds } from "@core/lib/auth-middleware";
+import type { AuthenticatedUserContext, TeamAccess } from "@core/lib/auth-middleware";
+import { checkTeamAccess, listCredentialTeamAccess, listReachableTeamIds } from "@core/lib/auth-middleware";
 import { LIST_TEAMS_TOOL, listTeamsTool, teamIdInput, toToolDefinition } from "@core/lib/mcp/definitions";
 import { measureToolCall } from "@core/lib/mcp/metrics";
 import type { McpTool } from "@core/lib/mcp/tools";
@@ -150,6 +150,16 @@ const listResourceScopes = async (c: RequestContext, teamId: string, permissionI
 
 const permissionList = new Intl.ListFormat("en", { type: "conjunction" });
 
+type CredentialTeam = { access: TeamAccess; teamId: string };
+
+const requiresTwoFactor = ({ access }: CredentialTeam) => !access.allowed && access.reason === "two_factor_required";
+
+const refuseMissingTwoFactor = (teamIds: string[]) =>
+  failure(
+    `${teamIds.length > 1 ? "Teams" : "Team"} ${permissionList.format(teamIds)} ${teamIds.length > 1 ? "require" : "requires"} two-factor authentication, which the user who connected this app hasn't set up in their account yet.`,
+    { code: "two_factor_required" }
+  );
+
 const denied = async (c: RequestContext, tool: McpTool, reasonCode: string, teamId: string, teamReached: boolean) => {
   await audit(c, {
     action: "authorize",
@@ -164,7 +174,7 @@ const denied = async (c: RequestContext, tool: McpTool, reasonCode: string, team
   });
 };
 
-const callTool = async (c: RequestContext, tool: McpTool, teamIds: string[], args: unknown): Promise<CallToolResult> => {
+const callTool = async (c: RequestContext, tool: McpTool, teams: CredentialTeam[], args: unknown): Promise<CallToolResult> => {
   const schema = tool.input.merge(teamIdInput);
   const parsed = schema.safeParse(withScalarsFromStrings(schema, withoutEmptyStrings(args ?? {})));
   if (!parsed.success) {
@@ -176,8 +186,15 @@ const callTool = async (c: RequestContext, tool: McpTool, teamIds: string[], arg
 
   const { teamId: requestedTeamId, ...input } = parsed.data as { teamId?: string } & Record<string, unknown>;
 
+  const teamIds = teams.filter(({ access }) => access.allowed).map(({ teamId }) => teamId);
   const teamId = requestedTeamId ?? (teamIds.length === 1 ? teamIds[0] : undefined);
   if (!teamId) {
+    // Setting up two-factor authentication is then what lets the connection act at all
+    const twoFactorTeamIds = teams.filter(requiresTwoFactor).map(({ teamId }) => teamId);
+    if (teamIds.length === 0 && twoFactorTeamIds.length > 0) {
+      return refuseMissingTwoFactor(twoFactorTeamIds);
+    }
+
     return teamIds.length === 0
       ? failure("This connection doesn't reach any team, so there's none to act in.", { code: "team_not_reachable" })
       : failure(`This connection reaches several teams, so the call has to name one as \`teamId\`. ${LIST_TEAMS_TOOL} lists them.`, {
@@ -189,9 +206,7 @@ const callTool = async (c: RequestContext, tool: McpTool, teamIds: string[], arg
   if (!access.allowed) {
     await denied(c, tool, access.reason, teamId, false);
     if (access.reason === "two_factor_required") {
-      return failure(`Team ${teamId} requires two-factor authentication, which the user who connected this app hasn't set up in their account yet.`, {
-        code: "two_factor_required",
-      });
+      return refuseMissingTwoFactor([teamId]);
     }
 
     return failure(`This connection can't act in team ${teamId}. ${LIST_TEAMS_TOOL} lists the teams it can.`, { code: "team_not_reachable" });
@@ -303,14 +318,21 @@ export const createRequestServer = (c: RequestContext) => {
 
       // Measured once the tool is known, so a name no tool has never becomes a label
       return measureToolCall(call, async () => {
-        const teamIds = await listReachableTeamIds(c);
+        const teams = await listCredentialTeamAccess(c);
         if (!tool) {
-          const teams = await Promise.all(teamIds.map(getTeam));
+          // A team that requires two-factor authentication is listed too, so the model can say why it can't act there
+          const listed = await Promise.all(
+            teams
+              .filter((team) => team.access.allowed || requiresTwoFactor(team))
+              .map(async (team) => ({ team: await getTeam(team.teamId), twoFactorRequired: !team.access.allowed }))
+          );
 
-          return success({ teams: teams.filter((team) => !!team).map((team) => ({ id: team.id, name: team.name })) });
+          return success({
+            teams: listed.flatMap(({ team, twoFactorRequired }) => (team ? [{ id: team.id, name: team.name, twoFactorRequired }] : [])),
+          });
         }
 
-        return callTool(c, tool, teamIds, args);
+        return callTool(c, tool, teams, args);
       });
     })
   );
