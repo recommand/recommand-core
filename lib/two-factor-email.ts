@@ -1,3 +1,4 @@
+import { listActiveTeamManagers } from "@core/data/permissions";
 import { users } from "@core/db/schema";
 import { getEmailTemplate } from "@core/emails";
 import type { TwoFactorChange } from "@core/emails/two-factor-changed-email";
@@ -29,5 +30,33 @@ export const sendTwoFactorChangedEmail = async (userId: string, change: TwoFacto
     await sendEmail({ email: template.render(props), subject: template.subject(props), to: user.email });
   } catch (error) {
     console.error(`Failed to email a user that two-factor authentication changed (${change})`, error);
+  }
+};
+
+/**
+ * Tells a team's managers that its members no longer need two-factor authentication, in their own
+ * language: what a stolen session of one of them would change. The change is already made, so a
+ * failure to send is only logged.
+ */
+export const sendTwoFactorRequirementOffEmails = async (team: { id: string; name: string }, changedByUserId: string): Promise<void> => {
+  try {
+    const [[changedBy], managers, template] = await Promise.all([
+      db.select({ email: users.email }).from(users).where(eq(users.id, changedByUserId)).limit(1),
+      listActiveTeamManagers(team.id),
+      getEmailTemplate("two-factor-requirement-off-email"),
+    ]);
+    await Promise.all(
+      managers.map(async (manager) => {
+        const props = {
+          changedBy: changedBy?.email ?? null,
+          t: await createServerT(manager.language),
+          teamLink: `${process.env.BASE_URL}/team`,
+          teamName: team.name,
+        };
+        await sendEmail({ email: template.render(props), subject: template.subject(props), to: manager.email });
+      })
+    );
+  } catch (error) {
+    console.error(`Failed to email the managers of team ${team.id} that two-factor authentication is no longer required`, error);
   }
 };

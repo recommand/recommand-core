@@ -862,3 +862,10 @@ No access,Geen toegang
 You don't have access to this page,Je hebt geen toegang tot deze pagina
 Someone who manages {0} can give you access.,Iemand die {0} beheert\, kan je toegang geven.
 Open key,Sleutel openen
+Only a signed-in browser session can change whether the team requires two-factor authentication.,Alleen een aangemelde browsersessie kan wijzigen of het team tweefactorauthenticatie verplicht.
+You receive this email because you manage {0} on {1}.,Je ontvangt deze e-mail omdat je {0} beheert op {1}.
+Team security,Teambeveiliging
+{0} turned off the two-factor authentication requirement of {1}. From now on its members can act in the team after logging in with their password alone.,{0} heeft verplichte tweefactorauthenticatie voor {1} uitgeschakeld. Vanaf nu kunnen de leden in het team werken nadat ze met alleen hun wachtwoord zijn ingelogd.
+The two-factor authentication requirement of {0} was turned off. From now on its members can act in the team after logging in with their password alone.,Verplichte tweefactorauthenticatie voor {0} is uitgeschakeld. Vanaf nu kunnen de leden in het team werken nadat ze met alleen hun wachtwoord zijn ingelogd.
+Go to the team,Ga naar het team
+If this wasn't meant to happen\, turn the requirement back on and contact support.,Was dit niet de bedoeling? Zet de verplichting dan weer aan en neem contact op met support.
