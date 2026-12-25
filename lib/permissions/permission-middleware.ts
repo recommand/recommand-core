@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
+import type { DescribeRouteOptions } from "hono-openapi";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import "zod-openapi/extend";
@@ -108,6 +109,8 @@ export type RequirePermissionOptions =
        * out of its reach as well, so it can't tell a resource it may not see from one that isn't there.
        */
       notFound: (c: Context) => Promise<Response> | Response;
+      /** How the operation's OpenAPI description documents `notFound`'s answer, such as its `404`. */
+      notFoundResponse?: DescribeRouteOptions["responses"];
       /**
        * Names the resource the request acts on, and the request passes when the credential's resource
        * scope reaches it. `null` is for a resource that doesn't exist or that belongs to the whole team,
@@ -120,7 +123,7 @@ export type RequirePermissionOptions =
 /**
  * Lets the request through when its user, or the API key or OAuth grant it authenticated with, holds the team permission
  * for what the request acts on, and sets `c.var.resourceScope` to the resources it reaches with it.
- * The operation's OpenAPI description gains the 403, which names the permission, and lists the permission on
+ * The operation's OpenAPI description gains the 403, which names the permission, and `notFoundResponse`, and lists the permission on
  * its `httpBasic` and `jwt` security requirements, and on `oauth2` when an app can be granted it. A route that sets
  * its own `security` must do so before this middleware, since a later description replaces it.
  */
@@ -196,7 +199,10 @@ export function requirePermission(permissionId: string, options: RequirePermissi
     await next();
   });
   const documentation = describeRoute({
-    responses: describeErrorResponse(403, `The credential lacks the \`${permissionId}\` permission, or the team can't use this operation.`, insufficientPermissionBody),
+    responses: {
+      ...describeErrorResponse(403, `The credential lacks the \`${permissionId}\` permission, or the team can't use this operation.`, insufficientPermissionBody),
+      ...("notFound" in options ? options.notFoundResponse : undefined),
+    },
     // OpenAPI 3.1 lets a requirement on any scheme list the roles it needs, so an API
     // key, Basic or JWT, documents the permission the route checks. A getter, since a
     // package can register its permissions after the routes that check them, so

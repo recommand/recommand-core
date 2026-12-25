@@ -7,6 +7,7 @@ mock.module("@recommand/db", () => ({ db: {} }));
 process.env.JWT_SECRET ??= "test-only-signing-key-not-for-deployment";
 const { requireTeamAccess } = await import("../lib/auth-middleware");
 const { requirePermission } = await import("../lib/permissions/permission-middleware");
+const { describeErrorResponse } = await import("../lib/api-docs");
 
 const generateNotesDocument = () =>
   generateSpecs(
@@ -41,5 +42,22 @@ describe("requirePermission", () => {
     expect(document.components?.schemas?.InsufficientPermissionErrorResponse).toMatchObject({
       properties: { code: { anyOf: [{ enum: ["insufficient_permission", "outside_resource_scope", "two_factor_required"] }, { type: "string" }] } },
     });
+  });
+
+  it("documents the answer for a resource it can't find, beside its `403`", async () => {
+    const document = await generateSpecs(
+      new Hono().get(
+        "/notes/:noteId",
+        requirePermission("notes.read", {
+          notFound: (c) => c.json({ success: false }, 404),
+          notFoundResponse: describeErrorResponse(404, "Note not found"),
+          resource: (c) => ({ id: c.req.param("noteId") ?? "", type: "test.note" }),
+        }),
+        (c) => c.json({ success: true })
+      )
+    );
+
+    expect(Object.keys(document.paths["/notes/{noteId}"]?.get?.responses ?? {})).toEqual(["403", "404"]);
+    expect(document.paths["/notes/{noteId}"]?.get?.responses?.[404]).toMatchObject({ description: "Note not found" });
   });
 });
