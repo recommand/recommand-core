@@ -4,7 +4,7 @@ import { checkBasicAuth, createUser, getCurrentUser, getUsers, hasPassword, type
 import { AUTH_CHALLENGE_LIFETIMES, createAuthChallenge } from "@core/data/auth-challenges";
 import { listPasskeyCredentials } from "@core/data/passkeys";
 import { hasChosenLogin, hasTwoFactor, listSecondFactorMethods } from "@core/data/two-factor";
-import { createAuthenticationOptions } from "@core/lib/passkeys";
+import { createAuthenticationOptions, passkeyRequestOptionsSchema } from "@core/lib/passkeys";
 import { createSession, deleteSession, revokeUserSessions } from "@core/lib/session";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { Server } from "@recommand/lib/api";
@@ -23,7 +23,7 @@ import { sendEmail } from "@core/lib/email";
 import { getEmailTemplate } from "@core/emails";
 import { randomBytes } from "crypto";
 import { describeRoute } from "hono-openapi";
-import { describeErrorResponse, describeSuccessResponse, resourceScopeSchema } from "@core/lib/api-docs";
+import { describeErrorResponse, describeSuccessResponse, openEnum, resourceScopeSchema } from "@core/lib/api-docs";
 import { createServerT, resolveSupportedLanguage, toSupportedLanguage } from "@core/lib/translations-server";
 import { audit, hashAuditIdentifier } from "@core/lib/audit";
 import { isPublicSignupEnabled } from "@core/lib/signup";
@@ -38,9 +38,42 @@ function generateSecureToken(): string {
   return randomBytes(32).toString("hex"); // 64 character hex string
 }
 
+const secondFactorRequiredBody = z
+  .object({
+    code: z.literal("second_factor_required").optional().openapi({ description: "The password is right, and the user has to finish signing in with a second factor." }),
+    twoFactor: z
+      .object({
+        challenge: z.string().openapi({ description: "Identifies this sign-in to the routes that finish it." }),
+        methods: z.array(openEnum(z.enum(["passkey", "recovery_code", "totp"]))).openapi({ description: "The second factors the user can finish signing in with." }),
+        passkeyOptions: passkeyRequestOptionsSchema
+          .nullable()
+          .openapi({ description: "The options for `navigator.credentials.get()`, when the user has a passkey." }),
+      })
+      .optional()
+      .openapi({ ref: "LoginSecondFactorStep" }),
+  })
+  .openapi({ ref: "LoginSecondFactorErrorResponse" });
+
 const login = server.post(
   "/auth/login",
-  describeRoute({ hide: true, security: [] }),
+  describeRoute({
+    description:
+      "Sign in with an email address and a password. A user with two-factor authentication gets a `401` with `second_factor_required` instead, and finishes signing in with a second factor.",
+    hide: true,
+    operationId: "loginWithPassword",
+    responses: {
+      ...describeSuccessResponse("The user is signed in"),
+      ...describeErrorResponse(
+        401,
+        "The email address or password is wrong, the email address isn't confirmed yet, or the user has to finish signing in with a second factor",
+        secondFactorRequiredBody
+      ),
+      ...describeErrorResponse(429, "Too many attempts for this account or from this address"),
+    },
+    security: [],
+    summary: "Log In with a Password",
+    tags: ["Account"],
+  }),
   withTranslation(),
   zodValidator(
     "json",
