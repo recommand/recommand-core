@@ -303,9 +303,47 @@ describe("the MCP endpoint", () => {
     const authorization = await bearer(["one", "two"], ["test.read"]);
     expect((await callTool(authorization, "list_teams")).structuredContent).toEqual({
       teams: [
-        { id: "one", name: "One" },
-        { id: "two", name: "Two" },
+        { id: "one", name: "One", twoFactorRequired: false },
+        { id: "two", name: "Two", twoFactorRequired: false },
       ],
+    });
+  });
+
+  describe("for a team that requires two-factor authentication, which the user hasn't set up", () => {
+    beforeEach(async () => {
+      await pool.query("UPDATE teams SET require_two_factor = true WHERE id = 'one'");
+    });
+
+    test("lists the team as one that requires it", async () => {
+      const authorization = await bearer(["one", "two"], ["test.read"]);
+      expect((await callTool(authorization, "list_teams")).structuredContent).toEqual({
+        teams: [
+          { id: "one", name: "One", twoFactorRequired: true },
+          { id: "two", name: "Two", twoFactorRequired: false },
+        ],
+      });
+    });
+
+    test("says so when it's the only team, named or not", async () => {
+      const authorization = await bearer(["one"], ["test.read"]);
+      const expected = {
+        code: "two_factor_required",
+        message: "Team one requires two-factor authentication, which the user who connected this app hasn't set up in their account yet.",
+      };
+      expect((await callTool(authorization, "echo", { text: "hi" })).structuredContent).toEqual(expected);
+      expect((await callTool(authorization, "echo", { teamId: "one", text: "hi" })).structuredContent).toEqual(expected);
+    });
+
+    test("says so when every team the connection holds requires it", async () => {
+      await pool.query("UPDATE teams SET require_two_factor = true WHERE id = 'two'");
+      expect((await callTool(await bearer(["one", "two"], ["test.read"]), "echo", { text: "hi" })).structuredContent).toEqual({
+        code: "two_factor_required",
+        message: "Teams one and two require two-factor authentication, which the user who connected this app hasn't set up in their account yet.",
+      });
+    });
+
+    test("acts in the other team when that's the only one left", async () => {
+      expect((await callTool(await bearer(["one", "two"], ["test.read"]), "echo", { text: "hi" })).structuredContent.team).toBe("two");
     });
   });
 
