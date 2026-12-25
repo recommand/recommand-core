@@ -284,11 +284,21 @@ describe('OpenAPI description', () => {
     });
   });
 
-  test("keeps the team header's answers beside the 401", async () => {
+  test("keeps the team header's answers beside the 401 and 403", async () => {
     const { paths } = await generateSpecs(documented);
 
-    expect(Object.keys(paths['/team']?.get?.responses ?? {})).toEqual(['400', '401', '404']);
+    expect(Object.keys(paths['/team']?.get?.responses ?? {})).toEqual(['400', '401', '403', '404']);
     expect(paths['/team']?.get?.parameters).toContainEqual(expect.objectContaining({ in: 'header', name: 'Recommand-Team' }));
+  });
+
+  test('documents the 403 on every route that needs team access', async () => {
+    const { paths } = await generateSpecs(documented);
+
+    ['/team', '/{teamId}/data'].forEach((path) => {
+      expect(paths[path]?.get?.responses?.[403]).toMatchObject({
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/InsufficientPermissionErrorResponse' } } },
+      });
+    });
   });
 
   test("keeps the middleware's 401 beside the one a route describes after it", async () => {

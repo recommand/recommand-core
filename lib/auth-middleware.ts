@@ -343,6 +343,12 @@ export const listReachableTeamIds = async (c: Context): Promise<string[]> => {
   return credentialTeamId ? [credentialTeamId] : [];
 };
 
+const teamAccessForbiddenResponse = describeErrorResponse(
+  403,
+  "The team requires two-factor authentication, which the user hasn't set up, or the team isn't part of the OAuth access token's grant.",
+  insufficientPermissionBody
+);
+
 export function requireTeamAccess(options: TeamAccessOptions = {}) {
   const middleware = createMiddleware<AuthenticatedUserContext & AuthenticatedTeamContext>(
     async (c, next) => {
@@ -450,11 +456,11 @@ export function requireTeamAccess(options: TeamAccessOptions = {}) {
     }
   );
 
-  // A middleware carries one description, so the `401` joins the `Recommand-Team` header's
+  // A middleware carries one description, so the `401` and `403` join the `Recommand-Team` header's
+  const responses = { ...unauthorizedResponse, ...teamAccessForbiddenResponse };
+
   return describeMiddleware(
     middleware,
-    options.documentTeamHeader
-      ? { ...teamHeaderDescription, responses: { ...teamHeaderDescription.responses, ...unauthorizedResponse } }
-      : { responses: unauthorizedResponse }
+    options.documentTeamHeader ? { ...teamHeaderDescription, responses: { ...teamHeaderDescription.responses, ...responses } } : { responses }
   );
 }
