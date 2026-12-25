@@ -211,7 +211,7 @@ describe("leaving or deleting a team", () => {
   });
 
   test("deletes a grant once its last team is gone", async () => {
-    const { grant: left } = await grantFor("member", ["two"], ["test.read"]);
+    const { grant: left } = await grantFor("member", ["two"], ["test.read"], "dcr_read");
     const { grant: deleted } = await grantFor("admin", ["one"], ["test.read"]);
     const { grant: both } = await grantFor("member", ["one", "two"], ["test.read"]);
     await removeTeamMember("two", "member");

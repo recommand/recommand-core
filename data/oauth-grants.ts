@@ -19,7 +19,8 @@ import {
 } from "@core/lib/permissions";
 import { db } from "@recommand/db";
 import type { SQL } from "drizzle-orm";
-import { and, asc, desc, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, notExists, sql } from "drizzle-orm";
+import { parseClientIdUrl } from "@core/lib/oauth/client-metadata";
 import type { OAuthClient } from "./oauth-clients";
 
 export type OAuthGrant = typeof oauthGrants.$inferSelect;
@@ -91,6 +92,62 @@ const consentedResourceScope = (teamId: string, permissionId: string, resourceSc
 };
 
 /**
+ * Whether a new consent replaces what the client was granted before. A registered client is one
+ * install of an app, so consenting to it again is a new choice for that install, which can also
+ * narrow it. A first-party client or a client named by its metadata document is the same client on
+ * every device it is installed on, each with a grant of its own, so those grants are all kept.
+ */
+const replacesEarlierGrants = (client: OAuthClient) => client.kind === "dynamic" && !parseClientIdUrl(client.id);
+
+/**
+ * Removes the consent's teams from the user's earlier grants to a client, and deletes a grant left
+ * without anything, so its tokens stop working. Returns the deleted grants' IDs.
+ */
+const replaceEarlierGrants = async (tx: Transaction, input: { clientId: string; grantId: string; teamIds: string[]; userId: string }) => {
+  const earlierGrantIds = tx
+    .select({ id: oauthGrants.id })
+    .from(oauthGrants)
+    .where(and(eq(oauthGrants.userId, input.userId), eq(oauthGrants.clientId, input.clientId), ne(oauthGrants.id, input.grantId)));
+  const removed = await tx
+    .delete(principalPermissions)
+    .where(
+      and(
+        eq(principalPermissions.principalType, "oauth_grant"),
+        inArray(principalPermissions.principalId, earlierGrantIds),
+        inArray(principalPermissions.teamId, input.teamIds)
+      )
+    )
+    .returning({ grantId: principalPermissions.principalId });
+  const grantIds = [...new Set(removed.map(({ grantId }) => grantId))];
+  if (grantIds.length === 0) {
+    return [];
+  }
+
+  const emptied = await tx
+    .delete(oauthGrants)
+    .where(
+      and(
+        inArray(oauthGrants.id, grantIds),
+        notExists(
+          tx
+            .select({ permissionId: principalPermissions.permissionId })
+            .from(principalPermissions)
+            .where(and(eq(principalPermissions.principalType, "oauth_grant"), eq(principalPermissions.principalId, oauthGrants.id)))
+        ),
+        notExists(
+          tx
+            .select({ permissionId: principalGlobalPermissions.permissionId })
+            .from(principalGlobalPermissions)
+            .where(and(eq(principalGlobalPermissions.principalType, "oauth_grant"), eq(principalGlobalPermissions.principalId, oauthGrants.id)))
+        )
+      )
+    )
+    .returning({ id: oauthGrants.id });
+
+  return emptied.map(({ id }) => id);
+};
+
+/**
  * Records a user's consent for a client: the requested permissions in each team
  * the user picked. Per team, the grant gets the permissions the user holds there
  * as a member, and of the global ones those the user was given explicitly, so an
@@ -98,6 +155,9 @@ const consentedResourceScope = (teamId: string, permissionId: string, resourceSc
  * that the client may not be granted, or a team the user can't grant anything
  * in, is refused rather than left out. With `resourceScopes`, the permissions of
  * a team that can be limited to a kind of resource reach only the ones listed.
+ * For a registered client, the consent replaces what the user granted it before
+ * in these teams (see `replacesEarlierGrants`); `replacedGrantIds` are the
+ * earlier grants that were left without anything and deleted.
  */
 export const createGrant = async (input: {
   client: OAuthClient;
@@ -105,7 +165,12 @@ export const createGrant = async (input: {
   resourceScopes?: ConsentResourceScope[];
   teamIds: string[];
   userId: string;
-}): Promise<{ globalPermissionIds: string[]; grant: OAuthGrant; permissionGrantsByTeam: Map<string, PermissionGrant[]> }> => {
+}): Promise<{
+  globalPermissionIds: string[];
+  grant: OAuthGrant;
+  permissionGrantsByTeam: Map<string, PermissionGrant[]>;
+  replacedGrantIds: string[];
+}> => {
   const permissionIds = [...new Set(input.permissionIds)];
   const teamIds = [...new Set(input.teamIds)];
   if (permissionIds.length === 0) {
@@ -218,7 +283,11 @@ export const createGrant = async (input: {
       );
     }
 
-    return { globalPermissionIds: grantedGlobalPermissionIds, grant, permissionGrantsByTeam };
+    const replacedGrantIds = replacesEarlierGrants(input.client)
+      ? await replaceEarlierGrants(tx, { clientId: input.client.id, grantId: grant.id, teamIds, userId: input.userId })
+      : [];
+
+    return { globalPermissionIds: grantedGlobalPermissionIds, grant, permissionGrantsByTeam, replacedGrantIds };
   });
 };
 
@@ -448,9 +517,12 @@ export type ConnectedApp = {
 };
 
 /**
- * The apps a user connected, most recently connected first. Connecting an app
- * again makes another grant; its grants show as one app, holding what they hold
- * together, connected when the first was made and last used when any was.
+ * The apps a user connected, most recently connected first. Connecting a
+ * first-party app, or an app named by its metadata document, again makes
+ * another grant, as each device it is installed on has its own; a registered
+ * app's new grant replaces its earlier ones in the same teams. An app's grants
+ * show as one app, holding what they hold together, connected when the first
+ * was made and last used when any was.
  */
 export const listConnectedApps = async (userId: string): Promise<ConnectedApp[]> => {
   const grants = await db
