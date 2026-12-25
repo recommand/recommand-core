@@ -771,3 +771,7 @@ The password was removed from your {0} account. From now on you log in with a pa
 After this you log in with your passkey only. If you lose it\, you need both access to your email and one of your recovery codes to get back in.,Je logt dan alleen nog in met je passkey. Raak je die kwijt\, dan heb je zowel toegang tot je e-mail als een van je herstelcodes nodig om weer in te loggen.
 If this wasn't you\, remove "{0}" from your account right away\, change your password and contact support.,Was jij dit niet? Verwijder "{0}" dan meteen uit je account\, wijzig je wachtwoord en neem contact op met support.
 If this wasn't you\, remove "{0}" from your account right away and contact support.,Was jij dit niet? Verwijder "{0}" dan meteen uit je account en neem contact op met support.
+Password changed,Wachtwoord gewijzigd
+The password of your {0} account was changed. You were signed out everywhere else.,Het wachtwoord van je {0}-account is gewijzigd. Je bent overal anders uitgelogd.
+A password was set for your {0} account. It can now be used to log in\, together with your second factor.,Er is een wachtwoord ingesteld voor je {0}-account. Je kunt er nu mee inloggen\, samen met je tweede factor.
+If this wasn't you\, reset your password right away with "Forgot your password?" on the login page and contact support.,Was jij dit niet? Stel dan meteen een nieuw wachtwoord in via "Wachtwoord vergeten?" op de inlogpagina en neem contact op met support.

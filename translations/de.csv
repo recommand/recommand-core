@@ -771,3 +771,7 @@ The password was removed from your {0} account. From now on you log in with a pa
 After this you log in with your passkey only. If you lose it\, you need both access to your email and one of your recovery codes to get back in.,Danach melden Sie sich nur noch mit Ihrem Passkey an. Wenn Sie ihn verlieren\, benötigen Sie sowohl Zugriff auf Ihre E-Mails als auch einen Ihrer Wiederherstellungscodes\, um sich wieder anzumelden.
 If this wasn't you\, remove "{0}" from your account right away\, change your password and contact support.,Wenn Sie das nicht waren\, entfernen Sie "{0}" sofort aus Ihrem Konto\, ändern Sie Ihr Passwort und wenden Sie sich an den Support.
 If this wasn't you\, remove "{0}" from your account right away and contact support.,Wenn Sie das nicht waren\, entfernen Sie "{0}" sofort aus Ihrem Konto und wenden Sie sich an den Support.
+Password changed,Passwort geändert
+The password of your {0} account was changed. You were signed out everywhere else.,Das Passwort Ihres {0}-Kontos wurde geändert. Sie wurden überall sonst abgemeldet.
+A password was set for your {0} account. It can now be used to log in\, together with your second factor.,Für Ihr {0}-Konto wurde ein Passwort festgelegt. Es kann jetzt zusammen mit Ihrem zweiten Faktor zur Anmeldung verwendet werden.
+If this wasn't you\, reset your password right away with "Forgot your password?" on the login page and contact support.,Wenn Sie das nicht waren\, setzen Sie Ihr Passwort sofort über "Passwort vergessen?" auf der Anmeldeseite zurück und wenden Sie sich an den Support.
