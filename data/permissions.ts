@@ -85,6 +85,23 @@ export const assertTeamKeepsManager = async (tx: PermissionReader, teamId: strin
   }
 };
 
+/**
+ * The team's active managers, as `assertTeamKeepsManager` counts them: members with a confirmed email
+ * who hold `core.team.manage`, without Recommand admins with support access.
+ */
+export const listActiveTeamManagers = async (teamId: string, reader: PermissionReader = db) =>
+  reader
+    .select({ email: users.email, language: users.language })
+    .from(userPermissions)
+    .innerJoin(teamMembers, and(eq(teamMembers.teamId, userPermissions.teamId), eq(teamMembers.userId, userPermissions.userId)))
+    .innerJoin(users, eq(users.id, userPermissions.userId))
+    .where(and(
+      eq(userPermissions.teamId, teamId),
+      eq(userPermissions.permissionId, TEAM_MANAGE_PERMISSION),
+      eq(users.emailVerified, true),
+      eq(users.isAdmin, false),
+    ));
+
 async function isUserAdmin(userId: string, reader: PermissionReader = db): Promise<boolean> {
   const [user] = await reader
     .select({ isAdmin: users.isAdmin })

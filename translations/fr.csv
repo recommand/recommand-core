@@ -771,3 +771,10 @@ The password was removed from your {0} account. From now on you log in with a pa
 After this you log in with your passkey only. If you lose it\, you need both access to your email and one of your recovery codes to get back in.,Vous vous connecterez ensuite uniquement avec votre clé d'accès. Si vous la perdez\, il vous faudra à la fois l'accès à votre messagerie et l'un de vos codes de récupération pour vous reconnecter.
 If this wasn't you\, remove "{0}" from your account right away\, change your password and contact support.,Si vous n'êtes pas à l'origine de cette modification\, supprimez immédiatement "{0}" de votre compte\, changez votre mot de passe et contactez le support.
 If this wasn't you\, remove "{0}" from your account right away and contact support.,Si vous n'êtes pas à l'origine de cette modification\, supprimez immédiatement "{0}" de votre compte et contactez le support.
+Only a signed-in browser session can change whether the team requires two-factor authentication.,Seule une session de navigateur connectée peut modifier l'exigence de l'authentification à deux facteurs pour l'équipe.
+You receive this email because you manage {0} on {1}.,Vous recevez cet e-mail car vous gérez {0} sur {1}.
+Team security,Sécurité de l'équipe
+{0} turned off the two-factor authentication requirement of {1}. From now on its members can act in the team after logging in with their password alone.,{0} a désactivé l'exigence de l'authentification à deux facteurs pour {1}. Désormais\, ses membres peuvent agir dans l'équipe après s'être connectés avec leur seul mot de passe.
+The two-factor authentication requirement of {0} was turned off. From now on its members can act in the team after logging in with their password alone.,L'exigence de l'authentification à deux facteurs pour {0} a été désactivée. Désormais\, ses membres peuvent agir dans l'équipe après s'être connectés avec leur seul mot de passe.
+Go to the team,Accéder à l'équipe
+If this wasn't meant to happen\, turn the requirement back on and contact support.,Si ce n'était pas voulu\, réactivez l'exigence et contactez le support.
