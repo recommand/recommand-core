@@ -159,8 +159,11 @@ describe("signing up", () => {
 
   test("can end with a password", async () => {
     const { cookie } = await signUp();
+    emails.length = 0;
     expect((await post("/account/password", { confirmation: null, newPassword: "short" }, cookie)).status).toBe(400);
     expect((await post("/account/password", { confirmation: null, newPassword: PASSWORD }, cookie)).status).toBe(200);
+    // The account had no way to log in before, so there's no change to warn about
+    expect(emails).toEqual([]);
     expect(await me(cookie)).toMatchObject({ hasPassword: true, twoFactorEnabled: false });
     expect((await post("/auth/login", { email: EMAIL, password: PASSWORD })).body).toEqual({ success: true });
     // From here on it's changed with the password it has
@@ -327,8 +330,10 @@ describe("a user without a password", () => {
   test("can set a password, which then asks for a second factor, and can remove the passkey", async () => {
     const { cookie, passkey } = await signUpWithPasskey();
     const elsewhere = (await logInWith(passkey)).cookie;
+    emails.length = 0;
     expect((await request("PUT", "/account/password", { body: { currentPassword: "", newPassword: PASSWORD }, cookie })).status).toBe(400);
     expect((await post("/account/password", { confirmation: await confirmWith(passkey, cookie), newPassword: PASSWORD }, cookie)).status).toBe(200);
+    expect(emails).toEqual([expect.objectContaining({ subject: "Password set", to: EMAIL })]);
     expect(await isSignedIn(cookie)).toBe(true);
     expect(await isSignedIn(elsewhere)).toBe(false);
     expect(await methods(cookie)).toEqual(["password", "passkey", "code"]);
@@ -359,6 +364,17 @@ describe("a user without a password", () => {
     const back = await post("/auth/reset-password/log-in", { token });
     expect(back.status).toBe(200);
     await addPasskey(back.cookie!, id);
+  });
+});
+
+describe("changing the password", () => {
+  test("emails the user, and only once it's changed", async () => {
+    const cookie = (await post("/auth/login", { email: "member@example.com", password: PASSWORD })).cookie!;
+    const change = (currentPassword: string) => request("PUT", "/account/password", { body: { currentPassword, newPassword: "another password" }, cookie });
+    expect((await change("a wrong password")).status).toBe(400);
+    expect(emails).toEqual([]);
+    expect((await change(PASSWORD)).status).toBe(200);
+    expect(emails).toEqual([expect.objectContaining({ subject: "Password changed", to: "member@example.com" })]);
   });
 });
 

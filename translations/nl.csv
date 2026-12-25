@@ -869,3 +869,7 @@ Team security,Teambeveiliging
 The two-factor authentication requirement of {0} was turned off. From now on its members can act in the team after logging in with their password alone.,Verplichte tweefactorauthenticatie voor {0} is uitgeschakeld. Vanaf nu kunnen de leden in het team werken nadat ze met alleen hun wachtwoord zijn ingelogd.
 Go to the team,Ga naar het team
 If this wasn't meant to happen\, turn the requirement back on and contact support.,Was dit niet de bedoeling? Zet de verplichting dan weer aan en neem contact op met support.
+Password changed,Wachtwoord gewijzigd
+The password of your {0} account was changed. You were signed out everywhere else.,Het wachtwoord van je {0}-account is gewijzigd. Je bent overal anders uitgelogd.
+A password was set for your {0} account. It can now be used to log in\, together with your second factor.,Er is een wachtwoord ingesteld voor je {0}-account. Je kunt er nu mee inloggen\, samen met je tweede factor.
+If this wasn't you\, reset your password right away with "Forgot your password?" on the login page and contact support.,Was jij dit niet? Stel dan meteen een nieuw wachtwoord in via "Wachtwoord vergeten?" op de inlogpagina en neem contact op met support.
