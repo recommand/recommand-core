@@ -22,6 +22,10 @@ export function registerNotificationKind<TData>(definition: NotificationKind<TDa
   if (definition.appliesTo && preferenceScopeOf(definition) !== "team") {
     throw new Error(`Notification kind ${definition.kind} depends on the team, so its preferenceScope must be team`);
   }
+  // The summaries are chosen on the page with the choices per team.
+  if (definition.supportsSummary && preferenceScopeOf(definition) !== "team") {
+    throw new Error(`Notification kind ${definition.kind} supports summaries, so its preferenceScope must be team`);
+  }
   kinds.set(definition.kind, definition);
 }
 

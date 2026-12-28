@@ -643,3 +643,6 @@ Your notifications could not be loaded,Vos notifications n'ont pas pu être char
 Reload the page to try again.,Rechargez la page pour réessayer.
 Notifications on,Notifications activées
 Notifications off,Notifications désactivées
+This notification can't be in a summary,Cette notification ne peut pas figurer dans un résumé
+You have the maximum number of summaries in this team,Vous avez atteint le nombre maximal de résumés dans cette équipe
+Unknown summary,Résumé inconnu

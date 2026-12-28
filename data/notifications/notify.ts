@@ -3,6 +3,8 @@ import {
   notificationActionTokens,
   notificationDeliveries,
   notificationPreferences,
+  notificationSummaries,
+  notificationSummaryItems,
   notificationTeamPreferences,
   notifications,
 } from "@core/db/notification-schema";
@@ -13,6 +15,7 @@ import type { NotificationKind } from "@core/lib/notifications/types";
 import { db } from "@recommand/db";
 import { and, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import type { Tx } from "../rules/db";
+import { listChosenSummaries } from "./summaries";
 
 type Executor = Tx | typeof db;
 
@@ -35,8 +38,9 @@ export type NotifyInput = {
 };
 
 /**
- * Records a notification for each user who has a channel for the kind, with a
- * pending delivery per channel. It sends nothing: the delivery worker does.
+ * Records a notification for each user who gets the kind: with a pending
+ * delivery per channel, waiting for their summaries, or both. It sends nothing:
+ * the workers do.
  * Users who are not members of the team, or lack the permission the kind
  * needs, are left out. Returns the new notifications; a repeated idempotency
  * key creates none.
@@ -57,12 +61,14 @@ export async function notify(input: NotifyInput): Promise<Array<{ id: string; us
 
   const allowedIds = new Set(await listAllowedMembers(kind, input.teamId, userIds, executor));
   const channelsOf = await getChosenChannels(kind, input.teamId, userIds, executor);
+  const summariesOf = await listChosenSummaries(kind, input.teamId, userIds, executor);
   const actionsEnabled = Boolean(input.actions?.enabled && kind.actions?.length);
 
   const created: Array<{ id: string; userId: string }> = [];
   for (const userId of userIds.filter((id) => allowedIds.has(id))) {
     const channels = channelsOf(userId);
-    if (channels.length === 0) {
+    const summaryIds = summariesOf.get(userId) ?? [];
+    if (channels.length === 0 && summaryIds.length === 0) {
       continue;
     }
     const [row] = await executor
@@ -84,12 +90,27 @@ export async function notify(input: NotifyInput): Promise<Array<{ id: string; us
     if (!row) {
       continue;
     }
-    await executor
-      .insert(notificationDeliveries)
-      .values(channels.map((channel) => ({ notificationId: row.id, channel })));
+    if (channels.length > 0) {
+      await executor
+        .insert(notificationDeliveries)
+        .values(channels.map((channel) => ({ notificationId: row.id, channel })));
+    }
+    if (summaryIds.length > 0) {
+      await addToSummaries(row.id, summaryIds, executor);
+    }
     created.push({ id: row.id, userId });
   }
   return created;
+}
+
+/** Makes a notification wait for the summaries. One that the user removes in the meantime is left out. */
+async function addToSummaries(notificationId: string, summaryIds: string[], executor: Executor) {
+  await executor.execute(sql`
+    insert into ${notificationSummaryItems} (notification_id, summary_id)
+    select ${notificationId}, ${notificationSummaries.id}
+    from ${notificationSummaries}
+    where ${inArray(notificationSummaries.id, summaryIds)}
+    for key share`);
 }
 
 /** Notifies the members of the team who get the kind there. For kinds about the state of a team. */
@@ -143,8 +164,8 @@ async function listChoices(kind: NotificationKind, teamId: string, userIds: stri
 
 /**
  * Says that the thing behind `key` no longer needs the users, for example
- * because someone else handled it. Pending deliveries are skipped and the
- * action links stop working. It sends no message. Returns the notifications
+ * because someone else handled it. Pending deliveries are skipped, summaries
+ * leave it out and the action links stop working. It sends no message. Returns the notifications
  * it withdrew. `acted` is true when the user acted from a link of the
  * notification, also while that action is still running. Core does not know
  * who acted in the app: the caller leaves those users out itself.

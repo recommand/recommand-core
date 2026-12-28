@@ -3,6 +3,7 @@ import { render } from "@react-email/render";
 import { createActionToken, verifyActionToken } from "../lib/notifications/action-tokens";
 import { chooseChannels } from "../lib/notifications/channel-choice";
 import { registerNotificationKind } from "../lib/notifications/registry";
+import { nextSummaryAt, type SummarySchedule } from "../lib/notifications/summary-schedule";
 import { usersWhoDidNotAct } from "../lib/notifications/withdrawn";
 import { NotificationEmail } from "../emails/notification-email";
 
@@ -56,6 +57,18 @@ describe("registerNotificationKind", () => {
     ).toThrow("preferenceScope must be team");
   });
 
+  test("a kind that supports the summary needs a choice per team", () => {
+    expect(() =>
+      registerNotificationKind({
+        kind: "test.summary",
+        ui: { label: "Quota", group: "Team" },
+        defaultChannels: [],
+        render: async () => ({ title: "Quota" }),
+        supportsSummary: true,
+      })
+    ).toThrow("preferenceScope must be team");
+  });
+
   test("a permission needs a choice per team", () => {
     const kind = {
       kind: "test.permission",
@@ -66,6 +79,31 @@ describe("registerNotificationKind", () => {
     };
     expect(() => registerNotificationKind(kind)).toThrow("preferenceScope must be team");
     expect(() => registerNotificationKind({ ...kind, preferenceScope: "account" })).toThrow("preferenceScope must be team");
+  });
+});
+
+describe("nextSummaryAt", () => {
+  const weekly = { frequency: "weekly", hour: 8, timeZone: "Europe/Brussels", weekday: 1 } as const;
+  const next = (schedule: SummarySchedule, after: string) => nextSummaryAt(schedule, new Date(after)).toISOString();
+
+  test("a weekly summary comes on its day, at its hour in the time zone", () => {
+    expect(next(weekly, "2026-12-30T10:00:00Z")).toBe("2027-01-04T07:00:00.000Z");
+    expect(next({ ...weekly, timeZone: "America/New_York", weekday: 7 }, "2026-12-30T10:00:00Z")).toBe("2027-01-03T13:00:00.000Z");
+    // Right after a summary, the next one is a week later
+    expect(next(weekly, "2027-01-04T07:00:00Z")).toBe("2027-01-11T07:00:00.000Z");
+  });
+
+  test("a weekday summary leaves out the weekend", () => {
+    expect(next({ ...weekly, frequency: "weekdays" }, "2027-01-01T07:00:00Z")).toBe("2027-01-04T07:00:00.000Z");
+  });
+
+  test("it keeps its hour when the clock changes, and comes once in the hour that is repeated or skipped", () => {
+    expect(next(weekly, "2026-03-23T07:00:00Z")).toBe("2026-03-30T06:00:00.000Z");
+    expect(next(weekly, "2026-10-19T06:00:00Z")).toBe("2026-10-26T07:00:00.000Z");
+    const atNight = { ...weekly, hour: 2, weekday: 7 };
+    expect(next(atNight, "2026-03-28T12:00:00Z")).toBe("2026-03-29T01:00:00.000Z");
+    expect(next(atNight, "2026-10-24T12:00:00Z")).toBe("2026-10-25T01:00:00.000Z");
+    expect(next(atNight, "2026-10-25T01:00:00Z")).toBe("2026-11-01T01:00:00.000Z");
   });
 });
 

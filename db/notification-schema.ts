@@ -17,7 +17,7 @@ import { teamMembers, teams, users } from "./schema";
 
 // ---------------------------------------------------------------------------
 // Notifications: messages to one user about one subject, their deliveries per
-// channel, the users' channel choices and the action links. See
+// channel, the users' choices, their summaries and the action links. See
 // docs/notifications.md.
 // ---------------------------------------------------------------------------
 
@@ -69,6 +69,8 @@ export const notificationDeliveryStatusEnum = pgEnum("notification_delivery_stat
   "skipped",
 ]);
 
+type NotificationAttempt = { at: string; status: "sent" | "failed"; error: string | null };
+
 export const notificationDeliveries = pgTable(
   "notification_deliveries",
   {
@@ -83,7 +85,7 @@ export const notificationDeliveries = pgTable(
     attempts: integer("attempts").notNull().default(0),
     // Every attempt: when it ran, how it ended and the error, oldest first.
     attemptLog: jsonb("attempt_log")
-      .$type<Array<{ at: string; status: "sent" | "failed"; error: string | null }>>()
+      .$type<NotificationAttempt[]>()
       .notNull()
       .default([]),
     retryAt: timestamp("retry_at", { withTimezone: true }).notNull().defaultNow(),
@@ -123,6 +125,7 @@ export const notificationTeamPreferences = pgTable(
     teamId: text("team_id").notNull(),
     userId: text("user_id").notNull(),
     kind: text("kind").notNull(),
+    // Where the user hears about it right away.
     channels: jsonb("channels").$type<string[]>().notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: autoUpdateTimestamp(),
@@ -134,6 +137,115 @@ export const notificationTeamPreferences = pgTable(
       columns: [table.teamId, table.userId],
       foreignColumns: [teamMembers.teamId, teamMembers.userId],
     }).onDelete("cascade"),
+  ]
+);
+
+export const notificationSummaryFrequencyEnum = pgEnum("notification_summary_frequency", ["weekdays", "weekly"]);
+
+// The summaries a user set up in a team, each with its own schedule. They belong
+// to the membership, so they are deleted when the user leaves the team.
+export const notificationSummaries = pgTable(
+  "notification_summaries",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => "nts_" + ulid()),
+    teamId: text("team_id").notNull(),
+    userId: text("user_id").notNull(),
+    name: text("name").notNull(),
+    frequency: notificationSummaryFrequencyEnum("frequency").notNull(),
+    // 1 is Monday and 7 is Sunday. Only used when the frequency is weekly.
+    weekday: integer("weekday").notNull(),
+    hour: integer("hour").notNull(),
+    // An IANA time zone, such as Europe/Brussels.
+    timeZone: text("time_zone").notNull(),
+    nextAt: timestamp("next_at", { withTimezone: true }).notNull(),
+    // Where the next one starts: the end of the previous one, or when the user added the summary.
+    summarizedUntil: timestamp("summarized_until", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: autoUpdateTimestamp(),
+  },
+  (table) => [
+    index("notification_summaries_next_idx").on(table.nextAt),
+    index("notification_summaries_member_idx").on(table.teamId, table.userId, table.createdAt),
+    foreignKey({
+      name: "notification_summaries_member_fk",
+      columns: [table.teamId, table.userId],
+      foreignColumns: [teamMembers.teamId, teamMembers.userId],
+    }).onDelete("cascade"),
+  ]
+);
+
+// The kinds a user gets in each of their summaries. Both are of the same team.
+export const notificationSummaryKinds = pgTable(
+  "notification_summary_kinds",
+  {
+    summaryId: text("summary_id")
+      .references(() => notificationSummaries.id, { onDelete: "cascade" })
+      .notNull(),
+    teamId: text("team_id").notNull(),
+    userId: text("user_id").notNull(),
+    kind: text("kind").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.teamId, table.userId, table.kind, table.summaryId] }),
+    index("notification_summary_kinds_summary_idx").on(table.summaryId),
+    foreignKey({
+      name: "notification_summary_kinds_preference_fk",
+      columns: [table.teamId, table.userId, table.kind],
+      foreignColumns: [
+        notificationTeamPreferences.teamId,
+        notificationTeamPreferences.userId,
+        notificationTeamPreferences.kind,
+      ],
+    }).onDelete("cascade"),
+  ]
+);
+
+// Every time a summary had something to report, and how sending it went.
+export const notificationSummaryDeliveries = pgTable(
+  "notification_summary_deliveries",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => "nsd_" + ulid()),
+    summaryId: text("summary_id")
+      .references(() => notificationSummaries.id, { onDelete: "cascade" })
+      .notNull(),
+    periodStart: timestamp("period_start", { withTimezone: true }).notNull(),
+    periodEnd: timestamp("period_end", { withTimezone: true }).notNull(),
+    status: notificationDeliveryStatusEnum("status").notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    attemptLog: jsonb("attempt_log").$type<NotificationAttempt[]>().notNull().default([]),
+    retryAt: timestamp("retry_at", { withTimezone: true }).notNull().defaultNow(),
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
+    lastError: text("last_error"),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: autoUpdateTimestamp(),
+  },
+  (table) => [
+    index("notification_summary_deliveries_ready_idx").on(table.status, table.retryAt),
+    index("notification_summary_deliveries_summary_idx").on(table.summaryId, table.createdAt),
+  ]
+);
+
+// The notifications in each summary. Without a delivery yet, they wait for the next one.
+export const notificationSummaryItems = pgTable(
+  "notification_summary_items",
+  {
+    notificationId: text("notification_id")
+      .references(() => notifications.id, { onDelete: "cascade" })
+      .notNull(),
+    summaryId: text("summary_id")
+      .references(() => notificationSummaries.id, { onDelete: "cascade" })
+      .notNull(),
+    deliveryId: text("delivery_id").references(() => notificationSummaryDeliveries.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.notificationId, table.summaryId] }),
+    index("notification_summary_items_summary_idx").on(table.summaryId, table.deliveryId),
+    index("notification_summary_items_delivery_idx").on(table.deliveryId),
   ]
 );
 

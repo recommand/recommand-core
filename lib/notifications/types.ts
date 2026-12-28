@@ -97,6 +97,12 @@ export type NotificationKind<TData = any> = {
    * it and get nothing. Only for kinds whose `preferenceScope` is `team`.
    */
   appliesTo?: (teamId: string) => Promise<boolean>;
+  /**
+   * Whether a user can also get the kind in their summaries, next to or instead
+   * of a message right away. Leave it out for a kind that can't wait, such as a
+   * request to approve. Only for kinds whose `preferenceScope` is `team`.
+   */
+  supportsSummary?: boolean;
   /** The channels a user gets when they chose none. Empty: off until the user turns it on. */
   defaultChannels: string[];
   /** Runs when a delivery is sent and when the confirmation page opens. */
