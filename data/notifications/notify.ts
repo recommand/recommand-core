@@ -53,14 +53,12 @@ export async function notify(input: NotifyInput): Promise<Array<{ id: string; us
   }
 
   const allowedIds = new Set(await listAllowedMembers(kind, input.teamId, userIds, executor));
-  const preferences = await listChoices(kind, input.teamId, userIds, executor);
-  const preferred = new Map(preferences.map((row) => [row.userId, row.channels]));
-  const registered = listNotificationChannels().map((channel) => channel.channel);
+  const channelsOf = await getChosenChannels(kind, input.teamId, userIds, executor);
   const actionsEnabled = Boolean(input.actions?.enabled && kind.actions?.length);
 
   const created: Array<{ id: string; userId: string }> = [];
   for (const userId of userIds.filter((id) => allowedIds.has(id))) {
-    const channels = chooseChannels(preferred.get(userId), kind.defaultChannels, registered);
+    const channels = channelsOf(userId);
     if (channels.length === 0) {
       continue;
     }
@@ -101,6 +99,14 @@ async function listAllowedMembers(kind: NotificationKind, teamId: string, userId
     .from(teamMembers)
     .where(and(eq(teamMembers.teamId, teamId), inArray(teamMembers.userId, userIds)));
   return members.map((member) => member.userId);
+}
+
+/** Looks up the channels each of the users gets the kind through in this team. */
+export async function getChosenChannels(kind: NotificationKind, teamId: string, userIds: string[], executor: Executor = db) {
+  const choices = await listChoices(kind, teamId, userIds, executor);
+  const chosen = new Map(choices.map((row) => [row.userId, row.channels]));
+  const registered = listNotificationChannels().map((channel) => channel.channel);
+  return (userId: string) => chooseChannels(chosen.get(userId), kind.defaultChannels, registered);
 }
 
 /** What the users chose for the kind: in this team, or for their account. */

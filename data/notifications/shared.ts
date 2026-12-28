@@ -4,7 +4,12 @@ import { teamMembers, teams, users } from "@core/db/schema";
 import { baseUrl } from "@core/emails/components/shared";
 import { getNotificationKind, preferenceScopeOf } from "@core/lib/notifications/registry";
 import { teamNotificationSettingsPath } from "@core/lib/notifications/settings-path";
-import type { NotificationContent, NotificationKind, NotificationRecord } from "@core/lib/notifications/types";
+import type {
+  NotificationContent,
+  NotificationKind,
+  NotificationRecord,
+  NotificationRenderContext,
+} from "@core/lib/notifications/types";
 import { createServerT } from "@core/lib/translations-server";
 import { db } from "@recommand/db";
 import { and, eq } from "drizzle-orm";
@@ -67,17 +72,19 @@ export function kindOf(notification: NotificationRow) {
   return kind;
 }
 
+export type Recipient = NonNullable<Awaited<ReturnType<typeof getRecipient>>>;
+
+/** What a kind gets to write a message to the recipient, in their language. */
+export async function createRenderContext({ user, team }: Recipient): Promise<NotificationRenderContext> {
+  return { t: await createServerT(user.language), language: user.language, user, team };
+}
+
 /** Renders a notification in the recipient's language, with its kind's actions. */
-export async function renderNotification(
-  notification: NotificationRow,
-  recipient: NonNullable<Awaited<ReturnType<typeof getRecipient>>>
-) {
+export async function renderNotification(notification: NotificationRow, recipient: Recipient) {
   const kind = kindOf(notification);
-  const t = await createServerT(recipient.user.language);
-  const content: NotificationContent = await kind.render(
-    { t, language: recipient.user.language, user: recipient.user, team: recipient.team },
-    toNotificationRecord(notification)
-  );
+  const context = await createRenderContext(recipient);
+  const { t } = context;
+  const content: NotificationContent = await kind.render(context, toNotificationRecord(notification));
   const actions = notification.actionsEnabled
     ? (kind.actions ?? []).map((action) => ({
         ...action,
