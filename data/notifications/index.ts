@@ -8,3 +8,4 @@ export { usersWhoDidNotAct } from "@core/lib/notifications/withdrawn";
 export type * from "@core/lib/notifications/types";
 export { notify, notifyTeam, withdrawNotifications, type NotifyInput } from "./notify";
 export { processNotificationDeliveries } from "./deliveries";
+export { processNotificationSummaries } from "./summary-deliveries";

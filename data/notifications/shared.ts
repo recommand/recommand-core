@@ -3,7 +3,7 @@ import { notifications } from "@core/db/notification-schema";
 import { teamMembers, teams, users } from "@core/db/schema";
 import { baseUrl } from "@core/emails/components/shared";
 import { getNotificationKind, preferenceScopeOf } from "@core/lib/notifications/registry";
-import { teamNotificationSettingsPath } from "@core/lib/notifications/settings-path";
+import { TEAM_PARAM, teamNotificationSettingsPath } from "@core/lib/notifications/settings-path";
 import type {
   NotificationContent,
   NotificationKind,
@@ -18,7 +18,19 @@ export type NotificationRow = typeof notifications.$inferSelect;
 
 /** The page where a user chooses the channels of a kind: per team, or once for their account. */
 export function notificationSettingsUrl(kind: NotificationKind, teamId: string) {
-  return `${baseUrl}${preferenceScopeOf(kind) === "team" ? teamNotificationSettingsPath(teamId) : "/account"}`;
+  return preferenceScopeOf(kind) === "team" ? teamNotificationSettingsUrl(teamId) : `${baseUrl}/account`;
+}
+
+/** The page where a member sets up their own notifications and summaries in the team. */
+export const teamNotificationSettingsUrl = (teamId: string) => `${baseUrl}${teamNotificationSettingsPath(teamId)}`;
+
+/** Makes a link to a page of the app open in this team. A link to another site stays as it is. */
+export function linkInTeam(url: string, teamId: string) {
+  const app = new URL(baseUrl);
+  const link = new URL(url, app);
+  if (link.origin !== app.origin) return url;
+  link.searchParams.set(TEAM_PARAM, teamId);
+  return link.href;
 }
 
 export function actionLinkUrl(token: string, action: string) {

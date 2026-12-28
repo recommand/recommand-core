@@ -644,5 +644,19 @@ Reload the page to try again.,Herlaad de pagina om het opnieuw te proberen.
 Notifications on,Meldingen aan
 Notifications off,Meldingen uit
 This notification can't be in a summary,Deze melding kan niet in een samenvatting
+Your notifications arrive at this address,Je meldingen komen aan op dit adres
+1 notification last week in {0},1 melding vorige week in {0}
+1 new notification in {0},1 nieuwe melding in {0}
+{0} notifications last week in {1},{0} meldingen vorige week in {1}
+{0} new notifications in {1},{0} nieuwe meldingen in {1}
+You get this email because you asked for a test.,Je krijgt deze e-mail omdat je een test hebt gevraagd.
+You get this every {0} about {1}.,Je krijgt deze e-mail elke {0} over {1}.
+You get this every weekday about {0}.,Je krijgt deze e-mail elke werkdag over {0}.
+Change your notifications,Je meldingen wijzigen
+Test,Test
+Test: {0},Test: {0}
+This is a test. Nothing is waiting for this summary now\, and it is not sent when there is nothing to report.,Dit is een test. Er staat nu niets klaar voor deze samenvatting\, en ze wordt niet verstuurd als er niets te melden is.
+Open {0},{0} openen
+Summary,Samenvatting
 You have the maximum number of summaries in this team,Je hebt het maximale aantal samenvattingen in dit team
 Unknown summary,Onbekende samenvatting

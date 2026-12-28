@@ -5,6 +5,7 @@ import { db } from "@recommand/db";
 import { desc, eq, sql } from "drizzle-orm";
 import { issueActionToken } from "./actions";
 import { getChosenChannels } from "./notify";
+import { RETRY_WAITS_SECONDS } from "./retry-waits";
 import {
   createRenderContext,
   getRecipient,
@@ -16,9 +17,6 @@ import {
   type Recipient,
 } from "./shared";
 
-// The waits after each failed attempt, as for event rule deliveries. The
-// attempt after the last wait is the last one.
-const RETRY_WAITS_SECONDS = [30, 60, 5 * 60, 30 * 60, 2 * 60 * 60];
 const GROUP_INTERVAL_MINUTES = 15;
 /** How many notifications a grouped message names. It counts the others. */
 const LISTED_IN_GROUP = 5;

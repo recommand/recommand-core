@@ -12,6 +12,9 @@ export function setNotificationEmailSender(next: NotificationEmailSender) {
   sender = next;
 }
 
+/** Sends an email that belongs to notifications, but is not a delivery of one: a summary. */
+export const sendNotificationEmail: NotificationEmailSender = (email) => sender(email);
+
 export const emailChannel: NotificationChannel = {
   channel: "email",
   ui: { label: "Email" },
