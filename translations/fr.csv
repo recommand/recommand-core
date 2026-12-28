@@ -779,7 +779,10 @@ Roles,Rôles
 A role gives a set of permissions. Tick as many as apply: they add up.,Un rôle accorde un ensemble d'autorisations. Cochez-en autant que nécessaire : elles s'additionnent.
 Manage roles,Gérer les rôles
 This team has no roles. Give permissions individually below\, or make a role in the team settings.,Cette équipe n'a aucun rôle. Accordez les autorisations individuellement ci-dessous\, ou créez un rôle dans les paramètres de l'équipe.
-{0} of {1}\, through roles and individually. What a role gives is ticked and can't be unticked here: take the role away or change the role. Nothing changes until you save.,{0} sur {1}\, par les rôles et individuellement. Ce qu'un rôle accorde est coché et ne peut pas être décoché ici : retirez le rôle ou modifiez-le. Rien ne change avant l'enregistrement.
+{0} of {1}. What you grant individually stays when a role is taken away.,{0} sur {1}. Ce que vous accordez individuellement reste quand un rôle est retiré.
+From roles,Par les rôles
+Granted individually,Accordées individuellement
+{0} individually,{0} (individuellement)
 the {0} role,le rôle {0}
 Only manager,Seul gestionnaire
 Manages the team,Gère l'équipe
@@ -801,8 +804,6 @@ This team has no roles\, so the member starts without permissions. Give them on 
 Without a role the member starts without permissions.,Sans rôle\, le membre commence sans autorisations.
 Starts with 1 permission. Managing the team is given separately\, on the member's page.,Commence avec 1 autorisation. La gestion de l'équipe est accordée séparément\, sur la page du membre.
 Starts with {0} permissions. Managing the team is given separately\, on the member's page.,Commence avec {0} autorisations. La gestion de l'équipe est accordée séparément\, sur la page du membre.
-via {0},via {0}
-{0} via {1},{0} via {1}
 A team always keeps a manager\, so you can't untick this or leave the team. Give Manage team to another member first.,Une équipe garde toujours un gestionnaire\, vous ne pouvez donc ni décocher ceci ni quitter l'équipe. Donnez d'abord Gérer l'équipe à un autre membre.
 A team always keeps a manager\, so this can't be unticked and the member can't be removed. Give Manage team to another member first.,Une équipe garde toujours un gestionnaire\, ceci ne peut donc pas être décoché et le membre ne peut pas être retiré. Donnez d'abord Gérer l'équipe à un autre membre.
 This team already has a role with that name.,Cette équipe a déjà un rôle portant ce nom.

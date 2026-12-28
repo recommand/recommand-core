@@ -779,7 +779,10 @@ Roles,Rollen
 A role gives a set of permissions. Tick as many as apply: they add up.,Een rol geeft een reeks machtigingen. Vink er zoveel aan als nodig: ze tellen op.
 Manage roles,Rollen beheren
 This team has no roles. Give permissions individually below\, or make a role in the team settings.,Dit team heeft geen rollen. Geef hieronder machtigingen afzonderlijk\, of maak een rol in de teaminstellingen.
-{0} of {1}\, through roles and individually. What a role gives is ticked and can't be unticked here: take the role away or change the role. Nothing changes until you save.,{0} van {1}\, via rollen en afzonderlijk. Wat een rol geeft\, is aangevinkt en kun je hier niet uitvinken: neem de rol weg of pas de rol aan. Er verandert niets tot je opslaat.
+{0} of {1}. What you grant individually stays when a role is taken away.,{0} van {1}. Wat je afzonderlijk toekent\, blijft als een rol wordt weggenomen.
+From roles,Van rollen
+Granted individually,Afzonderlijk toegekend
+{0} individually,{0} (afzonderlijk)
 the {0} role,de rol {0}
 Only manager,Enige beheerder
 Manages the team,Beheert het team
@@ -801,8 +804,6 @@ This team has no roles\, so the member starts without permissions. Give them on 
 Without a role the member starts without permissions.,Zonder rol begint het lid zonder machtigingen.
 Starts with 1 permission. Managing the team is given separately\, on the member's page.,Begint met 1 machtiging. Het team beheren wordt apart gegeven\, op de pagina van het lid.
 Starts with {0} permissions. Managing the team is given separately\, on the member's page.,Begint met {0} machtigingen. Het team beheren wordt apart gegeven\, op de pagina van het lid.
-via {0},via {0}
-{0} via {1},{0} via {1}
 A team always keeps a manager\, so you can't untick this or leave the team. Give Manage team to another member first.,Een team houdt altijd een beheerder\, dus je kunt dit niet uitvinken en het team niet verlaten. Geef eerst een ander lid Team beheren.
 A team always keeps a manager\, so this can't be unticked and the member can't be removed. Give Manage team to another member first.,Een team houdt altijd een beheerder\, dus dit kan niet worden uitgevinkt en het lid kan niet worden verwijderd. Geef eerst een ander lid Team beheren.
 This team already has a role with that name.,Dit team heeft al een rol met die naam.

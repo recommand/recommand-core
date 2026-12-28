@@ -18,11 +18,6 @@ type Props = {
    * while there is such a limit: it is clear from the list that they keep reaching the whole team.
    */
   notLimitedLabels?: Record<string, string>;
-  /**
-   * The permissions that roles give, each with the names of those roles. They show as given and
-   * can't be unticked here: a role only adds, so taking one away means changing the roles.
-   */
-  lockedBy?: Record<string, string[]>;
   onChange: (permissionIds: string[]) => void;
   permissions: GroupedPermission[];
   selectedIds: string[];
@@ -36,6 +31,25 @@ const actionRank = (permissionId: string) => {
 };
 
 /**
+ * The permissions per resource, alphabetical by name in the user's language, with the ones
+ * without a resource last.
+ */
+export const useResourceGroups = (permissions: GroupedPermission[]) => {
+  const { language, t } = useTranslation();
+  const nameOf = (resource: string) => (resource ? t(resource) : t`Other`);
+
+  return [...new Set(permissions.map((permission) => permission.resource ?? ""))]
+    .toSorted((a, b) => Number(a === "") - Number(b === "") || nameOf(a).localeCompare(nameOf(b), language))
+    .map((resource) => ({
+      name: nameOf(resource),
+      permissions: permissions
+        .filter((permission) => (permission.resource ?? "") === resource)
+        .toSorted((a, b) => actionRank(a.id) - actionRank(b.id)),
+      resource,
+    }));
+};
+
+/**
  * Permissions as one list of groups, one per resource. A group's checkbox ticks
  * all of it; opening the group shows each permission with its description.
  * With `initialIds`, permissions the selection adds or removes are marked.
@@ -45,27 +59,19 @@ export const PermissionGroups: FunctionComponent<Props> = ({
   idPrefix,
   initialIds,
   notLimitedLabels = {},
-  lockedBy,
   onChange,
   permissions,
   selectedIds,
 }) => {
-  const { language, t } = useTranslation();
-  const rolesGiving = (permissionId: string) => lockedBy?.[permissionId] ?? [];
-  const isLocked = (permissionId: string) => rolesGiving(permissionId).length > 0;
-  const isGiven = (permissionId: string) => isLocked(permissionId) || selectedIds.includes(permissionId);
+  const { t } = useTranslation();
+  const groups = useResourceGroups(permissions);
 
   if (permissions.length === 0) {
     return <p className="text-sm text-muted-foreground">{t`No permissions are available to manage.`}</p>;
   }
 
-  // Alphabetical by name in the user's language, with permissions without a resource last
-  const resourceName = (resource: string) => (resource ? t(resource) : t`Other`);
-  const resources = [...new Set(permissions.map((permission) => permission.resource ?? ""))].toSorted(
-    (a, b) => Number(a === "") - Number(b === "") || resourceName(a).localeCompare(resourceName(b), language)
-  );
   const changeOf = (permissionId: string) => {
-    if (!initialIds || isLocked(permissionId)) return null;
+    if (!initialIds) return null;
     const was = initialIds.includes(permissionId);
     const is = selectedIds.includes(permissionId);
 
@@ -74,16 +80,10 @@ export const PermissionGroups: FunctionComponent<Props> = ({
 
   return (
     <div className="@container flex flex-col overflow-hidden rounded-lg border">
-      {resources.map((resource) => {
-        const group = permissions
-          .filter((permission) => (permission.resource ?? "") === resource)
-          .toSorted((a, b) => actionRank(a.id) - actionRank(b.id));
+      {groups.map(({ name, permissions: group, resource }) => {
         const groupIds = group.map((permission) => permission.id);
-        const selectedCount = groupIds.filter(isGiven).length;
+        const selectedCount = groupIds.filter((id) => selectedIds.includes(id)).length;
         const allSelected = selectedCount === groupIds.length;
-        const freeIds = groupIds.filter((id) => !isLocked(id));
-        const lockedCount = groupIds.length - freeIds.length;
-        const lockingRoles = [...new Set(groupIds.flatMap(rolesGiving))];
         const added = groupIds.filter((id) => changeOf(id) === "added").length;
         const removed = groupIds.filter((id) => changeOf(id) === "removed").length;
         // Said on the group's row when it goes for all of the group
@@ -95,34 +95,28 @@ export const PermissionGroups: FunctionComponent<Props> = ({
             {/* The padding is the trigger's, so the whole row opens the group, not only its line of text */}
             <div className="flex items-center pl-4">
               <Checkbox
-                aria-label={resourceName(resource)}
+                aria-label={name}
                 checked={allSelected}
-                disabled={disabled || freeIds.length === 0}
+                disabled={disabled}
                 id={groupId}
                 indeterminate={!allSelected && selectedCount > 0}
                 onCheckedChange={() =>
                   onChange(
                     allSelected
-                      ? selectedIds.filter((id) => !freeIds.includes(id))
-                      : [...new Set([...selectedIds, ...freeIds])]
+                      ? selectedIds.filter((id) => !groupIds.includes(id))
+                      : [...new Set([...selectedIds, ...groupIds])]
                   )
                 }
               />
 
               <CollapsibleTrigger className="group/trigger flex min-w-0 flex-1 items-center gap-3 py-3 pr-4 pl-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
-                <span className="w-32 shrink-0 text-sm font-medium @md:w-56">{resourceName(resource)}</span>
+                <span className="w-32 shrink-0 text-sm font-medium @md:w-56">{name}</span>
 
                 <span className="min-w-0 flex-1 text-sm text-foreground/80">
                   {allSelected ? t`All ${groupIds.length}` : t`${selectedCount} of ${groupIds.length}`}
                   {/* Stands out once the group gives something */}
                   {notLimitedLabel ? (
                     <span className={selectedCount > 0 ? "text-warning-foreground" : "text-muted-foreground"}> · {notLimitedLabel}</span>
-                  ) : null}
-                  {lockedCount > 0 ? (
-                    <span className="text-muted-foreground">
-                      {" "}
-                      · {lockedCount === selectedCount ? t`via ${lockingRoles.join(", ")}` : t`${lockedCount} via ${lockingRoles.join(", ")}`}
-                    </span>
                   ) : null}
                   {added > 0 ? <span className="text-warning-foreground"> · {t`${added} added`}</span> : null}
                   {removed > 0 ? <span className="text-warning-foreground"> · {t`${removed} removed`}</span> : null}
@@ -135,8 +129,7 @@ export const PermissionGroups: FunctionComponent<Props> = ({
             <CollapsibleContent className="flex flex-col gap-3 pr-4 pb-3.5 pl-11">
               {group.map((permission) => {
                 const id = `${idPrefix}-${permission.id}`;
-                const locked = isLocked(permission.id);
-                const checked = locked || selectedIds.includes(permission.id);
+                const checked = selectedIds.includes(permission.id);
                 const change = changeOf(permission.id);
 
                 return (
@@ -144,7 +137,7 @@ export const PermissionGroups: FunctionComponent<Props> = ({
                     <div className="flex h-5 items-center">
                       <Checkbox
                         checked={checked}
-                        disabled={disabled || locked}
+                        disabled={disabled}
                         id={id}
                         onCheckedChange={() =>
                           onChange(checked ? selectedIds.filter((selected) => selected !== permission.id) : [...selectedIds, permission.id])
@@ -159,12 +152,6 @@ export const PermissionGroups: FunctionComponent<Props> = ({
                           <span className={cn("font-normal", checked ? "text-warning-foreground" : "text-muted-foreground")}>
                             {" "}
                             · {notLimitedLabels[permission.id]}
-                          </span>
-                        ) : null}
-                        {locked ? (
-                          <span className="font-normal text-muted-foreground">
-                            {" "}
-                            · {t`via ${rolesGiving(permission.id).join(", ")}`}
                           </span>
                         ) : null}
                         {change ? (
@@ -362,12 +349,9 @@ export const PermissionOverview: FunctionComponent<{ permissions: GroupedPermiss
   permissions,
   selectedIds,
 }) => {
-  const { language, t } = useTranslation();
+  const { t } = useTranslation();
+  const groups = useResourceGroups(permissions);
   const summarize = usePermissionSummary();
-  const resourceName = (resource: string) => (resource ? t(resource) : t`Other`);
-  const resources = [...new Set(permissions.map((permission) => permission.resource ?? ""))].toSorted(
-    (a, b) => Number(a === "") - Number(b === "") || resourceName(a).localeCompare(resourceName(b), language)
-  );
   // Counted like the pages that set them: managing the team is named on its own, not in the count.
   const countedPermissions = permissions.filter((permission) => permission.id !== MANAGE_TEAM_PERMISSION);
   const heldCount = countedPermissions.filter((permission) => selectedIds.includes(permission.id)).length;
@@ -383,10 +367,7 @@ export const PermissionOverview: FunctionComponent<{ permissions: GroupedPermiss
       </p>
 
       <div className="flex flex-col gap-4">
-        {resources.map((resource) => {
-          const group = permissions
-            .filter((permission) => (permission.resource ?? "") === resource)
-            .toSorted((a, b) => actionRank(a.id) - actionRank(b.id));
+        {groups.map(({ name, permissions: group, resource }) => {
           const held = group.filter((permission) => selectedIds.includes(permission.id)).length;
           const headingId = `permission-overview-${resource || "other"}`;
 
@@ -394,7 +375,7 @@ export const PermissionOverview: FunctionComponent<{ permissions: GroupedPermiss
             <section aria-labelledby={headingId} className="flex flex-col gap-1.5" key={resource}>
               <div className="flex items-baseline justify-between gap-3">
                 <h3 className="text-sm font-medium" id={headingId}>
-                  {resourceName(resource)}
+                  {name}
                 </h3>
                 <span className="text-xs text-muted-foreground">
                   {held === group.length ? t`All ${group.length}` : t`${held} of ${group.length}`}

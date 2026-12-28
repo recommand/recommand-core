@@ -20,6 +20,7 @@ import { Copy } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Button } from "@core/components/ui/button";
 import { Checkbox } from "@core/components/ui/checkbox";
+import { MemberPermissionTable } from "@core/components/permissions/member-permission-table";
 import { RoleChecklist } from "@core/components/permissions/role-checklist";
 import { Spinner } from "@core/components/ui/spinner";
 import { useDateFormat } from "@core/hooks/use-date-format";
@@ -165,20 +166,22 @@ export default function UserPermissionsPage() {
   };
 
   // What the ticked roles give. It shows before saving, so a role's effect is visible while choosing.
-  const lockedBy: Record<string, string[]> = {};
+  const givenByRoles: Record<string, string[]> = {};
   roles
     .filter((role) => selectedRoleIds.includes(role.id))
     .forEach((role) =>
       role.permissionIds.forEach((permissionId) => {
-        lockedBy[permissionId] = [...(lockedBy[permissionId] ?? []), role.name];
+        givenByRoles[permissionId] = [...(givenByRoles[permissionId] ?? []), role.name];
       })
     );
+  // Next to a role that gives it, only the individual permission changes, not what the member can do
+  const changeNameOf = (permissionId: string) => (givenByRoles[permissionId] ? t`${nameOf(permissionId)} individually` : nameOf(permissionId));
   const roleNameOf = (roleId: string) => roles.find((role) => role.id === roleId)?.name ?? roleId;
   const addedRoleIds = selectedRoleIds.filter((id) => !savedRoleIds.includes(id));
   const removedRoleIds = savedRoleIds.filter((id) => !selectedRoleIds.includes(id));
   const rolesChanged = addedRoleIds.length > 0 || removedRoleIds.length > 0;
   const effectiveCount = listedPermissions.filter(
-    (permission) => selectedIds.includes(permission.id) || lockedBy[permission.id]
+    (permission) => selectedIds.includes(permission.id) || givenByRoles[permission.id]
   ).length;
 
   const granted = selectedIds.filter((id) => !savedIds.includes(id));
@@ -187,9 +190,20 @@ export default function UserPermissionsPage() {
   const revokedGlobal = savedGlobalIds.filter((id) => !selectedGlobalIds.includes(id));
   const isDirty = !sameIds(savedIds, selectedIds) || !sameIds(savedGlobalIds, selectedGlobalIds) || rolesChanged;
   const { prompt, runUnguarded } = useUnsavedChanges(isDirty);
-  const removesOwnPermissions = isSelf && (revoked.length > 0 || revokedGlobal.length > 0 || removedRoleIds.length > 0);
+  // Without the individual permission, a role can still give it
+  const lost = revoked.filter((id) => !givenByRoles[id]);
+  const removesOwnPermissions = isSelf && (lost.length > 0 || revokedGlobal.length > 0 || removedRoleIds.length > 0);
   // Administrators keep every permission, so only others lose the way back here
   const removesOwnTeamManagement = isSelf && !isAdmin && revoked.includes(TEAM_MANAGE_PERMISSION);
+
+  const permissionList = {
+    disabled: isSaving,
+    initialIds: savedIds,
+    // The list leaves managing the team out, so its choice is kept as it is
+    onChange: (ids: string[]) => setSelectedIds([...ids, ...selectedIds.filter((id) => id === MANAGE_TEAM)]),
+    permissions: listedPermissions,
+    selectedIds: selectedIds.filter((id) => id !== MANAGE_TEAM),
+  };
 
   const discard = () => {
     setSelectedIds(savedIds);
@@ -211,42 +225,53 @@ export default function UserPermissionsPage() {
     setIsSaving(true);
 
     try {
-      // Each permission is its own grant, so a failure leaves the others saved; the page then shows what was saved.
-      // Managing the team is what lets these requests through, so taking it away goes last: removed earlier, it
+      // Each step waits for the one before and isn't sent after a failure: what is given comes before what is taken
+      // away, so someone who gets a permission individually in place of a role, or the other way round, never goes
+      // without it. What was saved before a failure stays, and the page then shows it. Managing the team is what lets these requests through, so taking it away goes last: removed earlier, it
       // would refuse the requests after it when someone edits their own permissions.
       const revokeTeamPermission = (permissionId: string) =>
         permissionsClient["auth"]["teams"][":teamId"]["members"][":userId"]["permissions"][":permissionId"]
           .$delete({ param: { teamId: activeTeam.id, userId, permissionId } })
           .then(succeed);
-      const results = await Promise.allSettled([
-        ...(rolesChanged
-          ? [
-              rolesClient["auth"]["teams"][":teamId"]["members"][":userId"]["roles"]
-                .$put({ param: { teamId: activeTeam.id, userId }, json: { roleIds: selectedRoleIds } })
-                .then(succeed),
-            ]
-          : []),
-        ...granted.map((permissionId) =>
-          permissionsClient["auth"]["teams"][":teamId"]["members"][":userId"]["permissions"]
-            .$post({ param: { teamId: activeTeam.id, userId }, json: { permissionId } })
-            .then(succeed)
-        ),
-        ...revoked.filter((permissionId) => permissionId !== TEAM_MANAGE_PERMISSION).map(revokeTeamPermission),
-        ...grantedGlobal.map((permissionId) =>
-          permissionsClient["auth"]["users"][":userId"]["permissions"]["global"]
-            .$post({ param: { userId }, json: { permissionId } })
-            .then(succeed)
-        ),
-        ...revokedGlobal.map((permissionId) =>
-          permissionsClient["auth"]["users"][":userId"]["permissions"]["global"][":permissionId"]
-            .$delete({ param: { userId, permissionId } })
-            .then(succeed)
-        ),
-      ]);
-      if (revoked.includes(TEAM_MANAGE_PERMISSION)) {
-        results.push(...(await Promise.allSettled([revokeTeamPermission(TEAM_MANAGE_PERMISSION)])));
+      const steps = [
+        () => [
+          ...granted.map((permissionId) =>
+            permissionsClient["auth"]["teams"][":teamId"]["members"][":userId"]["permissions"]
+              .$post({ param: { teamId: activeTeam.id, userId }, json: { permissionId } })
+              .then(succeed)
+          ),
+          ...grantedGlobal.map((permissionId) =>
+            permissionsClient["auth"]["users"][":userId"]["permissions"]["global"]
+              .$post({ param: { userId }, json: { permissionId } })
+              .then(succeed)
+          ),
+        ],
+        () =>
+          rolesChanged
+            ? [
+                rolesClient["auth"]["teams"][":teamId"]["members"][":userId"]["roles"]
+                  .$put({ param: { teamId: activeTeam.id, userId }, json: { roleIds: selectedRoleIds } })
+                  .then(succeed),
+              ]
+            : [],
+        () => [
+          ...revoked.filter((permissionId) => permissionId !== TEAM_MANAGE_PERMISSION).map(revokeTeamPermission),
+          ...revokedGlobal.map((permissionId) =>
+            permissionsClient["auth"]["users"][":userId"]["permissions"]["global"][":permissionId"]
+              .$delete({ param: { userId, permissionId } })
+              .then(succeed)
+          ),
+        ],
+        () => (revoked.includes(TEAM_MANAGE_PERMISSION) ? [revokeTeamPermission(TEAM_MANAGE_PERMISSION)] : []),
+      ];
+      let failure: PromiseRejectedResult | undefined;
+      for (const step of steps) {
+        const results = await Promise.allSettled(step());
+        failure = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
+        if (failure) {
+          break;
+        }
       }
-      const failure = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
       if (failure) {
         console.error("Error updating permissions:", failure.reason);
         toast.error(failure.reason instanceof Error ? t(failure.reason.message) : t`Failed to update permission`);
@@ -377,41 +402,34 @@ export default function UserPermissionsPage() {
 
               <p className="text-sm text-muted-foreground">
                 {roles.length > 0
-                  ? t`${effectiveCount} of ${listedPermissions.length}, through roles and individually. What a role gives is ticked and can't be unticked here: take the role away or change the role. Nothing changes until you save.`
+                  ? t`${effectiveCount} of ${listedPermissions.length}. What you grant individually stays when a role is taken away.`
                   : t`${effectiveCount} of ${listedPermissions.length}. Tick a group to give all of it, or open it to choose per permission. Nothing changes until you save.`}
               </p>
             </div>
 
-            <PermissionGroups
-              disabled={isSaving}
-              idPrefix="member"
-              initialIds={savedIds}
-              lockedBy={lockedBy}
-              onChange={(ids) =>
-                // The list leaves managing the team out, so its choice is kept as it is
-                setSelectedIds([...ids, ...selectedIds.filter((id) => id === MANAGE_TEAM)])
-              }
-              permissions={listedPermissions}
-              selectedIds={selectedIds.filter((id) => id !== MANAGE_TEAM)}
-            />
+            {roles.length > 0 ? (
+              <MemberPermissionTable {...permissionList} givenByRoles={givenByRoles} />
+            ) : (
+              <PermissionGroups {...permissionList} idPrefix="member" />
+            )}
           </section>
 
           <PermissionSaveBar
-            added={[...addedRoleIds.map((id) => t`the ${roleNameOf(id)} role`), ...[...granted, ...grantedGlobal].map(nameOf)]}
+            added={[...addedRoleIds.map((id) => t`the ${roleNameOf(id)} role`), ...[...granted, ...grantedGlobal].map(changeNameOf)]}
             disabled={isSaving}
             onDiscard={discard}
             onSave={
               removesOwnPermissions
                 ? async () => {
                     setOwnRemoval({
-                      names: [...removedRoleIds.map((id) => t`the ${roleNameOf(id)} role`), ...[...revoked, ...revokedGlobal].map(nameOf)].join(", "),
+                      names: [...removedRoleIds.map((id) => t`the ${roleNameOf(id)} role`), ...[...lost, ...revokedGlobal].map(nameOf)].join(", "),
                       managesTeam: removesOwnTeamManagement,
                     });
                     setIsConfirmingOwnRemoval(true);
                   }
                 : save
             }
-            removed={[...removedRoleIds.map((id) => t`the ${roleNameOf(id)} role`), ...[...revoked, ...revokedGlobal].map(nameOf)]}
+            removed={[...removedRoleIds.map((id) => t`the ${roleNameOf(id)} role`), ...[...revoked, ...revokedGlobal].map(changeNameOf)]}
           />
         </div>
 

@@ -77,7 +77,7 @@ export function RoleChecklist({
                   />
                 </div>
 
-                <label className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5" htmlFor={id}>
+                <label className="flex min-w-0 flex-1 flex-col gap-0.5" htmlFor={id}>
                   <span className="text-sm font-medium">
                     {role.name}
                     {changed ? <span className="font-normal text-warning-foreground"> · {checked ? t`added` : t`removed`}</span> : null}

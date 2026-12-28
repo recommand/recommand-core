@@ -779,7 +779,10 @@ Roles,Rollen
 A role gives a set of permissions. Tick as many as apply: they add up.,Eine Rolle vergibt eine Reihe von Berechtigungen. Haken Sie so viele an wie nötig: Sie ergänzen sich.
 Manage roles,Rollen verwalten
 This team has no roles. Give permissions individually below\, or make a role in the team settings.,Dieses Team hat keine Rollen. Vergeben Sie unten einzelne Berechtigungen oder legen Sie in den Teameinstellungen eine Rolle an.
-{0} of {1}\, through roles and individually. What a role gives is ticked and can't be unticked here: take the role away or change the role. Nothing changes until you save.,{0} von {1}\, über Rollen und einzeln. Was eine Rolle vergibt\, ist angehakt und lässt sich hier nicht abwählen: Nehmen Sie die Rolle weg oder ändern Sie die Rolle. Erst beim Speichern ändert sich etwas.
+{0} of {1}. What you grant individually stays when a role is taken away.,{0} von {1}. Was Sie einzeln vergeben\, bleibt\, wenn eine Rolle entzogen wird.
+From roles,Über Rollen
+Granted individually,Einzeln vergeben
+{0} individually,{0} (einzeln)
 the {0} role,die Rolle {0}
 Only manager,Einziger Verwalter
 Manages the team,Verwaltet das Team
@@ -801,8 +804,6 @@ This team has no roles\, so the member starts without permissions. Give them on 
 Without a role the member starts without permissions.,Ohne Rolle beginnt das Mitglied ohne Berechtigungen.
 Starts with 1 permission. Managing the team is given separately\, on the member's page.,Beginnt mit 1 Berechtigung. Die Teamverwaltung wird getrennt vergeben\, auf der Seite des Mitglieds.
 Starts with {0} permissions. Managing the team is given separately\, on the member's page.,Beginnt mit {0} Berechtigungen. Die Teamverwaltung wird getrennt vergeben\, auf der Seite des Mitglieds.
-via {0},über {0}
-{0} via {1},{0} über {1}
 A team always keeps a manager\, so you can't untick this or leave the team. Give Manage team to another member first.,Ein Team behält immer einen Verwalter\, daher können Sie dies nicht abwählen und das Team nicht verlassen. Geben Sie zuerst einem anderen Mitglied „Team verwalten“.
 A team always keeps a manager\, so this can't be unticked and the member can't be removed. Give Manage team to another member first.,Ein Team behält immer einen Verwalter\, daher lässt sich dies nicht abwählen und das Mitglied nicht entfernen. Geben Sie zuerst einem anderen Mitglied „Team verwalten“.
 This team already has a role with that name.,Dieses Team hat bereits eine Rolle mit diesem Namen.
