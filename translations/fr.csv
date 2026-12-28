@@ -785,8 +785,7 @@ Only manager,Seul gestionnaire
 Manages the team,Gère l'équipe
 1 individual permission,1 autorisation individuelle
 {0} individual permissions,{0} autorisations individuelles
-Manage what {0} can do,Gérer ce que {0} peut faire
-Manage roles and permissions,Gérer les rôles et les autorisations
+No permissions,Aucune autorisation
 You're the only team manager,Vous êtes le seul gestionnaire de l'équipe
 The only team manager,Le seul gestionnaire de l'équipe
 A team always keeps a manager\, so you can't leave yet. Open another member and give them Manage team first.,Une équipe garde toujours un gestionnaire\, vous ne pouvez donc pas encore la quitter. Ouvrez un autre membre et donnez-lui d'abord Gérer l'équipe.

@@ -9,7 +9,6 @@ import { useTranslation } from "@core/hooks/use-translation";
 import { useActiveTeam, useHasPermission } from "@core/hooks/user";
 import { rc } from "@recommand/lib/client";
 import type { Roles } from "api/roles";
-import { ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
@@ -109,10 +108,9 @@ export default function Page() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>{t`Role`}</TableHead>
-                      <TableHead className="w-36">{t`Permissions`}</TableHead>
-                      <TableHead className="w-36">{t`Members`}</TableHead>
-                      <TableHead className="w-10" />
+                      <TableHead className="w-1/2">{t`Role`}</TableHead>
+                      <TableHead className="w-1/4">{t`Permissions`}</TableHead>
+                      <TableHead className="w-1/4">{t`Members`}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -133,9 +131,6 @@ export default function Page() {
                         <TableCell className="tabular-nums">{role.permissionIds.length}</TableCell>
                         <TableCell className={role.memberIds.length === 0 ? "text-muted-foreground" : "tabular-nums"}>
                           {role.memberIds.length === 0 ? t`Nobody` : role.memberIds.length}
-                        </TableCell>
-                        <TableCell>
-                          <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
                         </TableCell>
                       </TableRow>
                     ))}

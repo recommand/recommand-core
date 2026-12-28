@@ -18,7 +18,7 @@ import type { TeamMemberWithRoles } from "@core/data/team-members";
 import { RolePicker } from "@core/components/permissions/role-picker";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@core/components/ui/tooltip";
 import { useActiveTeam, useHasPermission, useFeatures, useUser } from "@core/hooks/user";
-import { ChevronRight, Copy, Lock, Upload } from "lucide-react";
+import { Copy, Upload } from "lucide-react";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
 import { DateTime } from "@core/components/date-time";
 import { DetailItem, DetailList } from "@core/components/detail-list";
@@ -35,6 +35,7 @@ import { useTranslation } from "@core/hooks/use-translation";
 import { useUIConfig } from "@core/lib/ui-config-store";
 import { SETTINGS_UI_CONFIG, type SettingsUIConfig } from "@core/lib/settings-ui-config";
 import { languageOptionLabel } from "@core/lib/languages";
+import { isInteractiveTarget } from "@core/lib/dom";
 import { cn } from "@core/lib/utils";
 import type { Languages } from "@core/api/languages";
 
@@ -280,8 +281,18 @@ function TeamTab({
             >
               {initials(email)}
             </span>
-            <div className="flex max-w-52 min-w-0 items-center gap-2 2xl:max-w-none">
-              <span className="truncate text-sm" title={email}>{email}</span>
+            <div className="flex max-w-44 min-w-0 items-center gap-2 2xl:max-w-none">
+              {canManageTeam ? (
+                <Link
+                  className="truncate text-sm hover:underline"
+                  title={email}
+                  to={`/team/member/${id}`}
+                >
+                  {email}
+                </Link>
+              ) : (
+                <span className="truncate text-sm" title={email}>{email}</span>
+              )}
               {isYou && <span className="text-micro text-muted-foreground uppercase">{t`You`}</span>}
             </div>
           </div>
@@ -292,45 +303,31 @@ function TeamTab({
       id: "roles",
       header: t`Roles`,
       cell: ({ row }) => {
-        const { individualPermissionCount, isManager, roles: held, user } = row.original;
-        const isOnlyManager = user.id === onlyManagerId;
-        const summary = (
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <span className={cn("text-sm", held.length === 0 && "text-muted-foreground")}>
-              {held.length > 0 ? held.map((role) => role.name).join(", ") : t`No roles`}
-            </span>
-            {(isManager || individualPermissionCount > 0) && (
-              <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-                {isManager && (
-                  <span className="inline-flex items-center gap-1">
-                    {isOnlyManager && <Lock aria-hidden className="size-3" />}
-                    {isOnlyManager ? t`Only manager` : t`Manages the team`}
-                  </span>
-                )}
-                {isManager && individualPermissionCount > 0 && <span aria-hidden>·</span>}
-                {individualPermissionCount > 0 && (
-                  <span>
-                    {individualPermissionCount === 1
-                      ? t`1 individual permission`
-                      : t`${individualPermissionCount} individual permissions`}
-                  </span>
-                )}
+        const { individualPermissionCount, isManager, roles: held } = row.original;
+        const individual =
+          individualPermissionCount === 0
+            ? null
+            : individualPermissionCount === 1
+              ? t`1 individual permission`
+              : t`${individualPermissionCount} individual permissions`;
+        // The first of these is what the member's access comes down to; the others go under it
+        const [main, ...others] = [
+          held.length > 0 ? held.map((role) => role.name).join(", ") : individual,
+          isManager ? t`Manages the team` : null,
+          held.length > 0 ? individual : null,
+        ].filter((part) => part !== null);
+        return (
+          // Wraps where the table is narrow, so the actions at the end of the row stay in view
+          <div className="flex min-w-28 flex-col gap-0.5 whitespace-normal">
+            <span className={cn("text-sm", !main && "text-muted-foreground")}>{main ?? t`No permissions`}</span>
+            {others.length > 0 && (
+              <span className="flex flex-wrap gap-x-1 text-xs text-muted-foreground">
+                {others.map((part, index) => (
+                  <span key={part}>{index < others.length - 1 ? `${part} ·` : part}</span>
+                ))}
               </span>
             )}
           </div>
-        );
-        if (!canManageTeam) return summary;
-        // The cell is the way to the member's page, where roles and permissions are changed
-        return (
-          <Link
-            to={`/team/member/${user.id}`}
-            aria-label={t`Manage what ${user.email} can do`}
-            title={t`Manage roles and permissions`}
-            className="group/roles -mx-2 flex items-center justify-between gap-2 rounded-md px-2 py-1 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {summary}
-            <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground group-hover/roles:text-foreground" />
-          </Link>
         );
       },
     },
@@ -384,7 +381,7 @@ function TeamTab({
                 return (
                   <div className="flex justify-end">
                     <Tooltip>
-                      <TooltipTrigger render={<span tabIndex={0} />}>
+                      <TooltipTrigger render={<span onClick={(event) => event.stopPropagation()} tabIndex={0} />}>
                         <Button variant="ghost-destructive" size="sm" disabled>
                           {isYou ? t`Leave` : t`Remove`}
                         </Button>
@@ -440,7 +437,7 @@ function TeamTab({
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <Card className="gap-0 p-0">
+      <Card className="@container/members gap-0 p-0">
         <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-4">
           <div className="flex flex-col gap-1">
             <h2 className="text-base font-title">{t`Members`}</h2>
@@ -463,8 +460,27 @@ function TeamTab({
             <Spinner className="size-6 text-muted-foreground" />
           </div>
         ) : (
-          <div className="[&_tr>*:first-child]:pl-5 [&_tr>*:last-child]:pr-5">
-            <DataTable columns={columns} table={table} arrangement="gutter" />
+          // A narrow card leaves out the fourth column, when the member joined, to keep the actions in view
+          <div className="[&_tr>*:first-child]:pl-5 [&_tr>*:last-child]:pr-5 @max-2xl/members:[&_tr>*:nth-child(4)]:hidden">
+            <DataTable
+              columns={columns}
+              table={table}
+              arrangement="gutter"
+              // The row opens the member's page, where roles and permissions are changed. The email
+              // is the link to it, so the row itself is no second stop for the keyboard.
+              rowProps={
+                canManageTeam
+                  ? (row) => ({
+                      className: "cursor-pointer",
+                      onClick: (event) => {
+                        if (isInteractiveTarget(event.target, event.currentTarget)) return;
+                        navigate(`/team/member/${row.original.user.id}`);
+                      },
+                      tabIndex: -1,
+                    })
+                  : undefined
+              }
+            />
           </div>
         )}
         {pendingCount > 0 && (
