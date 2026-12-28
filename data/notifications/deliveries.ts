@@ -61,7 +61,7 @@ async function deliver(delivery: DeliveryRow) {
   }
   const recipient = await getRecipient(notification);
   if (!recipient) {
-    return skip(delivery, "The user is no longer a member of the team");
+    return skip(delivery, "The user left the team or lost the permission this kind needs");
   }
 
   const at = new Date();

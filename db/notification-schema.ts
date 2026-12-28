@@ -1,5 +1,6 @@
 import {
   boolean,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -12,7 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { ulid } from "ulid";
 import { autoUpdateTimestamp } from "@recommand/db/custom-types";
-import { teams, users } from "./schema";
+import { teamMembers, teams, users } from "./schema";
 
 // ---------------------------------------------------------------------------
 // Notifications: messages to one user about one subject, their deliveries per
@@ -98,6 +99,7 @@ export const notificationDeliveries = pgTable(
   ]
 );
 
+// Choices for kinds that are set for the whole account.
 export const notificationPreferences = pgTable(
   "notification_preferences",
   {
@@ -110,6 +112,28 @@ export const notificationPreferences = pgTable(
     updatedAt: autoUpdateTimestamp(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.kind] })]
+);
+
+// Choices for kinds that are set per team. They belong to the membership, so
+// they are deleted when the user leaves the team.
+export const notificationTeamPreferences = pgTable(
+  "notification_team_preferences",
+  {
+    teamId: text("team_id").notNull(),
+    userId: text("user_id").notNull(),
+    kind: text("kind").notNull(),
+    channels: jsonb("channels").$type<string[]>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: autoUpdateTimestamp(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.teamId, table.userId, table.kind] }),
+    foreignKey({
+      name: "notification_team_preferences_member_fk",
+      columns: [table.teamId, table.userId],
+      foreignColumns: [teamMembers.teamId, teamMembers.userId],
+    }).onDelete("cascade"),
+  ]
 );
 
 export const notificationActionTokens = pgTable("notification_action_tokens", {

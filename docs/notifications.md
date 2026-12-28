@@ -67,6 +67,13 @@ registerNotificationKind({
   of label and value fields, optional attachments (for example a PDF preview)
   and a link into the app. Each channel turns this into its own format. A kind
   can add a template for one channel when the generic layout is not enough.
+- **Choice per account or per team.** `preferenceScope: "team"` lets a user
+  choose channels for the kind in each team separately. Use it for kinds about
+  the state of a team, such as failing webhooks: a user can want them for one
+  team and not for another. The default, `"account"`, is one choice for every
+  team, for example for requests that are addressed to the user.
+- **Permission.** A per-team kind can name the team `permission` a user needs.
+  Without it the user does not see the kind and gets no notification.
 - **Language.** `render` gets a translator for the user's language.
 - **Actions are optional.** A kind without actions only informs and links to
   the app.
@@ -127,7 +134,8 @@ registerNotificationChannel({
 
 ## Preferences
 
-- **Per user and kind:** the channels, and immediate or daily digest.
+- **Per user and kind:** the channels, and immediate or daily digest. A kind
+  has one choice for the account, or one per team.
 - **Per team:** the allowed channels and the defaults for new users.
 - A kind's `defaultChannels` apply when neither the user nor the team chose.
   An empty list means the kind is off until the user turns it on.
@@ -184,6 +192,7 @@ Event rules are not used for notifications:
 | `notifications`                 | One row per notification: team, user, kind, subject, key, status |
 | `notification_deliveries`       | Delivery attempts per channel, with status and retries           |
 | `notification_preferences`      | Channels and digest choice per user and kind; team defaults      |
+| `notification_team_preferences` | The same per team, for kinds with a choice per team              |
 | `notification_channel_accounts` | Links between users and external accounts, per channel           |
 | `notification_action_tokens`    | Action tokens: notification, user, expiry, used at               |
 
@@ -218,16 +227,21 @@ left open. The sections above stay the design, including the second version.
 
 ### Data model
 
-Four tables: `notifications`, `notification_deliveries`,
-`notification_preferences` and `notification_action_tokens`. There is no
+Five tables: `notifications`, `notification_deliveries`,
+`notification_preferences`, `notification_team_preferences` and
+`notification_action_tokens`. There is no
 `notification_channel_accounts` table, no team defaults and no digest choice:
 they belong to the second version. Notifications cascade on the team and the
-user.
+user. Choices per team cascade on the team membership, so a user who leaves a
+team and comes back starts without choices.
 
 ### Registration
 
 - Kinds and channels are registered in code. A kind with actions must have an
   `onAction`.
+- A kind with a `permission` must have `preferenceScope: "team"`, because the
+  account settings have no team to check the permission in. Registering it
+  otherwise throws. A permission that is not registered is held by nobody.
 - Core's email channel is registered when the registry loads, so it always
   exists.
 - `ui.label`, `ui.group`, `ui.description` and the action labels are English.
@@ -239,9 +253,11 @@ user.
 - `notify` only writes rows: one notification per user and one pending
   delivery per channel. It never calls a channel. It takes an optional `tx`,
   so a package can call it inside its own transaction.
-- Users who are not members of the team are left out.
-- Channel choice: the user's choice for the kind, else the kind's
-  `defaultChannels`, limited to registered channels. A user with no channel
+- Users who are not members of the team are left out, and so are users without
+  the kind's `permission` in the team. As elsewhere, an admin holds every
+  permission.
+- Channel choice: the user's choice for the kind (in this team, for a per-team
+  kind), else the kind's `defaultChannels`, limited to registered channels. A user with no channel
   gets no notification row.
 - Idempotency is unique per team, idempotency key and user. A repeated key
   never notifies a user twice. A later call with the same key can still notify
@@ -292,8 +308,8 @@ confirmation page opens.
   did not finish"), so the backoff and `giving_up` apply to it too.
 - There is one delivery row per notification and channel. Its `attempt_log`
   records every attempt with its time, result and error.
-- A delivery is `skipped` when the notification was withdrawn or the user is
-  no longer a member of the team.
+- A delivery is `skipped` when the notification was withdrawn, or when the user
+  left the team or lost the kind's `permission` before it was sent.
 - The email channel sends through `setNotificationEmailSender`, which tests
   replace with a fake. By default it uses `sendEmail` (Postmark).
 
@@ -324,7 +340,7 @@ confirmation page opens.
   Without `requireLogin`, the token alone is enough.
 - **Checks in core.** Before it calls `onAction`, core checks the signature, the
   token, its expiry, the withdrawal, the login when required, and that the user
-  is still a member of the team. `onAction` must still check that the user may
+  is still a member of the team and holds the kind's `permission`. `onAction` must still check that the user may
   act.
 - **Record.** Core records the action, the channel, the time and the result on
   the notification. It does not store the reason: the package records it in its
@@ -340,6 +356,8 @@ confirmation page opens.
 | `POST /api/core/notification-actions/{token}`       | Anyone with the link, or the signed-in token user with `requireLogin` |
 | `GET /api/core/account/notification-preferences`    | The signed-in user                     |
 | `PUT /api/core/account/notification-preferences/{kind}` | The signed-in user                 |
+| `GET /api/core/account/teams/{teamId}/notification-preferences` | A member of the team, in a browser session |
+| `PUT /api/core/account/teams/{teamId}/notification-preferences/{kind}` | A member of the team, in a browser session |
 
 Like the other core routes, the preference routes are in
 `openapi.internal.json`, not in the published document. The two action-link
@@ -348,10 +366,17 @@ them.
 
 ### Preferences
 
-Preferences are per user and kind, the same in every team. The account
-settings show a card with the kinds per group and a switch per channel. The
-card is hidden while no kind is registered. The email footer links to the
-account settings.
+Preferences are per user and kind. For most kinds they are the same in every
+team. The account settings show a card with these kinds per group and a switch
+per channel. The card is hidden while there is no such kind.
+
+A kind with `preferenceScope: "team"` has a choice per team, and is not on that
+card. Its routes return and change only the signed-in user's own choices in one
+team. A kind whose permission the user lacks is left out, and setting it
+answers as for an unknown kind. An admin can open every team, but has choices
+only in the teams they are a member of.
+
+The email footer links to the account settings.
 
 ### Not in the first version
 

@@ -1,3 +1,4 @@
+import { hasPermission } from "@core/data/permissions";
 import { notifications } from "@core/db/notification-schema";
 import { teamMembers, teams, users } from "@core/db/schema";
 import { baseUrl } from "@core/emails/components/shared";
@@ -29,7 +30,10 @@ export function toNotificationRecord(row: NotificationRow): NotificationRecord {
   };
 }
 
-/** The recipient and their team, or null when the user is no longer a member. */
+/**
+ * The recipient and their team, or null when the user is no longer a member or
+ * lost the permission the kind needs.
+ */
 export async function getRecipient(notification: NotificationRow) {
   const [row] = await db
     .select({ id: users.id, email: users.email, language: users.language, teamName: teams.name })
@@ -39,6 +43,10 @@ export async function getRecipient(notification: NotificationRow) {
     .where(and(eq(teamMembers.teamId, notification.teamId), eq(teamMembers.userId, notification.userId)))
     .limit(1);
   if (!row) {
+    return null;
+  }
+  const permission = getNotificationKind(notification.kind)?.permission;
+  if (permission && !(await hasPermission(notification.userId, notification.teamId, permission))) {
     return null;
   }
   return {

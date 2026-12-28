@@ -1,15 +1,20 @@
+import { listMembersWithPermission } from "@core/data/permissions";
 import {
   notificationActionTokens,
   notificationDeliveries,
   notificationPreferences,
+  notificationTeamPreferences,
   notifications,
 } from "@core/db/notification-schema";
 import { teamMembers } from "@core/db/schema";
 import { chooseChannels } from "@core/lib/notifications/channel-choice";
-import { getNotificationKind, listNotificationChannels } from "@core/lib/notifications/registry";
+import { getNotificationKind, listNotificationChannels, preferenceScopeOf } from "@core/lib/notifications/registry";
+import type { NotificationKind } from "@core/lib/notifications/types";
 import { db } from "@recommand/db";
 import { and, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import type { Tx } from "../rules/db";
+
+type Executor = Tx | typeof db;
 
 export type NotifyInput = {
   teamId: string;
@@ -32,8 +37,9 @@ export type NotifyInput = {
 /**
  * Records a notification for each user who has a channel for the kind, with a
  * pending delivery per channel. It sends nothing: the delivery worker does.
- * Users who are not members of the team are left out. Returns the new
- * notifications; a repeated idempotency key creates none.
+ * Users who are not members of the team, or lack the permission the kind
+ * needs, are left out. Returns the new notifications; a repeated idempotency
+ * key creates none.
  */
 export async function notify(input: NotifyInput): Promise<Array<{ id: string; userId: string }>> {
   const kind = getNotificationKind(input.kind);
@@ -46,21 +52,14 @@ export async function notify(input: NotifyInput): Promise<Array<{ id: string; us
     return [];
   }
 
-  const members = await executor
-    .select({ userId: teamMembers.userId })
-    .from(teamMembers)
-    .where(and(eq(teamMembers.teamId, input.teamId), inArray(teamMembers.userId, userIds)));
-  const memberIds = new Set(members.map((member) => member.userId));
-  const preferences = await executor
-    .select({ userId: notificationPreferences.userId, channels: notificationPreferences.channels })
-    .from(notificationPreferences)
-    .where(and(eq(notificationPreferences.kind, input.kind), inArray(notificationPreferences.userId, userIds)));
+  const allowedIds = new Set(await listAllowedMembers(kind, input.teamId, userIds, executor));
+  const preferences = await listChoices(kind, input.teamId, userIds, executor);
   const preferred = new Map(preferences.map((row) => [row.userId, row.channels]));
   const registered = listNotificationChannels().map((channel) => channel.channel);
   const actionsEnabled = Boolean(input.actions?.enabled && kind.actions?.length);
 
   const created: Array<{ id: string; userId: string }> = [];
-  for (const userId of userIds.filter((id) => memberIds.has(id))) {
+  for (const userId of userIds.filter((id) => allowedIds.has(id))) {
     const channels = chooseChannels(preferred.get(userId), kind.defaultChannels, registered);
     if (channels.length === 0) {
       continue;
@@ -90,6 +89,38 @@ export async function notify(input: NotifyInput): Promise<Array<{ id: string; us
     created.push({ id: row.id, userId });
   }
   return created;
+}
+
+/** The users who are members of the team and hold the permission the kind needs, if any. */
+async function listAllowedMembers(kind: NotificationKind, teamId: string, userIds: string[], executor: Executor) {
+  if (kind.permission) {
+    return listMembersWithPermission(teamId, userIds, kind.permission, executor);
+  }
+  const members = await executor
+    .select({ userId: teamMembers.userId })
+    .from(teamMembers)
+    .where(and(eq(teamMembers.teamId, teamId), inArray(teamMembers.userId, userIds)));
+  return members.map((member) => member.userId);
+}
+
+/** What the users chose for the kind: in this team, or for their account. */
+async function listChoices(kind: NotificationKind, teamId: string, userIds: string[], executor: Executor) {
+  if (preferenceScopeOf(kind) === "team") {
+    return executor
+      .select({ userId: notificationTeamPreferences.userId, channels: notificationTeamPreferences.channels })
+      .from(notificationTeamPreferences)
+      .where(
+        and(
+          eq(notificationTeamPreferences.teamId, teamId),
+          eq(notificationTeamPreferences.kind, kind.kind),
+          inArray(notificationTeamPreferences.userId, userIds)
+        )
+      );
+  }
+  return executor
+    .select({ userId: notificationPreferences.userId, channels: notificationPreferences.channels })
+    .from(notificationPreferences)
+    .where(and(eq(notificationPreferences.kind, kind.kind), inArray(notificationPreferences.userId, userIds)));
 }
 
 /**

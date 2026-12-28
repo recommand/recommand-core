@@ -13,7 +13,7 @@ import {
   type PermissionScope,
 } from "@core/lib/permissions";
 import { db } from "@recommand/db";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, or } from "drizzle-orm";
 
 export type UserPermission = typeof userPermissions.$inferSelect;
 export type UserGlobalPermission = typeof userGlobalPermissions.$inferSelect;
@@ -479,6 +479,44 @@ export async function hasPermission(
 
   return result.length > 0;
 }
+
+/**
+ * Which of `userIds` are members of the team and hold the team permission there,
+ * as `hasPermission` decides it for one user: an admin holds every permission.
+ * A permission that isn't registered is held by nobody.
+ */
+export const listMembersWithPermission = async (
+  teamId: string,
+  userIds: string[],
+  permissionId: string,
+  reader: PermissionReader = db
+): Promise<string[]> => {
+  if (userIds.length === 0 || getRegisteredPermission(permissionId)?.scope !== "team") {
+    return [];
+  }
+
+  const rows = await reader
+    .select({ userId: users.id })
+    .from(teamMembers)
+    .innerJoin(users, eq(users.id, teamMembers.userId))
+    .leftJoin(
+      userPermissions,
+      and(
+        eq(userPermissions.teamId, teamMembers.teamId),
+        eq(userPermissions.userId, teamMembers.userId),
+        eq(userPermissions.permissionId, permissionId),
+      ),
+    )
+    .where(
+      and(
+        eq(teamMembers.teamId, teamId),
+        inArray(teamMembers.userId, userIds),
+        or(eq(users.isAdmin, true), isNotNull(userPermissions.userId)),
+      ),
+    );
+
+  return rows.map((row) => row.userId);
+};
 
 export const listOwnerTeamPermissionIds = async (
   userId: string,

@@ -1,23 +1,55 @@
-import { notificationPreferences } from "@core/db/notification-schema";
+import { hasPermission, listOwnerTeamPermissionIds } from "@core/data/permissions";
+import { notificationPreferences, notificationTeamPreferences } from "@core/db/notification-schema";
 import { chooseChannels } from "@core/lib/notifications/channel-choice";
-import { getNotificationKind, listNotificationChannels, listNotificationKinds } from "@core/lib/notifications/registry";
+import {
+  getNotificationKind,
+  listNotificationChannels,
+  listNotificationKinds,
+  preferenceScopeOf,
+} from "@core/lib/notifications/registry";
+import type { NotificationKind } from "@core/lib/notifications/types";
 import type { TranslationFunction } from "@core/lib/translations";
 import { NotificationInputError } from "./shared";
 import { db } from "@recommand/db";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
-/** The kinds a user can choose channels for, grouped as the preferences screen shows them. */
+/** The kinds a user chooses channels for once, for their account, grouped as the preferences screen shows them. */
 export async function getNotificationPreferences(userId: string, t: TranslationFunction) {
   const rows = await db
     .select({ kind: notificationPreferences.kind, channels: notificationPreferences.channels })
     .from(notificationPreferences)
     .where(eq(notificationPreferences.userId, userId));
-  const chosen = new Map(rows.map((row) => [row.kind, row.channels]));
+  const kinds = listNotificationKinds().filter((kind) => preferenceScopeOf(kind) === "account");
+  return groupPreferences(kinds, rows, t);
+}
+
+/**
+ * The kinds a member chooses channels for in this team, with their own choices.
+ * Kinds that need a permission the member does not have are left out.
+ */
+export async function getTeamNotificationPreferences(userId: string, teamId: string, t: TranslationFunction) {
+  const rows = await db
+    .select({ kind: notificationTeamPreferences.kind, channels: notificationTeamPreferences.channels })
+    .from(notificationTeamPreferences)
+    .where(and(eq(notificationTeamPreferences.teamId, teamId), eq(notificationTeamPreferences.userId, userId)));
+  const permissionIds = new Set(await listOwnerTeamPermissionIds(userId, teamId));
+  const kinds = listNotificationKinds().filter(
+    (kind) => preferenceScopeOf(kind) === "team" && (!kind.permission || permissionIds.has(kind.permission))
+  );
+  return groupPreferences(kinds, rows, t);
+}
+
+function groupPreferences(
+  kinds: NotificationKind[],
+  choices: Array<{ kind: string; channels: string[] }>,
+  t: TranslationFunction
+) {
+  const chosen = new Map(choices.map((choice) => [choice.kind, choice.channels]));
   const channels = listNotificationChannels().map((channel) => ({ channel: channel.channel, label: t(channel.ui.label) }));
   const registered = channels.map((channel) => channel.channel);
 
   const groups = new Map<string, Array<{ kind: string; label: string; description: string | null; channels: string[]; isDefault: boolean }>>();
-  for (const kind of listNotificationKinds()) {
+  for (const kind of kinds) {
     const group = groups.get(kind.ui.group) ?? [];
     group.push({
       kind: kind.kind,
@@ -34,17 +66,13 @@ export async function getNotificationPreferences(userId: string, t: TranslationF
   };
 }
 
-/** Sets the channels of one kind for a user. An empty list turns the kind off. */
+/** Sets the channels of one account-wide kind for a user. An empty list turns the kind off. */
 export async function setNotificationPreference(userId: string, kind: string, channels: string[]) {
-  if (!getNotificationKind(kind)) {
+  const definition = getNotificationKind(kind);
+  if (!definition || preferenceScopeOf(definition) !== "account") {
     throw new NotificationInputError("Unknown notification kind");
   }
-  const registered = listNotificationChannels().map((channel) => channel.channel);
-  const unknown = channels.filter((channel) => !registered.includes(channel));
-  if (unknown.length > 0) {
-    throw new NotificationInputError(`Unknown channel: ${unknown.join(", ")}`);
-  }
-  const unique = [...new Set(channels)];
+  const unique = knownChannels(channels);
   await db
     .insert(notificationPreferences)
     .values({ userId, kind, channels: unique })
@@ -52,4 +80,41 @@ export async function setNotificationPreference(userId: string, kind: string, ch
       target: [notificationPreferences.userId, notificationPreferences.kind],
       set: { channels: unique },
     });
+}
+
+/**
+ * Sets the channels of one per-team kind for a member, in this team only. An
+ * empty list turns the kind off. A kind the member lacks the permission for
+ * counts as unknown, as they do not see it either.
+ */
+export async function setTeamNotificationPreference(userId: string, teamId: string, kind: string, channels: string[]) {
+  const definition = getNotificationKind(kind);
+  if (
+    !definition ||
+    preferenceScopeOf(definition) !== "team" ||
+    (definition.permission && !(await hasPermission(userId, teamId, definition.permission)))
+  ) {
+    throw new NotificationInputError("Unknown notification kind");
+  }
+  const unique = knownChannels(channels);
+  await db
+    .insert(notificationTeamPreferences)
+    .values({ teamId, userId, kind, channels: unique })
+    .onConflictDoUpdate({
+      target: [
+        notificationTeamPreferences.teamId,
+        notificationTeamPreferences.userId,
+        notificationTeamPreferences.kind,
+      ],
+      set: { channels: unique },
+    });
+}
+
+function knownChannels(channels: string[]) {
+  const registered = listNotificationChannels().map((channel) => channel.channel);
+  const unknown = channels.filter((channel) => !registered.includes(channel));
+  if (unknown.length > 0) {
+    throw new NotificationInputError(`Unknown channel: ${unknown.join(", ")}`);
+  }
+  return [...new Set(channels)];
 }

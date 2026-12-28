@@ -32,6 +32,8 @@ export const preferencesResponse = z.object({
 });
 
 export const preferenceParam = z.object({ kind: z.string().min(1) });
+export const teamPreferencesParam = z.object({ teamId: z.string().min(1) });
+export const teamPreferenceParam = teamPreferencesParam.merge(preferenceParam);
 export const preferenceBody = z.object({
   channels: z.array(z.string()).openapi({ description: "The channels to use. An empty list turns the kind off." }),
 });

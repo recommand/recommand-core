@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { render } from "@react-email/render";
 import { createActionToken, verifyActionToken } from "../lib/notifications/action-tokens";
 import { chooseChannels } from "../lib/notifications/channel-choice";
+import { registerNotificationKind } from "../lib/notifications/registry";
 import { usersWhoDidNotAct } from "../lib/notifications/withdrawn";
 import { NotificationEmail } from "../emails/notification-email";
 
@@ -25,6 +26,20 @@ describe("chooseChannels", () => {
 
   test("channels that are not registered are left out, and none is used twice", () => {
     expect(chooseChannels(["email", "sms", "email"], [], registered)).toEqual(["email"]);
+  });
+});
+
+describe("registerNotificationKind", () => {
+  test("a permission needs a choice per team", () => {
+    const kind = {
+      kind: "test.permission",
+      ui: { label: "Quota", group: "Team" },
+      defaultChannels: [],
+      permission: "test.read",
+      render: async () => ({ title: "Quota" }),
+    };
+    expect(() => registerNotificationKind(kind)).toThrow("preferenceScope must be team");
+    expect(() => registerNotificationKind({ ...kind, preferenceScope: "account" })).toThrow("preferenceScope must be team");
   });
 });
 

@@ -73,10 +73,23 @@ export type NotificationActionInput<TData = unknown> = {
   reason: string | null;
 };
 
+export type NotificationPreferenceScope = "account" | "team";
+
 export type NotificationKind<TData = any> = {
   kind: string;
   /** English labels; the preferences screen translates them. */
   ui: { label: string; group: string; description?: string };
+  /**
+   * Whether a user chooses channels once for their account, or separately in
+   * each team. Use `team` when the kind is about the state of a team, such as
+   * failing webhooks. Defaults to `account`.
+   */
+  preferenceScope?: NotificationPreferenceScope;
+  /**
+   * The team permission a user needs to see and get the kind. Only for kinds
+   * whose `preferenceScope` is `team`. Without it every member can.
+   */
+  permission?: string;
   /** The channels a user gets when they chose none. Empty: off until the user turns it on. */
   defaultChannels: string[];
   /** Runs when a delivery is sent and when the confirmation page opens. */
