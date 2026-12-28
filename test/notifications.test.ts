@@ -4,6 +4,8 @@ import { createActionToken, verifyActionToken } from "../lib/notifications/actio
 import { chooseChannels } from "../lib/notifications/channel-choice";
 import { registerNotificationKind } from "../lib/notifications/registry";
 import { nextSummaryAt, type SummarySchedule } from "../lib/notifications/summary-schedule";
+import { defaultSummaryName, defaultSummarySettings, renameForFrequency } from "../lib/notifications/summary-text";
+import { fallbackT } from "../lib/translations";
 import { usersWhoDidNotAct } from "../lib/notifications/withdrawn";
 import { NotificationEmail } from "../emails/notification-email";
 
@@ -91,6 +93,21 @@ describe("nextSummaryAt", () => {
     expect(next({ ...weekly, timeZone: "America/New_York", weekday: 7 }, "2026-12-30T10:00:00Z")).toBe("2027-01-03T13:00:00.000Z");
     // Right after a summary, the next one is a week later
     expect(next(weekly, "2027-01-04T07:00:00Z")).toBe("2027-01-11T07:00:00.000Z");
+  });
+
+  test("an automatic name follows the frequency and is never one that is in use", () => {
+    const weekly = { frequency: "weekly" as const, name: "Weekly" };
+    expect(defaultSummaryName("weekly", [], fallbackT)).toBe("Weekly");
+    expect(defaultSummaryName("weekly", [weekly], fallbackT)).toBe("Summary 2");
+    expect(renameForFrequency(weekly, "weekdays", [], fallbackT)).toBe("Daily");
+    expect(renameForFrequency(weekly, "weekdays", [{ name: "Daily" }], fallbackT)).toBe("Summary 2");
+    expect(renameForFrequency({ ...weekly, name: "Finance" }, "weekdays", [], fallbackT)).toBe("Finance");
+  });
+
+  test("a second summary starts with the other kind of schedule", () => {
+    const first = defaultSummarySettings([], fallbackT);
+    expect(first).toMatchObject({ frequency: "weekly", hour: 8, name: "Weekly", weekday: 1 });
+    expect(defaultSummarySettings([first], fallbackT)).toMatchObject({ frequency: "weekdays", name: "Daily" });
   });
 
   test("a weekday summary leaves out the weekend", () => {

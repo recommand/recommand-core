@@ -633,9 +633,6 @@ Notifications,Benachrichtigungen
 Choose how you hear about what needs your attention.,Wählen Sie\, wie Sie erfahren\, was Ihre Aufmerksamkeit braucht.
 {0} · your own notifications in this team,{0} · Ihre eigenen Benachrichtigungen in diesem Team
 Your notifications,Ihre Benachrichtigungen
-By email to {0}.,Per E-Mail an {0}.
-Changes are saved at once.,Änderungen werden sofort gespeichert.
-Everything is off. You get no notifications from this team until you turn one on.,Alles ist ausgeschaltet. Sie erhalten keine Benachrichtigungen von diesem Team\, bis Sie eine einschalten.
 There is nothing you can turn on in this team. Notifications can need a permission you do not have here.,Sie können in diesem Team nichts einschalten. Benachrichtigungen können eine Berechtigung erfordern\, die Sie hier nicht haben.
 You are not a member of this team\, so you have no notifications in it.,Sie sind kein Mitglied dieses Teams und haben daher keine Benachrichtigungen darin.
 You are not a member of the team in this link,Sie sind kein Mitglied des Teams in diesem Link
@@ -652,6 +649,8 @@ Your notifications arrive at this address,Ihre Benachrichtigungen kommen an dies
 1 new notification in {0},1 neue Benachrichtigung in {0}
 {0} notifications last week in {1},{0} Benachrichtigungen letzte Woche in {1}
 {0} new notifications in {1},{0} neue Benachrichtigungen in {1}
+Weekly,Wöchentlich
+Daily,Täglich
 You get this email because you asked for a test.,Sie erhalten diese E-Mail\, weil Sie einen Test angefordert haben.
 You get this every {0} about {1}.,Sie erhalten diese E-Mail jeden {0} zu {1}.
 You get this every weekday about {0}.,Sie erhalten diese E-Mail jeden Werktag zu {0}.
@@ -660,7 +659,45 @@ Test,Test
 Test: {0},Test: {0}
 This is a test. Nothing is waiting for this summary now\, and it is not sent when there is nothing to report.,Dies ist ein Test. Für diese Zusammenfassung liegt derzeit nichts vor\, und sie wird nicht gesendet\, wenn es nichts zu berichten gibt.
 Open {0},{0} öffnen
+{0}: right away\, {1},{0}: sofort\, {1}
+{0}: right away,{0}: sofort
+{0}: in your summary,{0}: in Ihrer Zusammenfassung
+{0} can't be in a summary,{0} kann nicht in eine Zusammenfassung aufgenommen werden
+Right away,Sofort
+As soon as it happens,Sobald es passiert
 Summary,Zusammenfassung
+Test sent to {0},Test gesendet an {0}
+Send me a test,Test an mich senden
+Your summaries,Ihre Zusammenfassungen
+A regular email that bundles the topics you choose.,Eine regelmäßige E-Mail\, die die von Ihnen gewählten Themen bündelt.
+How often,Wie oft
+Every weekday,Jeden Werktag
+Every week,Jede Woche
+Every {0},Jeden {0}
+Day of the week,Wochentag
+On {0},Am {0}
+Send at,Senden um
+Time zone,Zeitzone
+Next one: {0}\, in {1}. Skipped when there is nothing to report.,Nächste: {0}\, auf {1}. Sie entfällt\, wenn es nichts zu berichten gibt.
+Sent to {0} as soon as something happens. Add a summary to also get a regular overview.,An {0} gesendet\, sobald etwas passiert. Fügen Sie eine Zusammenfassung hinzu\, um auch einen regelmäßigen Überblick zu erhalten.
+Sent to {0}\, right away\, in a summary\, or both.,An {0} gesendet\, sofort\, in einer Zusammenfassung oder beides.
+You don't hear about a topic with nothing chosen. Several problems at once arrive as one email per topic\, at most every 15 minutes.,Zu einem Thema ohne Auswahl hören Sie nichts. Mehrere Probleme auf einmal kommen als eine E-Mail pro Thema an\, höchstens alle 15 Minuten.
+None yet,Noch keine
+Add a summary,Zusammenfassung hinzufügen
+Add,Hinzufügen
+Once it is added\, choose its topics in the list of notifications.,Wählen Sie nach dem Hinzufügen die Themen in der Liste der Benachrichtigungen aus.
+Edit summary,Zusammenfassung bearbeiten
+Actions for {0},Aktionen für {0}
+On your schedule,Nach Ihrem Zeitplan
+Every {0} at {1},Jeden {0} um {1}
+Every weekday at {0},Jeden Werktag um {0}
+{0}\, in summaries: {1},{0}\, in Zusammenfassungen: {1}
+None,Keine
+Summary {0},Zusammenfassung {0}
+Edit {0},{0} bearbeiten
+Remove {0},{0} entfernen
+You can have up to {0} summaries in a team.,Sie können in einem Team bis zu {0} Zusammenfassungen haben.
+You no longer get this summary. Notifications you get right away stay as they are.,Sie erhalten diese Zusammenfassung nicht mehr. Sofortige Benachrichtigungen bleiben unverändert.
 Could not add the summary,Die Zusammenfassung konnte nicht hinzugefügt werden
 Could not save the summary,Die Zusammenfassung konnte nicht gespeichert werden
 Could not remove the summary,Die Zusammenfassung konnte nicht entfernt werden

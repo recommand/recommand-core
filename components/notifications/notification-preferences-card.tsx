@@ -25,7 +25,7 @@ export function NotificationPreferencesCard() {
         description={t`Choose how you hear about what needs your attention.`}
         className="gap-6"
       >
-        <NotificationPreferenceList onToggle={toggleChannel} preferences={preferences} showHeadings />
+        <NotificationPreferenceList onToggle={toggleChannel} preferences={preferences} />
       </Section>
     </div>
   );
