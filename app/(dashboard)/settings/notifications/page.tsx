@@ -41,7 +41,7 @@ function OwnNotifications({ teamId }: { teamId: string }) {
   const { t } = useTranslation();
   const user = useUser();
   const { coverage } = useUIConfig<NotificationSettingsUIConfig>(NOTIFICATION_SETTINGS_UI_CONFIG, EMPTY_UI_CONFIG);
-  const { preferences, failure, toggle } = useNotificationPreferences(teamId);
+  const { preferences, failure, toggleChannel } = useNotificationPreferences(teamId);
 
   if (failure === "not-a-member") {
     return (
@@ -78,7 +78,7 @@ function OwnNotifications({ teamId }: { teamId: string }) {
       ) : (
         <>
           <NotificationPreferenceList
-            onToggle={toggle}
+            onToggle={toggleChannel}
             preferences={preferences}
             showHeadings={preferences.groups.length > 1 || preferences.channels.length > 1}
           />

@@ -36,7 +36,7 @@ async function request(userId: string | null, teamId: string, kind?: string, cha
   }
   const response = await app.request(
     `/account/teams/${teamId}/notification-preferences${kind ? `/${kind}` : ""}`,
-    kind ? { method: "PUT", headers, body: JSON.stringify({ channels }) } : { headers }
+    kind ? { method: "PUT", headers, body: JSON.stringify({ channels, summaryIds: [] }) } : { headers }
   );
   return { status: response.status, body: (await response.json()) as any };
 }

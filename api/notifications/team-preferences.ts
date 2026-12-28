@@ -15,8 +15,8 @@ import { describeErrorResponse, describeSuccessResponse, describeValidationError
 import {
   NOTIFICATIONS_TAG,
   notifiedTeamsResponse,
-  preferenceBody,
   preferencesResponse,
+  teamPreferenceBody,
   teamPreferenceParam,
   teamPreferencesParam,
 } from "./schemas";
@@ -34,7 +34,7 @@ const _listNotifiedTeams = server.get(
   describeRoute({
     operationId: "listTeamsWithNotificationsOn",
     summary: "List the teams I get notifications from",
-    description: "The teams where the signed-in user turned on at least one notification kind that is set per team.",
+    description: "The teams where the signed-in user gets at least one notification kind that is set per team, right away or in a summary.",
     tags: [NOTIFICATIONS_TAG],
     responses: {
       ...describeSuccessResponse("The teams", notifiedTeamsResponse),
@@ -63,7 +63,7 @@ const _getTeamPreferences = server.get(
     operationId: "getTeamNotificationPreferences",
     summary: "Get my notification preferences in a team",
     description:
-      "Every notification kind that is set per team, grouped, with the channels the signed-in user gets it through in this team. Leaves out the kinds that need a permission the user does not have.",
+      "Every notification kind that is set per team, grouped, with how the signed-in user gets it in this team: the channels that tell them right away, and which of their summaries in this team it is in. Leaves out the kinds that need a permission the user does not have.",
     tags: [NOTIFICATIONS_TAG],
     responses: {
       ...describeSuccessResponse("The preferences", preferencesResponse),
@@ -95,20 +95,20 @@ const _setTeamPreference = server.put(
   withTranslation(),
   describeRoute({
     operationId: "setTeamNotificationPreference",
-    summary: "Set my channels for a notification kind in a team",
+    summary: "Set how I get a notification kind in a team",
     description:
-      "Chooses the channels the signed-in user gets one kind through in this team. An empty list turns the kind off. Other teams keep their own choice.",
+      "Chooses the channels that tell the signed-in user right away about one kind in this team, and which of their summaries in this team it is in. With neither, the kind is off. Other teams keep their own choice.",
     tags: [NOTIFICATIONS_TAG],
     responses: {
       ...describeSuccessResponse("The preference was saved"),
-      ...describeValidationErrorResponse("Unknown channel, or a kind the user cannot set in this team"),
+      ...describeValidationErrorResponse("Unknown channel or summary, a kind the user cannot set in this team, or one that cannot be in a summary"),
       ...describeErrorResponse(401, "Not signed in, or no access to the team"),
       ...describeErrorResponse(403, "Not a browser session, or not a member of the team"),
       ...describeErrorResponse(500, "Failed to save the preference"),
     },
   }),
   zodValidator("param", teamPreferenceParam),
-  zodValidator("json", preferenceBody),
+  zodValidator("json", teamPreferenceBody),
   async (c) => {
     const t = c.get("t");
     try {
@@ -116,7 +116,8 @@ const _setTeamPreference = server.put(
       if (!(await isTeamMember(teamId, c.var.user.id))) {
         return c.json(actionFailure(t`You are not a member of this team`), 403);
       }
-      await setTeamNotificationPreference(c.var.user.id, teamId, kind, c.req.valid("json").channels);
+      const { channels, summaryIds } = c.req.valid("json");
+      await setTeamNotificationPreference(c.var.user.id, teamId, kind, channels, summaryIds);
       return c.json(actionSuccess());
     } catch (error) {
       if (error instanceof NotificationInputError) {

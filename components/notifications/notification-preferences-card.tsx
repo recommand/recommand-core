@@ -8,7 +8,7 @@ import { useEffect } from "react";
 /** The notifications a user sets once for their account. Shown in the account settings, while there are any. */
 export function NotificationPreferencesCard() {
   const { t } = useTranslation();
-  const { preferences, failure, toggle } = useNotificationPreferences(null);
+  const { preferences, failure, toggleChannel } = useNotificationPreferences(null);
 
   useEffect(() => {
     if (failure) toast.error(t`Could not load notification preferences`);
@@ -25,7 +25,7 @@ export function NotificationPreferencesCard() {
         description={t`Choose how you hear about what needs your attention.`}
         className="gap-6"
       >
-        <NotificationPreferenceList onToggle={toggle} preferences={preferences} showHeadings />
+        <NotificationPreferenceList onToggle={toggleChannel} preferences={preferences} showHeadings />
       </Section>
     </div>
   );

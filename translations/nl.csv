@@ -643,6 +643,9 @@ Your notifications could not be loaded,Je meldingen konden niet worden geladen
 Reload the page to try again.,Herlaad de pagina om het opnieuw te proberen.
 Notifications on,Meldingen aan
 Notifications off,Meldingen uit
+Could not load your summaries,Je samenvattingen konden niet worden geladen
+You sent several tests already. Try again in a few minutes.,Je hebt al enkele tests verstuurd. Probeer het over een paar minuten opnieuw.
+The test could not be sent. Try again.,De test kon niet worden verstuurd. Probeer het opnieuw.
 This notification can't be in a summary,Deze melding kan niet in een samenvatting
 Your notifications arrive at this address,Je meldingen komen aan op dit adres
 1 notification last week in {0},1 melding vorige week in {0}
@@ -658,5 +661,9 @@ Test: {0},Test: {0}
 This is a test. Nothing is waiting for this summary now\, and it is not sent when there is nothing to report.,Dit is een test. Er staat nu niets klaar voor deze samenvatting\, en ze wordt niet verstuurd als er niets te melden is.
 Open {0},{0} openen
 Summary,Samenvatting
+Could not add the summary,De samenvatting kon niet worden toegevoegd
+Could not save the summary,De samenvatting kon niet worden opgeslagen
+Could not remove the summary,De samenvatting kon niet worden verwijderd
+This summary no longer exists,Deze samenvatting bestaat niet meer
 You have the maximum number of summaries in this team,Je hebt het maximale aantal samenvattingen in dit team
 Unknown summary,Onbekende samenvatting
