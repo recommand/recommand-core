@@ -1,8 +1,8 @@
 # Notifications
 
 Status: the first version is implemented (see [Phasing](#phasing)): kinds,
-`notify` and `withdrawNotifications`, the email channel, action links, channel
-choice per user and the delivery record. Digests, team defaults and chat
+`notify` and `withdrawNotifications`, the email channel, action links, the
+choices per user, their summaries and the delivery record. Team defaults and chat
 channels are not. [Implementation notes](#implementation-notes-first-version)
 records the choices this document left open.
 
@@ -34,6 +34,7 @@ still open.
 | **Channel**           | A way to deliver a message, for example email                | Core or a package   |
 | **Notification**      | One message for one user about one subject                   | Created at run time |
 | **Action**            | An outcome the user can choose from the message              | Part of a kind      |
+| **Summary**           | An email on a schedule the user set, about what came up since the previous one | Core |
 
 ## Notification kinds
 
@@ -76,6 +77,9 @@ registerNotificationKind({
   Without it the user does not see the kind and gets no notification.
 - **Team.** A per-team kind can have an `appliesTo(teamId)`, for a kind that
   makes no sense in some teams, such as billing in a team that is not billed.
+- **Summary.** With `supportsSummary: true` a user can also get a per-team kind
+  in their [summaries](#summaries). Leave it out for a kind that can't wait, such as
+  a request to approve.
 - **Language.** `render` gets a translator for the user's language.
 - **Actions are optional.** A kind without actions only informs and links to
   the app.
@@ -107,8 +111,8 @@ await withdrawNotifications({ teamId, key: requestId, tx });
   the same key as the request, so a chat channel can reply to the first message
   instead of starting a new one.
 - **`withdrawNotifications`** says that the thing no longer needs the user, for
-  example because someone else handled it. Pending deliveries stop, digests drop
-  it, and its action links stop working. It sends no message. A package that
+  example because someone else handled it. Pending deliveries stop, summaries
+  leave it out, and its action links stop working. It sends no message. A package that
   wants to tell the user sends a separate kind for that, which the user can
   turn on or off. Often it is better to withdraw silently, because the extra
   messages are noise in the users' inboxes.
@@ -147,16 +151,23 @@ registerNotificationChannel({
 
 ## Preferences
 
-- **Per user and kind:** the channels, and immediate or daily digest. A kind
-  has one choice for the account, or one per team.
+- **Per user and kind:** the channels that tell the user right away, and which
+  of their summaries the kind is in. One, both or neither. A kind has one choice
+  for the account, or one per team.
+- **Per user and team:** their summaries, each with a name and a schedule.
 - **Per team:** the allowed channels and the defaults for new users.
 - A kind's `defaultChannels` apply when neither the user nor the team chose.
   An empty list means the kind is off until the user turns it on.
 - The preferences screen shows kinds per `ui.group`, for example all approval
   kinds together.
 
-The digest runs once a day at the user's chosen hour. It contains the open
-notifications of digest kinds that are not withdrawn.
+A summary is not a channel: a channel is where a message goes, a summary is
+when. A user can set up several in a team, for example a daily one for failed deliveries
+and a weekly one for everything. Each comes on its own schedule, every weekday or
+every week, as one email about that team. It says what came up since the
+previous one, also what the user was told about right away or in another summary,
+and leaves out what was withdrawn. When there is nothing to report, it is not
+sent.
 
 ## Actions from a message
 
@@ -204,17 +215,22 @@ Event rules are not used for notifications:
 | ------------------------------- | ---------------------------------------------------------------- |
 | `notifications`                 | One row per notification: team, user, kind, subject, key, status |
 | `notification_deliveries`       | Delivery attempts per channel, with status and retries           |
-| `notification_preferences`      | Channels and digest choice per user and kind; team defaults      |
-| `notification_team_preferences` | The same per team, for kinds with a choice per team              |
+| `notification_preferences`      | Channels per user and kind; team defaults                        |
+| `notification_team_preferences` | The same per team                                                |
+| `notification_summaries`        | The summaries each user set up in a team: name and schedule      |
+| `notification_summary_kinds`    | The kinds in each summary                                        |
+| `notification_summary_items`    | The notifications in each summary, waiting or in a delivery      |
+| `notification_summary_deliveries` | Every time a summary was sent, with status and retries         |
 | `notification_channel_accounts` | Links between users and external accounts, per channel           |
 | `notification_action_tokens`    | Action tokens: notification, user, expiry, used at               |
 
 ## Phasing
 
 1. **First version.** Kinds, `notify` and `withdrawNotifications`, the email
-   channel, action links, channel choice per user, the delivery record.
-2. **Second version.** Digests, team defaults and allowed channels, a chat
-   channel with account links.
+   channel, action links, the choices per user, their summaries, the delivery
+   record.
+2. **Second version.** Team defaults and allowed channels, a chat channel with
+   account links.
 3. **Later, when needed.** More chat tools, an in-app inbox, mobile push.
 
 ## Implementation notes (first version)
@@ -231,6 +247,8 @@ left open. The sections above stay the design, including the second version.
 | Email channel and its layout             | `lib/notifications/email-channel.ts`, `emails/notification-email.tsx` |
 | `notify`, `withdrawNotifications`        | `data/notifications/notify.ts`                         |
 | Delivery worker and its cron job         | `data/notifications/deliveries.ts`, `cron.ts`          |
+| Summaries: setting up, collecting and sending | `data/notifications/summaries.ts`, `summary-deliveries.ts`, `lib/notifications/summary-schedule.ts` |
+| Summary email                            | `emails/notification-summary-email.tsx`                |
 | Action links                             | `data/notifications/actions.ts`                        |
 | Preferences                              | `data/notifications/preferences.ts`                    |
 | What other packages import               | `data/notifications/index.ts` (`@core/data/notifications`) |
@@ -240,13 +258,15 @@ left open. The sections above stay the design, including the second version.
 
 ### Data model
 
-Five tables: `notifications`, `notification_deliveries`,
-`notification_preferences`, `notification_team_preferences` and
-`notification_action_tokens`. There is no
-`notification_channel_accounts` table, no team defaults and no digest choice:
-they belong to the second version. Notifications cascade on the team and the
-user. Choices per team cascade on the team membership, so a user who leaves a
-team and comes back starts without choices.
+Nine tables: `notifications`, `notification_deliveries`,
+`notification_preferences`, `notification_team_preferences`,
+`notification_summaries`, `notification_summary_kinds`,
+`notification_summary_items`, `notification_summary_deliveries` and
+`notification_action_tokens`. There is no `notification_channel_accounts` table
+and there are no team defaults: they belong to the second version. Notifications cascade on the team and the
+user. Choices and summaries per team cascade on the team membership, so a user
+who leaves a team gets no more summaries of it, and starts without choices when
+they come back.
 
 ### Registration
 
@@ -257,21 +277,23 @@ team and comes back starts without choices.
   otherwise throws. A permission that is not registered is held by nobody.
 - Core's email channel is registered when the registry loads, so it always
   exists.
+- A kind with `supportsSummary` must have `preferenceScope: "team"` too, because
+  the summaries are chosen on the page with the choices per team.
 - `ui.label`, `ui.group`, `ui.description` and the action labels are English.
   Core translates them with the key form of `t`, so a package puts these
   strings in its own translation files.
 
 ### Sending
 
-- `notify` only writes rows: one notification per user and one pending
-  delivery per channel. It never calls a channel. It takes an optional `tx`,
+- `notify` only writes rows: one notification per user, one pending delivery per
+  channel, and one row per summary it waits for. It never calls a channel. It takes an optional `tx`,
   so a package can call it inside its own transaction.
 - Users who are not members of the team are left out, and so are users without
   the kind's `permission` in the team. As elsewhere, an admin holds every
   permission.
 - Channel choice: the user's choice for the kind (in this team, for a per-team
   kind), else the kind's `defaultChannels`, limited to registered channels. A user with no channel
-  gets no notification row.
+  and without the kind in a summary gets no notification row.
 - Idempotency is unique per team, idempotency key and user. A repeated key
   never notifies a user twice. A later call with the same key can still notify
   users the first call did not include.
@@ -361,6 +383,41 @@ registerNotificationKind({
 - A kind with actions can't be grouped: registering it throws. An action link
   belongs to one notification.
 
+### Summaries
+
+- **Recorded when it happens.** `notify` adds the notification to every summary
+  the user has the kind in (`notification_summary_items`). A kind chosen later
+  does not bring in older notifications.
+- **Starting.** A cron job (`RUN_CRON=true`, every minute) takes the summaries
+  that are due. In one transaction it creates a delivery, assigns everything that
+  waits for that summary to it (`delivery_id`), and sets when it comes next. A
+  notification is therefore told once per summary, also when it is recorded at
+  that moment. With nothing waiting it only sets the next time.
+- **Time.** `next_at` follows the clock of the schedule's time zone, also when
+  the clock changes. Another schedule still covers everything since the previous
+  delivery.
+- **Sending.** With the lease and the backoff of other deliveries. When a summary
+  comes next does not depend on how this delivery goes. What a delivery that gives
+  up would have told is not added to the next.
+- **One team.** A summary is about the team it was set up in, and only holds kinds
+  of that team. The title of the email names the team.
+- **Content.** Per kind the number of notifications, the titles and
+  links of the newest three (from `render`), and the `link` of `renderGroup` when
+  there are more. As in a grouped message, notifications with the same `key`
+  count once. A notification that can't be rendered is left out, and recorded in
+  the attempt log; when none can be, the attempt fails.
+- **Checked again.** What the user can no longer see or no longer chose is left
+  out when the summary is sent. With nothing left it is `skipped`.
+- **Links** open in the team they are about: core adds `?team=` to links to the
+  app, and the dashboard makes that team the active one.
+- **Removing** a summary deletes the choice of kinds in it, what was waiting and
+  its deliveries. Without summaries the user only gets what they chose right away.
+- **Limit.** A user can have 10 summaries in each team.
+- **Test.** The user can ask for a test of a summary. It shows what waits, or that nothing
+  does, and changes nothing. It is limited to 5 every 10 minutes.
+- **Email only.** The subject starts with the name of the summary. A deployment can override the layout with its own
+  `notification-summary-email` template.
+
 ### Action links
 
 - **Format.** A token is `<random id>.<signature>`: 24 random bytes, and an
@@ -407,6 +464,11 @@ registerNotificationKind({
 | `GET /api/core/account/teams/notification-preferences` | The signed-in user, in a browser session |
 | `GET /api/core/account/teams/{teamId}/notification-preferences` | A member of the team, in a browser session |
 | `PUT /api/core/account/teams/{teamId}/notification-preferences/{kind}` | A member of the team, in a browser session |
+| `GET /api/core/account/teams/{teamId}/notification-summaries` | A member of the team, in a browser session |
+| `POST /api/core/account/teams/{teamId}/notification-summaries` | A member of the team, in a browser session |
+| `PUT /api/core/account/teams/{teamId}/notification-summaries/{summaryId}` | A member of the team, in a browser session |
+| `DELETE /api/core/account/teams/{teamId}/notification-summaries/{summaryId}` | A member of the team, in a browser session |
+| `POST /api/core/account/teams/{teamId}/notification-summaries/{summaryId}/test` | A member of the team, in a browser session |
 
 Like the other core routes, the preference routes are in
 `openapi.internal.json`, not in the published document. The two action-link
@@ -416,7 +478,7 @@ them.
 ### Preferences
 
 Preferences are per user and kind. For most kinds they are the same in every
-team. The account settings show a card with these kinds per group and a switch
+team. The account settings show a card with these kinds per group and a checkbox
 per channel. The card is hidden while there is no such kind.
 
 A kind with `preferenceScope: "team"` has a choice per team, and is not on that
@@ -428,18 +490,26 @@ only in the teams they are a member of.
 The member chooses at `/settings/notifications`, for the active team or the
 one in `?team=`.
 
+- Per kind it has two blocks: the channels that tell the member right away, and
+  their summaries. With one summary that is a checkbox, with several a menu to
+  tick which. Without any it can't be ticked. A kind without `supportsSummary`
+  has a dash there.
+- Next to it is a list of the member's summaries in the team. A dialog
+  sets the name and schedule of a new or existing one. The menu of each sends a
+  test or removes it.
 - The page is in core, but has no tab by itself: an app with such kinds
   registers the menu item `settings.notifications` with that path. Its
   `notification-settings` UI config adds a sentence about what the
   notifications cover and what is shown next to the choices.
 - With that tab, the account settings say per team whether the user has a
-  notification on, with a link to the page.
+  notification on, right away or in a summary, with a link to the page.
 - The email footer links to where the kind is set: this page for the
   notification's team, or the account settings.
 
 ### Not in the first version
 
-Digests, team defaults and allowed channels, chat channels with account links,
+Team defaults and allowed channels, chat channels with account links, saying in
+a summary which problems are still open,
 attachments, updating a sent message after an action, and an in-app inbox.
 Lists of notifications with their delivery record (for the user, and for a
 team manager) were removed until a screen needs them.
