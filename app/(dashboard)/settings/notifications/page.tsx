@@ -3,27 +3,21 @@ import { PageTemplate } from "@core/components/page-template";
 import { Section } from "@core/components/section";
 import { SettingsTabs } from "@core/components/settings-tabs";
 import { Skeleton } from "@core/components/ui/skeleton";
-import { toast } from "@core/components/ui/sonner";
 import { useNotificationPreferences } from "@core/hooks/use-notification-preferences";
 import { useTranslation } from "@core/hooks/use-translation";
-import { useActiveTeam, useTeams, useUser } from "@core/hooks/user";
+import { useActiveTeam, useUser } from "@core/hooks/user";
 import { NOTIFICATION_SETTINGS_UI_CONFIG, type NotificationSettingsUIConfig } from "@core/lib/notification-settings-ui-config";
 import { useUIConfig } from "@core/lib/ui-config-store";
-import { useUserStore } from "@core/lib/user-store";
 import { StatusMessage } from "@recommand/components/status-feedback";
 import { BellOff } from "lucide-react";
-import { useEffect } from "react";
-import { useSearchParams } from "react-router-dom";
 
 const EMPTY_UI_CONFIG: NotificationSettingsUIConfig = {};
 
-/** The signed-in user's own notifications in the active team, or in the team a link names. */
+/** The signed-in user's own notifications in the active team. */
 export default function Page() {
   const { t } = useTranslation();
-  const activeTeam = useActiveTeam();
-  const isSwitching = useTeamFromLink();
   const { aside } = useUIConfig<NotificationSettingsUIConfig>(NOTIFICATION_SETTINGS_UI_CONFIG, EMPTY_UI_CONFIG);
-  const team = isSwitching ? null : activeTeam;
+  const team = useActiveTeam();
 
   return (
     <PageTemplate
@@ -41,33 +35,6 @@ export default function Page() {
       </div>
     </PageTemplate>
   );
-}
-
-/** Makes the team a link names the active one. True until that is done. */
-function useTeamFromLink() {
-  const { t } = useTranslation();
-  const user = useUser();
-  const teams = useTeams();
-  const setActiveTeam = useUserStore((state) => state.setActiveTeam);
-  const [searchParams, setSearchParams] = useSearchParams();
-  const teamId = searchParams.get("team");
-
-  useEffect(() => {
-    if (!teamId || !user) return;
-    const team = teams.find((entry) => entry.id === teamId);
-    if (team) setActiveTeam(team);
-    else toast.error(t`You are not a member of the team in this link`);
-    // Out of the address, so it doesn't undo a later switch to another team
-    setSearchParams(
-      (params) => {
-        params.delete("team");
-        return params;
-      },
-      { replace: true }
-    );
-  }, [setActiveTeam, setSearchParams, t, teamId, teams, user]);
-
-  return teamId !== null;
 }
 
 function OwnNotifications({ teamId }: { teamId: string }) {
