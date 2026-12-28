@@ -275,3 +275,21 @@ test("deleting a role and giving it to a member at once never leaves the member 
   const exists = (await pool.query("SELECT 1 FROM team_roles WHERE id = $1", [role])).rowCount;
   expect((await pool.query("SELECT 1 FROM team_member_roles WHERE role_id = $1", [role])).rowCount).toBe(exists);
 });
+
+test("more simultaneous role changes than the database has connections all finish", async () => {
+  const members = Array.from({ length: 20 }, (_, index) => `member-${index}`);
+  await pool.query("INSERT INTO users (id, email, password_hash, is_admin, email_verified) SELECT id, id || '@example.com', 'unused', false, true FROM unnest($1::text[]) AS id", [members]);
+  await pool.query("INSERT INTO team_members (team_id, user_id) SELECT 'one', unnest($1::text[])", [members]);
+  const roleIds = await Promise.all(members.map((name) => createRole(name, ["test.documents.read"])));
+  const headers = await cookie("owner");
+
+  const given = await Promise.all(
+    members.map((userId, index) => send("PUT", `/auth/teams/one/members/${userId}/roles`, "owner", { roleIds: [roleIds[index]] }, headers)),
+  );
+  const changed = await Promise.all(
+    roleIds.map((roleId) => send("PUT", `/auth/teams/one/roles/${roleId}`, "owner", { permissionIds: ["test.documents.send"] }, headers)),
+  );
+
+  expect([...given, ...changed].map((response) => response.status)).toEqual(Array.from({ length: 40 }, () => 200));
+  expect(await listMemberTeamPermissionIds("member-19", "one")).toEqual(["test.documents.send"]);
+}, 15_000);

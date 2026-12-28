@@ -167,58 +167,28 @@ function assertPermissionScope(
   }
 }
 
-export async function canActorModifyTeamPermission(
-  actorUserId: string,
-  teamId: string,
-  permission: Permission,
-): Promise<boolean> {
-  assertPermissionScope(permission, "team");
-
-  if (!(await canAccessTeamPermissions(actorUserId, teamId))) {
-    return false;
-  }
-
-  const isAdmin = await isUserAdmin(actorUserId);
-  if (isAdmin) {
-    return true;
-  }
-
-  if (permission.hasAdminPrerequisite) {
-    return false;
-  }
-
-  if (permission.prerequisiteActorPermissionIds.length === 0) {
-    return true;
-  }
-
-  const actorPermissionIds = new Set(await listEffectiveTeamPermissionIds(actorUserId, teamId));
-
-  return permission.prerequisiteActorPermissionIds.every((permissionId) =>
-    actorPermissionIds.has(permissionId),
-  );
-}
-
 /**
- * The permissions among these that the actor may not give or take in the team, by the rule
- * that decides a direct grant. Putting a permission in a role, or giving a member a role
- * that holds it, is giving it too.
+ * The permissions among these that the actor may not give or take in the team. Every way of
+ * giving one goes by this rule: granting it directly, putting it in a role, and giving a
+ * member a role that holds it. Inside a transaction, pass it as the reader.
  */
 export const listPermissionsActorCannotModify = async (
   actorUserId: string,
   teamId: string,
   permissions: Permission[],
+  reader: PermissionReader = db,
 ): Promise<Permission[]> => {
   permissions.forEach((permission) => assertPermissionScope(permission, "team"));
 
-  if (!(await canAccessTeamPermissions(actorUserId, teamId))) {
-    return permissions;
-  }
-
-  if (await isUserAdmin(actorUserId)) {
+  if (await isUserAdmin(actorUserId, reader)) {
     return [];
   }
 
-  const held = new Set(await listEffectiveTeamPermissionIds(actorUserId, teamId));
+  if (!(await isTeamMember(actorUserId, teamId, reader))) {
+    return permissions;
+  }
+
+  const held = new Set(await listEffectiveTeamPermissionIds(actorUserId, teamId, reader));
 
   return permissions.filter(
     (permission) =>
@@ -226,6 +196,9 @@ export const listPermissionsActorCannotModify = async (
       !permission.prerequisiteActorPermissionIds.every((permissionId) => held.has(permissionId)),
   );
 };
+
+export const canActorModifyTeamPermission = async (actorUserId: string, teamId: string, permission: Permission): Promise<boolean> =>
+  (await listPermissionsActorCannotModify(actorUserId, teamId, [permission])).length === 0;
 
 async function canActorModifyGlobalPermission(
   actorUserId: string,
@@ -635,31 +608,13 @@ export async function getUserGlobalPermissions(
   );
 }
 
-export async function getGrantablePermissions(
-  actorUserId: string,
-  teamId: string,
-): Promise<Permission[]> {
-  const allPermissions = getRegisteredPermissionsByScope("team");
+/** The team permissions the actor may give or take in the team. */
+export const getGrantablePermissions = async (actorUserId: string, teamId: string): Promise<Permission[]> => {
+  const permissions = getRegisteredPermissionsByScope("team");
+  const refused = new Set(await listPermissionsActorCannotModify(actorUserId, teamId, permissions));
 
-  const isAdmin = await isUserAdmin(actorUserId);
-  if (isAdmin) {
-    return allPermissions;
-  }
-
-  if (!(await canAccessTeamPermissions(actorUserId, teamId))) {
-    return [];
-  }
-
-  const actorPermissionIds = new Set(await listEffectiveTeamPermissionIds(actorUserId, teamId));
-
-  return allPermissions.filter(
-    (permission) =>
-      (permission.hasAdminPrerequisite ? isAdmin : true) &&
-      permission.prerequisiteActorPermissionIds.every((permissionId) =>
-        actorPermissionIds.has(permissionId),
-      ),
-  );
-}
+  return permissions.filter((permission) => !refused.has(permission));
+};
 
 export async function getGrantableGlobalPermissions(
   actorUserId: string,

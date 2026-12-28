@@ -75,9 +75,9 @@ const isRolePermission = (permissionId: string) => {
   return permission?.scope === "team" && !permission.isIndividualOnly;
 };
 
-const assertActorMayModify = async (actorUserId: string, teamId: string, permissionIds: string[], verb: string) => {
+const assertActorMayModify = async (reader: PermissionReader, actorUserId: string, teamId: string, permissionIds: string[], verb: string) => {
   const permissions = permissionIds.map(getRegisteredPermission).filter((permission): permission is Permission => !!permission);
-  const refused = await listPermissionsActorCannotModify(actorUserId, teamId, permissions);
+  const refused = await listPermissionsActorCannotModify(actorUserId, teamId, permissions, reader);
   if (refused.length > 0) {
     throw new NotAuthorizedError(`You don't have permission to ${verb} ${refused.map((permission) => permission.id).join(", ")}`);
   }
@@ -136,7 +136,7 @@ export const createTeamRole = async (input: {
   teamId: string;
 }): Promise<TeamRole> => {
   const permissions = toRolePermissions(input.permissionIds);
-  await assertActorMayModify(input.actorUserId, input.teamId, permissions.map((permission) => permission.id), "put these in a role:");
+  await assertActorMayModify(db, input.actorUserId, input.teamId, permissions.map((permission) => permission.id), "put these in a role:");
 
   let role: TeamRole;
   try {
@@ -191,7 +191,7 @@ export const updateTeamRole = async (input: {
 
       const addedPermissionIds = wanted ? wanted.filter((permissionId) => !before.permissionIds.includes(permissionId)) : [];
       const removedPermissionIds = wanted ? before.permissionIds.filter((permissionId) => !wanted.includes(permissionId)) : [];
-      await assertActorMayModify(input.actorUserId, input.teamId, [...addedPermissionIds, ...removedPermissionIds], "change these in a role:");
+      await assertActorMayModify(tx, input.actorUserId, input.teamId, [...addedPermissionIds, ...removedPermissionIds], "change these in a role:");
 
       if (input.name !== undefined && input.name !== before.name) {
         await assertNameIsFree(tx, input.teamId, input.name, input.roleId);
@@ -285,8 +285,8 @@ export const getTeamRolesById = async (teamId: string, roleIds: string[], reader
 };
 
 /** Checks that the actor may give or take every permission these roles hold. */
-export const assertActorMayAssignRoles = async (actorUserId: string, teamId: string, roles: TeamRole[]) =>
-  assertActorMayModify(actorUserId, teamId, [...new Set(roles.flatMap((role) => role.permissionIds))], "give or take roles that hold");
+export const assertActorMayAssignRoles = async (actorUserId: string, teamId: string, roles: TeamRole[], reader: PermissionReader = db) =>
+  assertActorMayModify(reader, actorUserId, teamId, [...new Set(roles.flatMap((role) => role.permissionIds))], "give or take roles that hold");
 
 /**
  * Replaces the roles a member holds. A role only adds: what the member holds directly stays as it is.
@@ -321,7 +321,7 @@ export const setMemberRoles = async (input: {
     const addedRoleIds = wanted.map((role) => role.id).filter((roleId) => !current.includes(roleId));
     const removedRoleIds = current.filter((roleId) => !wanted.some((role) => role.id === roleId));
     const changed = await getTeamRolesById(input.teamId, [...addedRoleIds, ...removedRoleIds], tx);
-    await assertActorMayAssignRoles(input.actorUserId, input.teamId, changed);
+    await assertActorMayAssignRoles(input.actorUserId, input.teamId, changed, tx);
 
     if (removedRoleIds.length > 0) {
       await tx
