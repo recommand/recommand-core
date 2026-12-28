@@ -30,6 +30,20 @@ describe("chooseChannels", () => {
 });
 
 describe("registerNotificationKind", () => {
+  test("a kind with actions can't be grouped", () => {
+    expect(() =>
+      registerNotificationKind({
+        kind: "test.grouped-actions",
+        ui: { label: "Approvals", group: "Team" },
+        defaultChannels: [],
+        render: async () => ({ title: "Approve" }),
+        renderGroup: async () => ({ title: "Approve all" }),
+        actions: [{ action: "approve", label: "Approve", reason: "none" }],
+        onAction: async () => ({ status: "done" }),
+      })
+    ).toThrow("can't be grouped");
+  });
+
   test("a permission needs a choice per team", () => {
     const kind = {
       kind: "test.permission",
@@ -132,6 +146,16 @@ describe("notification email", () => {
     ]) {
       expect(html).toContain(text);
     }
+  });
+
+  test("a grouped message lists what it is about and how many more there are", async () => {
+    const list = { items: [{ title: "Invoice 2", url: "/documents/2" }, { title: "Invoice 1" }], total: 12 };
+    const html = await render(NotificationEmail({ content: { title: "12 problems", list }, actions: [], settingsUrl: "/account" }));
+    expect(html).toContain("Invoice 1");
+    expect(html).toMatch(/href="https?:[^"]+\/documents\/2"/);
+    expect(html).toContain("10 more");
+    const complete = { ...list, total: 2 };
+    expect(await render(NotificationEmail({ content: { title: "2 problems", list: complete }, actions: [], settingsUrl: "/account" }))).not.toContain(" more");
   });
 
   test("without actions it has no buttons", async () => {

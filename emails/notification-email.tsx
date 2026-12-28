@@ -31,7 +31,8 @@ export function absoluteUrl(url: string) {
 
 /**
  * The one email layout of all notifications: an eyebrow, the title, a summary,
- * a table of fields, a note, the action buttons and why the user gets it.
+ * a table of fields, the list of a grouped message, a note, the action buttons
+ * and why the user gets it.
  */
 export const NotificationEmail = ({ content, actions, settingsUrl, t = fallbackT }: NotificationEmailProps) => (
   <EmailLayout
@@ -59,6 +60,24 @@ export const NotificationEmail = ({ content, actions, settingsUrl, t = fallbackT
         strong: field.style === "strong",
       }))}
     />
+    {content.list && (
+      <Section style={{ margin: "16px 0 0", borderBottom: `1px solid ${colors.line}` }}>
+        {content.list.items.map((item, index) => (
+          <Section key={index} style={{ borderTop: `1px solid ${colors.line}` }}>
+            <Text style={{ margin: 0, padding: "12px 0", fontSize: "15px", lineHeight: "20px" }}>
+              {item.url ? <EmailLink href={absoluteUrl(item.url)}>{item.title}</EmailLink> : item.title}
+            </Text>
+          </Section>
+        ))}
+        {content.list.total > content.list.items.length && (
+          <Section style={{ borderTop: `1px solid ${colors.line}` }}>
+            <Text style={{ margin: 0, padding: "12px 0", fontSize: "15px", lineHeight: "20px", color: colors.muted }}>
+              {t`${content.list.total - content.list.items.length} more`}
+            </Text>
+          </Section>
+        )}
+      </Section>
+    )}
     {content.note && (
       <InfoSection>
         <span style={{ fontWeight: 600, color: colors.ink }}>{content.note.title}</span>

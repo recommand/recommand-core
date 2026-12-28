@@ -96,6 +96,7 @@ export const notificationDeliveries = pgTable(
   (table) => [
     uniqueIndex("notification_deliveries_channel_idx").on(table.notificationId, table.channel),
     index("notification_deliveries_ready_idx").on(table.status, table.retryAt),
+    index("notification_deliveries_sent_idx").on(table.sentAt),
   ]
 );
 

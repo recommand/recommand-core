@@ -77,6 +77,9 @@ registerNotificationKind({
 - **Language.** `render` gets a translator for the user's language.
 - **Actions are optional.** A kind without actions only informs and links to
   the app.
+- **Grouping.** A kind that can come in bursts, such as failed deliveries, has
+  a `renderGroup`. A user then gets one message about many of them instead of
+  one each. See [Grouping](#grouping).
 - **The package decides.** `onAction` does the work, for example it closes a
   task through the package's own API. Core does not know what an action means.
 
@@ -286,7 +289,7 @@ team and comes back starts without choices.
 `render` returns `eyebrow`, `title`, `subject` (the email subject; defaults to
 the title), `summary`, `fields` (label, one or more lines, an optional `strong`
 or `mono` style), `note` (title and text), `link` and `explanation` (why the
-user gets it). The first version has no attachments, so no PDF preview. There
+user gets it). Core adds the `list` of a grouped message. The first version has no attachments, so no PDF preview. There
 are no templates per kind: every kind uses the one email layout. A deployment
 can still override that layout with its own `notification-email` template,
 through the existing email template override. The action buttons have the
@@ -312,6 +315,41 @@ confirmation page opens.
   left the team or lost the kind's `permission` before it was sent.
 - The email channel sends through `setNotificationEmailSender`, which tests
   replace with a fake. By default it uses `sendEmail` (Postmark).
+
+### Grouping
+
+```ts
+registerNotificationKind({
+  kind: "example.delivery_problem",
+  render, // one problem
+  renderGroup: async ({ t, team }, notifications) => ({
+    title: t`${notifications.length} deliveries failed`,
+    link: { label: t`Open the full list`, url: "/documents?view=failed" },
+  }),
+  ...
+});
+```
+
+- `renderGroup` turns grouping on. A user gets at most one message per team,
+  kind and channel every 15 minutes. The first notification is sent at once.
+  What comes up in the 15 minutes after a message goes into the next one.
+- `renderGroup` writes the message when there are two or more, and gets all of
+  them, newest first. Core adds the titles and links of the newest five, from
+  `render`, and how many more there are. One notification uses `render` as
+  usual.
+- Notifications with the same `key` count once: the newest one says how things
+  are now.
+- There is still one delivery row per notification. The deliveries of a message
+  get the same `sent_at` and attempt, in one update. When the message fails,
+  all of them fail and are retried, so none of them was sent.
+- The previous message is found through `sent_at`. One worker at a time takes
+  groups (an advisory lock), and a group with a delivery `in_flight` waits.
+- A notification that `render` throws for fails on its own, and does not stop
+  the others. Only the newest five are rendered, so an older one is counted
+  without being rendered.
+- When the user turns the kind off, what is still waiting is `skipped`.
+- A kind with actions can't be grouped: registering it throws. An action link
+  belongs to one notification.
 
 ### Action links
 

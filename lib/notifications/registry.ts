@@ -12,6 +12,9 @@ export function registerNotificationKind<TData>(definition: NotificationKind<TDa
   if (definition.actions?.length && !definition.onAction) {
     throw new Error(`Notification kind ${definition.kind} has actions but no onAction`);
   }
+  if (definition.actions?.length && definition.renderGroup) {
+    throw new Error(`Notification kind ${definition.kind} has actions, so its messages can't be grouped`);
+  }
   // The account settings show a kind without a team to check the permission in.
   if (definition.permission && preferenceScopeOf(definition) !== "team") {
     throw new Error(`Notification kind ${definition.kind} needs a permission, so its preferenceScope must be team`);

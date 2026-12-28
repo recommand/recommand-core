@@ -23,6 +23,8 @@ export type NotificationContent = {
   fields?: NotificationField[];
   /** A highlighted remark, for example an earlier sign-off with its comment. */
   note?: { title: string; text?: string };
+  /** What a grouped message is about: the newest few, and how many there are in all. */
+  list?: { items: Array<{ title: string; url?: string }>; total: number };
   /** Where the user handles it in the app. An absolute URL or a path. */
   link?: { label: string; url: string };
   /** Why the user gets this message, for example "The Purchase invoices workflow asks you to approve." */
@@ -94,13 +96,25 @@ export type NotificationKind<TData = any> = {
   defaultChannels: string[];
   /** Runs when a delivery is sent and when the confirmation page opens. */
   render: (ctx: NotificationRenderContext, notification: NotificationRecord<TData>) => Promise<NotificationContent>;
+  /**
+   * Turns on grouping: a user gets at most one message per team, kind and
+   * channel every 15 minutes, and what comes up in between goes into the next
+   * one. This writes a message about two or more notifications, newest first,
+   * with only the last one per `key`. Core adds the `list`. A message about one
+   * notification still uses `render`. Not for kinds with actions.
+   */
+  renderGroup?: (
+    ctx: NotificationRenderContext,
+    notifications: NotificationRecord<TData>[]
+  ) => Promise<Omit<NotificationContent, "list">>;
   actions?: NotificationActionDefinition[];
   /** Applies the user's choice. Must check again that the user may still act. */
   onAction?: (input: NotificationActionInput<TData>) => Promise<{ status: NotificationActionStatus }>;
 };
 
-/** What a channel gets to deliver one notification to one user. */
+/** What a channel gets to deliver one message to one user. */
 export type NotificationDelivery = {
+  /** What the message is about. The newest one, for a grouped message. */
   notification: NotificationRecord;
   content: NotificationContent;
   user: { id: string; email: string; language: string };
