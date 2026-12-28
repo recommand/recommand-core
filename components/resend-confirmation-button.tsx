@@ -40,7 +40,7 @@ export function ResendConfirmationButton({
       const retryAfter = Number(res.headers.get("Retry-After"));
       const data = await res.json();
       if (data.success) {
-        toast.success(t`Confirmation email sent!`, { description: t(data.message) });
+        toast.success(t`Check your email`, { description: t(data.message) });
         setSecondsLeft(RESEND_COOLDOWN_SECONDS);
       } else {
         toast.error(t`Failed to resend confirmation`, { description: stringifyActionFailure(data.errors) });

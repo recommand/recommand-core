@@ -31,27 +31,19 @@ Internal server error,Interne serverfout
 Team deleted successfully,Team succesvol verwijderd
 Incorrect password. If you just signed up\, first open the link in the email we sent you.,Onjuist wachtwoord. Heb je net een account aangemaakt? Open dan eerst de link in de e-mail die je van ons kreeg.
 Please confirm your email address before logging in,Bevestig je e-mailadres voordat je inlogt
-Account created successfully. Please check your email to confirm your account.,Account succesvol aangemaakt. Controleer je e-mail om je account te bevestigen.
-User already exists,Gebruiker bestaat al
 Invalid or expired confirmation token,Ongeldige of verlopen bevestigingstoken
 Email already verified,E-mail is al geverifieerd
 Email confirmed successfully. You are now logged in.,E-mail succesvol bevestigd. Je bent nu ingelogd.
 If an account with that email exists and is not verified\, a confirmation email has been sent.,Als er een account met dat e-mailadres bestaat en niet is geverifieerd\, is er een bevestigingsmail verzonden.
-Email is already verified,E-mail is al geverifieerd
 Invalid or expired reset token,Ongeldige of verlopen resettoken
 User ID is required,Gebruikers-ID is vereist
 Permission not found,Machtiging niet gevonden
 User is already a member of this team,Gebruiker is al lid van dit team
 Invitation sent successfully,Uitnodiging succesvol verzonden
 User added to team,Gebruiker toegevoegd aan team
-Account created successfully!,Account succesvol aangemaakt!
-Please check your email to confirm your account.,Controleer je e-mail om je account te bevestigen.
 Signup failed,Registratie mislukt
-Confirmation email sent!,Bevestigingsmail verzonden!
 Failed to resend confirmation,Opnieuw verzenden van bevestiging mislukt
 Check your email,Controleer je e-mail
-We've sent a confirmation link to,We hebben een bevestigingslink verzonden naar
-Please check your email and click the confirmation link to activate your account.,Controleer je e-mail en klik op de bevestigingslink om je account te activeren.
 Sending...,Verzenden...
 Resend confirmation email,Bevestigingsmail opnieuw verzenden
 Already have an account?,Heb je al een account?
@@ -862,3 +854,13 @@ No access,Geen toegang
 You don't have access to this page,Je hebt geen toegang tot deze pagina
 Someone who manages {0} can give you access.,Iemand die {0} beheert\, kan je toegang geven.
 Open key,Sleutel openen
+Please check your email to continue.,Controleer je e-mail om verder te gaan.
+Wait a minute before signing up with this email address again.,Wacht een minuut voordat je je opnieuw registreert met dit e-mailadres.
+We've sent an email to,We hebben een e-mail verzonden naar
+Follow the link in the email to continue.,Volg de link in de e-mail om verder te gaan.
+You already have a {0} account,Je hebt al een {0}-account
+Existing account,Bestaand account
+Hello {0}\, someone tried to sign up for {1} with this email address\, but it already has an account. Can't log in\, or never chose a password? Set a new one.,Hallo {0}\, iemand probeerde zich met dit e-mailadres te registreren bij {1}\, maar er bestaat al een account voor. Kun je niet inloggen\, of heb je nooit een wachtwoord gekozen? Stel dan een nieuw wachtwoord in.
+Hello\, someone tried to sign up for {0} with this email address\, but it already has an account. Can't log in\, or never chose a password? Set a new one.,Hallo\, iemand probeerde zich met dit e-mailadres te registreren bij {0}\, maar er bestaat al een account voor. Kun je niet inloggen\, of heb je nooit een wachtwoord gekozen? Stel dan een nieuw wachtwoord in.
+Still know how you log in?,Weet je nog hoe je inlogt?
+If you didn't try to sign up\, you can safely ignore this email.,Als jij dit niet was\, kun je deze e-mail negeren.

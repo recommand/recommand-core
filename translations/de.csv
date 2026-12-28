@@ -2,8 +2,6 @@
 {0} selected,{0} ausgewählt
 A password reset link has been sent to your email address. Please check your inbox and follow the instructions to reset your password.,Ein Link zum Zurücksetzen des Passworts wurde an Ihre E-Mail-Adresse gesendet. Prüfen Sie Ihren Posteingang und folgen Sie den Anweisungen, um Ihr Passwort zurückzusetzen.
 Account,Konto
-Account created successfully!,Konto erfolgreich erstellt!
-Account created successfully. Please check your email to confirm your account.,Konto erfolgreich erstellt. Prüfen Sie Ihre E-Mails, um Ihr Konto zu bestätigen.
 Actions,Aktionen
 Add a new team to collaborate with others.,Fügen Sie ein neues Team hinzu, um mit anderen zusammenzuarbeiten.
 Already have an account?,Sie haben bereits ein Konto?
@@ -28,7 +26,6 @@ Confirm email address,E-Mail-Adresse bestätigen
 Confirm new password,Neues Passwort bestätigen
 Confirm your email,Bestätigen Sie Ihre E-Mail-Adresse
 Confirm your email address,Bestätigen Sie Ihre E-Mail-Adresse
-Confirmation email sent!,Bestätigungs-E-Mail gesendet!
 Continue,Weiter
 Could not create API key: {0},API-Schlüssel konnte nicht erstellt werden: {0}
 Create API Key,API-Schlüssel erstellen
@@ -48,7 +45,6 @@ Email,E-Mail
 Email already verified,E-Mail-Adresse bereits verifiziert
 Email confirmed successfully!,E-Mail-Adresse erfolgreich bestätigt!
 Email confirmed successfully. You are now logged in.,E-Mail-Adresse erfolgreich bestätigt. Sie sind jetzt angemeldet.
-Email is already verified,E-Mail-Adresse ist bereits verifiziert
 English,Englisch
 Enter a new password for your account.,Geben Sie ein neues Passwort für Ihr Konto ein.
 Enter new password,Neues Passwort eingeben
@@ -139,8 +135,6 @@ Permission not found,Berechtigung nicht gefunden
 Permission revoked,Berechtigung entzogen
 Permissions for {0},Berechtigungen für {0}
 Pick a date,Datum auswählen
-Please check your email and click the confirmation link to activate your account.,Prüfen Sie Ihre E-Mails und klicken Sie auf den Bestätigungslink, um Ihr Konto zu aktivieren.
-Please check your email to confirm your account.,Prüfen Sie Ihre E-Mails, um Ihr Konto zu bestätigen.
 Please confirm your email address before logging in,Bestätigen Sie Ihre E-Mail-Adresse, bevor Sie sich anmelden
 Please wait while we confirm your email address...,Bitte warten Sie, während wir Ihre E-Mail-Adresse bestätigen...
 Previous,Zurück
@@ -198,7 +192,6 @@ True or false,Wahr oder falsch
 Type,Typ
 Unauthorized,Nicht autorisiert
 User added to team,Benutzer zum Team hinzugefügt
-User already exists,Benutzer ist bereits vorhanden
 User ID,Benutzer-ID
 User ID is required,Benutzer-ID ist erforderlich
 User is already a member of this team,Der Benutzer ist bereits Mitglied dieses Teams
@@ -206,7 +199,6 @@ User not found,Benutzer nicht gefunden
 Value,Wert
 Columns,Spalten
 We could not determine whether API key creation is available for this team. Please refresh the page or contact support if the problem persists.,Wir konnten nicht feststellen, ob die Erstellung von API-Schlüsseln für dieses Team verfügbar ist. Aktualisieren Sie die Seite oder wenden Sie sich an den Support, wenn das Problem weiterhin besteht.
-We've sent a confirmation link to,Wir haben einen Bestätigungslink gesendet an
 You must accept the terms to continue,Sie müssen den Bedingungen zustimmen, um fortzufahren
 You must be in a team to complete this step,Sie müssen Mitglied eines Teams sein, um diesen Schritt abzuschließen
 You've been invited to join {0} on {1},Sie wurden eingeladen, {0} auf {1} beizutreten
@@ -862,3 +854,13 @@ No access,Kein Zugriff
 You don't have access to this page,Sie haben keinen Zugriff auf diese Seite
 Someone who manages {0} can give you access.,Jemand\, der {0} verwaltet\, kann Ihnen Zugriff geben.
 Open key,Schlüssel öffnen
+Please check your email to continue.,Prüfen Sie Ihre E-Mails\, um fortzufahren.
+Wait a minute before signing up with this email address again.,Warten Sie eine Minute\, bevor Sie sich erneut mit dieser E-Mail-Adresse registrieren.
+We've sent an email to,Wir haben eine E-Mail gesendet an
+Follow the link in the email to continue.,Folgen Sie dem Link in der E-Mail\, um fortzufahren.
+You already have a {0} account,Sie haben bereits ein {0}-Konto
+Existing account,Bestehendes Konto
+Hello {0}\, someone tried to sign up for {1} with this email address\, but it already has an account. Can't log in\, or never chose a password? Set a new one.,Hallo {0}\, jemand hat versucht\, sich mit dieser E-Mail-Adresse bei {1} zu registrieren\, aber dafür gibt es bereits ein Konto. Sie können sich nicht anmelden oder haben nie ein Passwort gewählt? Dann legen Sie ein neues fest.
+Hello\, someone tried to sign up for {0} with this email address\, but it already has an account. Can't log in\, or never chose a password? Set a new one.,Hallo\, jemand hat versucht\, sich mit dieser E-Mail-Adresse bei {0} zu registrieren\, aber dafür gibt es bereits ein Konto. Sie können sich nicht anmelden oder haben nie ein Passwort gewählt? Dann legen Sie ein neues fest.
+Still know how you log in?,Sie wissen noch\, wie Sie sich anmelden?
+If you didn't try to sign up\, you can safely ignore this email.,Wenn Sie das nicht waren\, können Sie diese E-Mail ignorieren.

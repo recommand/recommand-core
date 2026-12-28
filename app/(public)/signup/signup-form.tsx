@@ -43,10 +43,8 @@ export default function SignupForm({
       if (response?.success) {
         setIsSignupComplete(true);
         onSignupComplete?.();
-        toast.success(t`Account created successfully!`, {
-          description:
-            response.message ||
-            t`Please check your email to confirm your account.`,
+        toast.success(t`Check your email`, {
+          description: response.message || t`Please check your email to continue.`,
         });
       }
     } catch (error) {
@@ -90,13 +88,13 @@ export default function SignupForm({
           title={t`Check your email`}
           description={
             <>
-              {t`We've sent a confirmation link to`}{" "}
+              {t`We've sent an email to`}{" "}
               <strong className="font-semibold text-foreground">{email}</strong>
             </>
           }
         />
         <p className="text-sm text-foreground/80">
-          {t`Please check your email and click the confirmation link to activate your account.`}
+          {t`Follow the link in the email to continue.`}
         </p>
         <ResendConfirmationButton email={email} cooldownOnMount />
         {loginLink}

@@ -31,27 +31,19 @@ Internal server error,Erreur interne du serveur
 Team deleted successfully,Équipe supprimée avec succès
 Incorrect password. If you just signed up\, first open the link in the email we sent you.,Mot de passe incorrect. Si vous venez de créer votre compte\, ouvrez d'abord le lien dans l'e-mail que nous vous avons envoyé.
 Please confirm your email address before logging in,Veuillez confirmer votre adresse e-mail avant de vous connecter
-Account created successfully. Please check your email to confirm your account.,Compte créé avec succès. Vérifiez votre e-mail pour confirmer votre compte.
-User already exists,L'utilisateur existe déjà
 Invalid or expired confirmation token,Jeton de confirmation invalide ou expiré
 Email already verified,E-mail déjà vérifié
 Email confirmed successfully. You are now logged in.,E-mail confirmé avec succès. Vous êtes maintenant connecté.
 If an account with that email exists and is not verified\, a confirmation email has been sent.,Si un compte avec cet e-mail existe et n'est pas vérifié\, un e-mail de confirmation a été envoyé.
-Email is already verified,L'e-mail est déjà vérifié
 Invalid or expired reset token,Jeton de réinitialisation invalide ou expiré
 User ID is required,L'identifiant utilisateur est requis
 Permission not found,Permission introuvable
 User is already a member of this team,L'utilisateur est déjà membre de cette équipe
 Invitation sent successfully,Invitation envoyée avec succès
 User added to team,Utilisateur ajouté à l'équipe
-Account created successfully!,Compte créé avec succès !
-Please check your email to confirm your account.,Vérifiez votre e-mail pour confirmer votre compte.
 Signup failed,Échec de l'inscription
-Confirmation email sent!,E-mail de confirmation envoyé !
 Failed to resend confirmation,Échec du renvoi de la confirmation
 Check your email,Vérifiez votre e-mail
-We've sent a confirmation link to,Nous avons envoyé un lien de confirmation à
-Please check your email and click the confirmation link to activate your account.,Vérifiez votre e-mail et cliquez sur le lien de confirmation pour activer votre compte.
 Sending...,Envoi...
 Resend confirmation email,Renvoyer l'e-mail de confirmation
 Already have an account?,Vous avez déjà un compte ?
@@ -862,3 +854,13 @@ No access,Pas d'accès
 You don't have access to this page,Vous n'avez pas accès à cette page
 Someone who manages {0} can give you access.,Une personne qui gère {0} peut vous donner accès.
 Open key,Ouvrir la clé
+Please check your email to continue.,Vérifiez votre e-mail pour continuer.
+Wait a minute before signing up with this email address again.,Attendez une minute avant de vous réinscrire avec cette adresse e-mail.
+We've sent an email to,Nous avons envoyé un e-mail à
+Follow the link in the email to continue.,Suivez le lien dans l'e-mail pour continuer.
+You already have a {0} account,Vous avez déjà un compte {0}
+Existing account,Compte existant
+Hello {0}\, someone tried to sign up for {1} with this email address\, but it already has an account. Can't log in\, or never chose a password? Set a new one.,Bonjour {0}\, quelqu'un a essayé de s'inscrire à {1} avec cette adresse e-mail\, mais un compte existe déjà. Vous ne parvenez pas à vous connecter\, ou vous n'avez jamais choisi de mot de passe ? Définissez-en un nouveau.
+Hello\, someone tried to sign up for {0} with this email address\, but it already has an account. Can't log in\, or never chose a password? Set a new one.,Bonjour\, quelqu'un a essayé de s'inscrire à {0} avec cette adresse e-mail\, mais un compte existe déjà. Vous ne parvenez pas à vous connecter\, ou vous n'avez jamais choisi de mot de passe ? Définissez-en un nouveau.
+Still know how you log in?,Vous savez encore comment vous connecter ?
+If you didn't try to sign up\, you can safely ignore this email.,Si ce n'était pas vous\, vous pouvez ignorer cet e-mail.

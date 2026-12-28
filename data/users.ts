@@ -6,7 +6,7 @@ import { eq, getTableColumns } from "drizzle-orm";
 import { isClientAssertionKey } from "../lib/oauth/client-assertion-key";
 import type { Context } from "@recommand/lib/api";
 import { teamMembers, teams } from "@core/db/schema";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 export type UserWithoutPassword = Omit<typeof users.$inferSelect, "passwordHash" | "resetToken" | "resetTokenExpires" | "emailVerificationToken" | "emailVerificationExpires">;
 
@@ -86,33 +86,24 @@ export const getCurrentUser = async (c: Context) => {
   } as UserWithoutPassword & { teams: (typeof teams.$inferSelect & { isMember: boolean })[] };
 };
 
-/** Creates a user without a password: they choose how to log in once their email address is confirmed. */
+/**
+ * Creates a user without a password: they choose how to log in once their email address is confirmed.
+ * Returns `null` when the email address is taken.
+ */
 export const createUser = async (userInfo: {
   email: string;
   language?: string;
 }) => {
-  const normalizedEmail = normalizeEmail(userInfo.email);
-  // Check if user already exists
-  const existingUsers = await db
-    .select({
-      id: users.id,
-    })
-    .from(users)
-    .where(eq(users.email, normalizedEmail));
-  if (existingUsers.length > 0) {
-    throw new Error("User already exists");
-  }
-
-  // Create user
   const [user] = await db
     .insert(users)
     .values({
-      email: normalizedEmail,
+      email: normalizeEmail(userInfo.email),
       ...(userInfo.language && { language: userInfo.language }),
     })
+    .onConflictDoNothing({ target: users.email })
     .returning({ id: users.id, isAdmin: users.isAdmin });
 
-  return user;
+  return user ?? null;
 };
 
 export const createUserForInvitation = async (email: string) => {
@@ -161,6 +152,10 @@ export const isUserPassword = async (userId: string, password: string): Promise<
   return !!user?.passwordHash && bcrypt.compare(password, user.passwordHash);
 };
 
+// Compared against for an unknown email address and for a user without a password, so both take as long to
+// refuse as a wrong password and the response time doesn't tell which accounts exist
+const unusablePasswordHash = bcrypt.hash(randomBytes(32).toString("hex"), 10);
+
 export const checkBasicAuth = async (username: string, password: string) => {
   const normalizedUsername = normalizeEmail(username);
   const user = await db
@@ -174,15 +169,8 @@ export const checkBasicAuth = async (username: string, password: string) => {
     .from(users)
     .where(eq(users.email, normalizedUsername));
 
-  if (user.length === 0) {
-    return {
-      user: null,
-      passwordMatch: false,
-      emailVerified: false,
-    }
-  }
-
-  const passwordMatch = !!user[0].password && (await bcrypt.compare(password, user[0].password));
+  const passwordHash = user[0]?.password;
+  const passwordMatch = (await bcrypt.compare(password, passwordHash ?? (await unusablePasswordHash))) && !!passwordHash;
   if (!passwordMatch) {
     return {
       user: null,
