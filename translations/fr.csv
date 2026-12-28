@@ -631,3 +631,15 @@ Comment\, optional,Commentaire\, facultatif
 Signing as {0},Vous signez en tant que {0}
 Notifications,Notifications
 Choose how you hear about what needs your attention.,Choisissez comment vous êtes informé de ce qui demande votre attention.
+{0} · your own notifications in this team,{0} · vos propres notifications dans cette équipe
+Your notifications,Vos notifications
+By email to {0}.,Par e-mail à {0}.
+Changes are saved at once.,Les modifications sont enregistrées immédiatement.
+Everything is off. You get no notifications from this team until you turn one on.,Tout est désactivé. Vous ne recevrez aucune notification de cette équipe tant que vous n'en activez pas une.
+There is nothing you can turn on in this team. Notifications can need a permission you do not have here.,Vous ne pouvez rien activer dans cette équipe. Les notifications peuvent nécessiter une autorisation que vous n'avez pas ici.
+You are not a member of this team\, so you have no notifications in it.,Vous n'êtes pas membre de cette équipe et n'y avez donc pas de notifications.
+You are not a member of the team in this link,Vous n'êtes pas membre de l'équipe indiquée dans ce lien
+Your notifications could not be loaded,Vos notifications n'ont pas pu être chargées
+Reload the page to try again.,Rechargez la page pour réessayer.
+Notifications on,Notifications activées
+Notifications off,Notifications désactivées

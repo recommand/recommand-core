@@ -39,6 +39,34 @@ export async function getTeamNotificationPreferences(userId: string, teamId: str
   return groupPreferences(kinds, rows, t);
 }
 
+/** The teams where a member gets at least one of the kinds they can choose there. */
+export async function listTeamsWithNotificationsOn(userId: string) {
+  const rows = await db
+    .select({
+      teamId: notificationTeamPreferences.teamId,
+      kind: notificationTeamPreferences.kind,
+      channels: notificationTeamPreferences.channels,
+    })
+    .from(notificationTeamPreferences)
+    .where(eq(notificationTeamPreferences.userId, userId));
+  const registered = listNotificationChannels().map((channel) => channel.channel);
+  const teams = Map.groupBy(
+    rows.filter((row) => row.channels.some((channel) => registered.includes(channel))),
+    (row) => row.teamId
+  );
+  const teamIds = await Promise.all(
+    [...teams].map(async ([teamId, choices]) => {
+      const permissionIds = new Set(await listOwnerTeamPermissionIds(userId, teamId));
+      const isOn = choices.some((choice) => {
+        const kind = getNotificationKind(choice.kind);
+        return kind && preferenceScopeOf(kind) === "team" && (!kind.permission || permissionIds.has(kind.permission));
+      });
+      return isOn ? teamId : null;
+    })
+  );
+  return teamIds.filter((teamId) => teamId !== null);
+}
+
 function groupPreferences(
   kinds: NotificationKind[],
   choices: Array<{ kind: string; channels: string[] }>,

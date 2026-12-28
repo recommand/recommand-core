@@ -67,7 +67,7 @@ async function deliver(delivery: DeliveryRow) {
   const at = new Date();
   const attempts = delivery.attempts + 1;
   try {
-    const { content, actions, t } = await renderNotification(notification, recipient);
+    const { kind, content, actions, t } = await renderNotification(notification, recipient);
     const links = channel.supportsActions && actions.length > 0 ? await issueActionToken(notification.id, channel.channel) : null;
     await channel.send({
       notification: toNotificationRecord(notification),
@@ -76,7 +76,7 @@ async function deliver(delivery: DeliveryRow) {
       team: recipient.team,
       t,
       actions: links ? actions.map((action) => ({ ...action, url: links(action.action) })) : [],
-      settingsUrl: notificationSettingsUrl,
+      settingsUrl: notificationSettingsUrl(kind, recipient.team.id),
     });
     await finish(delivery, {
       status: "sent",

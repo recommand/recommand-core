@@ -11,6 +11,7 @@ import { Section } from "@core/components/section";
 import { StatusLabel } from "@core/components/ui/status-pixel";
 import { PasswordInput } from "@core/components/form/password-input";
 import { NotificationPreferencesCard } from "@core/components/notifications/notification-preferences-card";
+import { TeamNotificationsLink, useNotifiedTeamIds } from "@core/components/notifications/team-notifications-link";
 import { AsyncButton } from "@core/components/async-button";
 import { CreateTeamButton } from "@core/components/create-team-button";
 import { toast } from "@core/components/ui/sonner";
@@ -244,6 +245,7 @@ function TeamsCard() {
   const activeTeam = useActiveTeam();
   const setActiveTeam = useUserStore((state) => state.setActiveTeam);
   const teamMeta = useUIConfig<TeamMeta | null>("team-switcher.meta", null);
+  const notifiedTeamIds = useNotifiedTeamIds();
 
   return (
     <Section title={t`Your teams`} description={t`What you may do is set per team by the people who manage it`}>
@@ -265,6 +267,7 @@ function TeamsCard() {
                   )}
                 </div>
                 {teamMeta && <div className="text-xs text-muted-foreground">{teamMeta(team, "panel")}</div>}
+                {notifiedTeamIds && <TeamNotificationsLink teamId={team.id} isOn={notifiedTeamIds.includes(team.id)} />}
               </div>
               {!isCurrent && (
                 <Button variant="outline" size="sm" onClick={() => setActiveTeam(team)}>

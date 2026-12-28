@@ -2,16 +2,19 @@ import { hasPermission } from "@core/data/permissions";
 import { notifications } from "@core/db/notification-schema";
 import { teamMembers, teams, users } from "@core/db/schema";
 import { baseUrl } from "@core/emails/components/shared";
-import { getNotificationKind } from "@core/lib/notifications/registry";
-import type { NotificationContent, NotificationRecord } from "@core/lib/notifications/types";
+import { getNotificationKind, preferenceScopeOf } from "@core/lib/notifications/registry";
+import { teamNotificationSettingsPath } from "@core/lib/notifications/settings-path";
+import type { NotificationContent, NotificationKind, NotificationRecord } from "@core/lib/notifications/types";
 import { createServerT } from "@core/lib/translations-server";
 import { db } from "@recommand/db";
 import { and, eq } from "drizzle-orm";
 
 export type NotificationRow = typeof notifications.$inferSelect;
 
-/** The page where a user chooses their notification channels. */
-export const notificationSettingsUrl = `${baseUrl}/account`;
+/** The page where a user chooses the channels of a kind: per team, or once for their account. */
+export function notificationSettingsUrl(kind: NotificationKind, teamId: string) {
+  return `${baseUrl}${preferenceScopeOf(kind) === "team" ? teamNotificationSettingsPath(teamId) : "/account"}`;
+}
 
 export function actionLinkUrl(token: string, action: string) {
   return `${baseUrl}/notification-action/${encodeURIComponent(token)}?action=${encodeURIComponent(action)}`;

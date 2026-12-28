@@ -223,7 +223,7 @@ left open. The sections above stay the design, including the second version.
 | What other packages import               | `data/notifications/index.ts` (`@core/data/notifications`) |
 | API routes                               | `api/notifications/`                                   |
 | Confirmation page                        | `app/(public)/notification-action/[token]/`            |
-| Preferences screen                       | `components/notifications/notification-preferences-card.tsx`, in the account settings |
+| Preferences screens                      | `app/(dashboard)/settings/notifications/` per team; `components/notifications/notification-preferences-card.tsx` in the account settings |
 
 ### Data model
 
@@ -356,6 +356,7 @@ confirmation page opens.
 | `POST /api/core/notification-actions/{token}`       | Anyone with the link, or the signed-in token user with `requireLogin` |
 | `GET /api/core/account/notification-preferences`    | The signed-in user                     |
 | `PUT /api/core/account/notification-preferences/{kind}` | The signed-in user                 |
+| `GET /api/core/account/teams/notification-preferences` | The signed-in user, in a browser session |
 | `GET /api/core/account/teams/{teamId}/notification-preferences` | A member of the team, in a browser session |
 | `PUT /api/core/account/teams/{teamId}/notification-preferences/{kind}` | A member of the team, in a browser session |
 
@@ -376,7 +377,17 @@ team. A kind whose permission the user lacks is left out, and setting it
 answers as for an unknown kind. An admin can open every team, but has choices
 only in the teams they are a member of.
 
-The email footer links to the account settings.
+The member chooses at `/settings/notifications`, for the active team or the
+one in `?team=`.
+
+- The page is in core, but has no tab by itself: an app with such kinds
+  registers the menu item `settings.notifications` with that path. Its
+  `notification-settings` UI config adds a sentence about what the
+  notifications cover and what is shown next to the choices.
+- With that tab, the account settings say per team whether the user has a
+  notification on, with a link to the page.
+- The email footer links to where the kind is set: this page for the
+  notification's team, or the account settings.
 
 ### Not in the first version
 

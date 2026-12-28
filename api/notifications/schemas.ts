@@ -31,6 +31,10 @@ export const preferencesResponse = z.object({
   groups: z.array(preferenceGroup),
 });
 
+export const notifiedTeamsResponse = z.object({
+  teamIds: z.array(z.string()).openapi({ description: "The teams where the user has at least one notification on." }),
+});
+
 export const preferenceParam = z.object({ kind: z.string().min(1) });
 export const teamPreferencesParam = z.object({ teamId: z.string().min(1) });
 export const teamPreferenceParam = teamPreferencesParam.merge(preferenceParam);

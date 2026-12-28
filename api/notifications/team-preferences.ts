@@ -1,5 +1,6 @@
 import {
   getTeamNotificationPreferences,
+  listTeamsWithNotificationsOn,
   setTeamNotificationPreference,
 } from "@core/data/notifications/preferences";
 import { NotificationInputError } from "@core/data/notifications/shared";
@@ -13,6 +14,7 @@ import { describeRoute } from "hono-openapi";
 import { describeErrorResponse, describeSuccessResponse, describeValidationErrorResponse } from "../../lib/api-docs";
 import {
   NOTIFICATIONS_TAG,
+  notifiedTeamsResponse,
   preferenceBody,
   preferencesResponse,
   teamPreferenceParam,
@@ -24,6 +26,33 @@ const server = new Server();
 // A member's own choices in one team. An API key acts for the team rather than
 // the person, so only a browser session reads or changes them. An admin can
 // open every team, but only has choices in the teams they are a member of.
+
+const _listNotifiedTeams = server.get(
+  "/account/teams/notification-preferences",
+  requireAuth({ browserSessionOnly: true }),
+  withTranslation(),
+  describeRoute({
+    operationId: "listTeamsWithNotificationsOn",
+    summary: "List the teams I get notifications from",
+    description: "The teams where the signed-in user turned on at least one notification kind that is set per team.",
+    tags: [NOTIFICATIONS_TAG],
+    responses: {
+      ...describeSuccessResponse("The teams", notifiedTeamsResponse),
+      ...describeErrorResponse(401, "Not signed in"),
+      ...describeErrorResponse(403, "Not a browser session"),
+      ...describeErrorResponse(500, "Failed to load the preferences"),
+    },
+  }),
+  async (c) => {
+    const t = c.get("t");
+    try {
+      return c.json(actionSuccess({ teamIds: await listTeamsWithNotificationsOn(c.var.user.id) }));
+    } catch (error) {
+      console.error(error);
+      return c.json(actionFailure(t`Could not load notification preferences`), 500);
+    }
+  }
+);
 
 const _getTeamPreferences = server.get(
   "/account/teams/:teamId/notification-preferences",
@@ -99,6 +128,9 @@ const _setTeamPreference = server.put(
   }
 );
 
-export type NotificationTeamPreferences = typeof _getTeamPreferences | typeof _setTeamPreference;
+export type NotificationTeamPreferences =
+  | typeof _listNotifiedTeams
+  | typeof _getTeamPreferences
+  | typeof _setTeamPreference;
 
 export default server;

@@ -13,6 +13,7 @@ const { removeTeamMember, addTeamMember } = await import("../../data/team-member
 const {
   getNotificationPreferences,
   getTeamNotificationPreferences,
+  listTeamsWithNotificationsOn,
   setNotificationPreference,
   setTeamNotificationPreference,
 } = await import("../../data/notifications/preferences");
@@ -188,6 +189,46 @@ describe.skipIf(!testDatabaseUrl)("preferences per team", () => {
     expect(await channels("usr_bert", TEAM_ID)).toEqual([[]]);
     expect((await request("usr_anna", TEAM_ID, QUOTA_KIND, ["email"])).status).toBe(400);
     expect((await request("usr_anna", TEAM_ID, APPROVAL_KIND, [])).status).toBe(400);
+  });
+
+  test("the teams with a notification on are those where the member gets one", async () => {
+    expect(await listTeamsWithNotificationsOn("usr_anna")).toEqual([]);
+    await setTeamNotificationPreference("usr_anna", TEAM_ID, DELIVERY_KIND, ["email"]);
+    expect(await listTeamsWithNotificationsOn("usr_anna")).toEqual([TEAM_ID]);
+    expect(await listTeamsWithNotificationsOn("usr_bert")).toEqual([]);
+    await setTeamNotificationPreference("usr_anna", TEAM_ID, DELIVERY_KIND, []);
+    expect(await listTeamsWithNotificationsOn("usr_anna")).toEqual([]);
+
+    await grantQuota("usr_anna");
+    await setTeamNotificationPreference("usr_anna", TEAM_ID, QUOTA_KIND, ["email"]);
+    expect(await listTeamsWithNotificationsOn("usr_anna")).toEqual([TEAM_ID]);
+    await revokeQuota();
+    expect(await listTeamsWithNotificationsOn("usr_anna")).toEqual([]);
+  });
+
+  test("the API lists the teams with a notification on, for the signed-in user", async () => {
+    await setTeamNotificationPreference("usr_anna", TEAM_ID, DELIVERY_KIND, ["email"]);
+    expect((await app.request("/account/teams/notification-preferences")).status).toBe(401);
+    const login = await app.request("/login/usr_anna");
+    const response = await app.request("/account/teams/notification-preferences", {
+      headers: { Cookie: login.headers.get("set-cookie")!.split(";")[0]! },
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ success: true, teamIds: [TEAM_ID] });
+  });
+
+  test("the email links to where its kind is set", async () => {
+    await setTeamNotificationPreference("usr_anna", TEAM_ID, DELIVERY_KIND, ["email"]);
+    await send(DELIVERY_KIND);
+    await processNotificationDeliveries();
+    expect(sentEmails.findLast((email) => email.to === "anna@example.com")!.html).toContain(
+      `/settings/notifications?team=${TEAM_ID}"`
+    );
+    await send(APPROVAL_KIND, TEAM_ID, "approval");
+    await processNotificationDeliveries();
+    const approval = sentEmails.findLast((email) => email.to === "anna@example.com")!.html;
+    expect(approval).toContain('/account"');
+    expect(approval).not.toContain("/settings/notifications");
   });
 
   test("the API refuses anyone who is not a member of the team, also an admin", async () => {
