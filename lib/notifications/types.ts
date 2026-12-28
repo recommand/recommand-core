@@ -92,6 +92,11 @@ export type NotificationKind<TData = any> = {
    * whose `preferenceScope` is `team`. Without it every member can.
    */
   permission?: string;
+  /**
+   * Whether the kind makes sense in a team. Where it does not, members don't see
+   * it and get nothing. Only for kinds whose `preferenceScope` is `team`.
+   */
+  appliesTo?: (teamId: string) => Promise<boolean>;
   /** The channels a user gets when they chose none. Empty: off until the user turns it on. */
   defaultChannels: string[];
   /** Runs when a delivery is sent and when the confirmation page opens. */

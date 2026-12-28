@@ -3,6 +3,7 @@ import { notificationPreferences, notificationTeamPreferences } from "@core/db/n
 import { chooseChannels } from "@core/lib/notifications/channel-choice";
 import {
   getNotificationKind,
+  isTeamKind,
   listNotificationChannels,
   listNotificationKinds,
   preferenceScopeOf,
@@ -25,7 +26,8 @@ export async function getNotificationPreferences(userId: string, t: TranslationF
 
 /**
  * The kinds a member chooses channels for in this team, with their own choices.
- * Kinds that need a permission the member does not have are left out.
+ * Kinds that need a permission the member does not have, or that do not apply
+ * to the team, are left out.
  */
 export async function getTeamNotificationPreferences(userId: string, teamId: string, t: TranslationFunction) {
   const rows = await db
@@ -33,10 +35,9 @@ export async function getTeamNotificationPreferences(userId: string, teamId: str
     .from(notificationTeamPreferences)
     .where(and(eq(notificationTeamPreferences.teamId, teamId), eq(notificationTeamPreferences.userId, userId)));
   const permissionIds = new Set(await listOwnerTeamPermissionIds(userId, teamId));
-  const kinds = listNotificationKinds().filter(
-    (kind) => preferenceScopeOf(kind) === "team" && (!kind.permission || permissionIds.has(kind.permission))
-  );
-  return groupPreferences(kinds, rows, t);
+  const permitted = listNotificationKinds().filter((kind) => !kind.permission || permissionIds.has(kind.permission));
+  const isAvailable = await Promise.all(permitted.map((kind) => isTeamKind(kind, teamId)));
+  return groupPreferences(permitted.filter((_, index) => isAvailable[index]), rows, t);
 }
 
 /** The teams where a member gets at least one of the kinds they can choose there. */
@@ -57,11 +58,13 @@ export async function listTeamsWithNotificationsOn(userId: string) {
   const teamIds = await Promise.all(
     [...teams].map(async ([teamId, choices]) => {
       const permissionIds = new Set(await listOwnerTeamPermissionIds(userId, teamId));
-      const isOn = choices.some((choice) => {
-        const kind = getNotificationKind(choice.kind);
-        return kind && preferenceScopeOf(kind) === "team" && (!kind.permission || permissionIds.has(kind.permission));
-      });
-      return isOn ? teamId : null;
+      const isOn = await Promise.all(
+        choices.map(async (choice) => {
+          const kind = getNotificationKind(choice.kind);
+          return kind && (!kind.permission || permissionIds.has(kind.permission)) && (await isTeamKind(kind, teamId));
+        })
+      );
+      return isOn.some(Boolean) ? teamId : null;
     })
   );
   return teamIds.filter((teamId) => teamId !== null);
@@ -112,14 +115,14 @@ export async function setNotificationPreference(userId: string, kind: string, ch
 
 /**
  * Sets the channels of one per-team kind for a member, in this team only. An
- * empty list turns the kind off. A kind the member lacks the permission for
- * counts as unknown, as they do not see it either.
+ * empty list turns the kind off. A kind the member lacks the permission for, or
+ * that does not apply to the team, counts as unknown, as they do not see it either.
  */
 export async function setTeamNotificationPreference(userId: string, teamId: string, kind: string, channels: string[]) {
   const definition = getNotificationKind(kind);
   if (
     !definition ||
-    preferenceScopeOf(definition) !== "team" ||
+    !(await isTeamKind(definition, teamId)) ||
     (definition.permission && !(await hasPermission(userId, teamId, definition.permission)))
   ) {
     throw new NotificationInputError("Unknown notification kind");

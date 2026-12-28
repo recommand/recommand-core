@@ -19,6 +19,9 @@ export function registerNotificationKind<TData>(definition: NotificationKind<TDa
   if (definition.permission && preferenceScopeOf(definition) !== "team") {
     throw new Error(`Notification kind ${definition.kind} needs a permission, so its preferenceScope must be team`);
   }
+  if (definition.appliesTo && preferenceScopeOf(definition) !== "team") {
+    throw new Error(`Notification kind ${definition.kind} depends on the team, so its preferenceScope must be team`);
+  }
   kinds.set(definition.kind, definition);
 }
 
@@ -31,6 +34,11 @@ export function registerNotificationChannel(definition: NotificationChannel) {
 
 export function preferenceScopeOf(kind: NotificationKind): NotificationPreferenceScope {
   return kind.preferenceScope ?? "account";
+}
+
+/** Whether members of the team can choose and get the kind there, apart from their permissions. */
+export async function isTeamKind(kind: NotificationKind, teamId: string) {
+  return preferenceScopeOf(kind) === "team" && (!kind.appliesTo || (await kind.appliesTo(teamId)));
 }
 
 export function getNotificationKind(kind: string) {

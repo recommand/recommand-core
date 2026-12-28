@@ -74,6 +74,8 @@ registerNotificationKind({
   team, for example for requests that are addressed to the user.
 - **Permission.** A per-team kind can name the team `permission` a user needs.
   Without it the user does not see the kind and gets no notification.
+- **Team.** A per-team kind can have an `appliesTo(teamId)`, for a kind that
+  makes no sense in some teams, such as billing in a team that is not billed.
 - **Language.** `render` gets a translator for the user's language.
 - **Actions are optional.** A kind without actions only informs and links to
   the app.
@@ -113,6 +115,14 @@ await withdrawNotifications({ teamId, key: requestId, tx });
 - **`requireLogin`** is set by the sender. Core does not know amounts or risk,
   so the package decides when acting from a message needs a login.
 - **Idempotency.** The same `idempotencyKey` never sends a second message.
+- **`notifyTeam`** is `notify` for all members of the team, for kinds about the
+  state of a team. As with `notify`, only members who turned the kind on, and
+  hold the permission it needs, get it.
+- **Once, when it happens.** Record the notification where the problem occurs,
+  in the same transaction where possible. A member who turns the kind on later
+  then gets nothing about older problems. For a problem that is only the absence
+  of something, a job can look at each case once and mark it as looked at,
+  whether or not anyone had the kind on.
 
 ## Channels
 

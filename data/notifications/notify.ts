@@ -46,6 +46,9 @@ export async function notify(input: NotifyInput): Promise<Array<{ id: string; us
   if (!kind) {
     throw new Error(`Unknown notification kind: ${input.kind}`);
   }
+  if (kind.appliesTo && !(await kind.appliesTo(input.teamId))) {
+    return [];
+  }
   const executor = input.tx ?? db;
   const userIds = [...new Set(input.userIds)];
   if (userIds.length === 0) {
@@ -87,6 +90,15 @@ export async function notify(input: NotifyInput): Promise<Array<{ id: string; us
     created.push({ id: row.id, userId });
   }
   return created;
+}
+
+/** Notifies the members of the team who get the kind there. For kinds about the state of a team. */
+export async function notifyTeam(input: Omit<NotifyInput, "userIds">) {
+  const members = await (input.tx ?? db)
+    .select({ userId: teamMembers.userId })
+    .from(teamMembers)
+    .where(eq(teamMembers.teamId, input.teamId));
+  return notify({ ...input, userIds: members.flatMap(({ userId }) => userId ?? []) });
 }
 
 /** The users who are members of the team and hold the permission the kind needs, if any. */

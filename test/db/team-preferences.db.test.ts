@@ -44,6 +44,7 @@ async function request(userId: string | null, teamId: string, kind?: string, cha
 const OTHER_TEAM_ID = "team_notify_other";
 const DELIVERY_KIND = "test.team.delivery";
 const QUOTA_KIND = "test.team.quota";
+const BILLED_KIND = "test.team.billed";
 const QUOTA_PERMISSION = "test.notifications.quota";
 const t = ((value: string) => value) as never;
 
@@ -163,6 +164,32 @@ describe.skipIf(!testDatabaseUrl)("preferences per team", () => {
     expect(rows).toEqual([
       { status: "skipped", last_error: "The user left the team or lost the permission this kind needs" },
     ]);
+  });
+
+  test("a kind that does not apply to a team is not shown, set or sent there", async () => {
+    let billedTeam = TEAM_ID;
+    // Registered here, as it would show up in the lists of the other tests
+    const kind = {
+      kind: BILLED_KIND,
+      ui: { label: "Billing", group: "Team" },
+      appliesTo: async (teamId: string) => teamId === billedTeam,
+      defaultChannels: [],
+      preferenceScope: "team" as const,
+      render: async () => ({ title: "Billing" }),
+    };
+    registerNotificationKind(kind);
+    try {
+      expect(kindsOf(await getTeamNotificationPreferences("usr_anna", TEAM_ID, t))).toContain(BILLED_KIND);
+      expect(kindsOf(await getTeamNotificationPreferences("usr_anna", OTHER_TEAM_ID, t))).not.toContain(BILLED_KIND);
+      await expect(setTeamNotificationPreference("usr_anna", OTHER_TEAM_ID, BILLED_KIND, ["email"])).rejects.toThrow("Unknown notification kind");
+      await setTeamNotificationPreference("usr_anna", TEAM_ID, BILLED_KIND, ["email"]);
+      expect(await listTeamsWithNotificationsOn("usr_anna")).toEqual([TEAM_ID]);
+      expect(await send(BILLED_KIND)).toEqual(["usr_anna"]);
+    } finally {
+      billedTeam = "none";
+    }
+    expect(await listTeamsWithNotificationsOn("usr_anna")).toEqual([]);
+    expect(await send(BILLED_KIND, TEAM_ID, "next problem")).toEqual([]);
   });
 
   test("an admin holds every permission, but only gets notifications of their own teams", async () => {

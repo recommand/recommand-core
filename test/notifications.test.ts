@@ -44,6 +44,18 @@ describe("registerNotificationKind", () => {
     ).toThrow("can't be grouped");
   });
 
+  test("a kind that only applies to some teams needs a choice per team", () => {
+    expect(() =>
+      registerNotificationKind({
+        kind: "test.applies",
+        ui: { label: "Quota", group: "Team" },
+        appliesTo: async () => true,
+        defaultChannels: [],
+        render: async () => ({ title: "Quota" }),
+      })
+    ).toThrow("preferenceScope must be team");
+  });
+
   test("a permission needs a choice per team", () => {
     const kind = {
       kind: "test.permission",
