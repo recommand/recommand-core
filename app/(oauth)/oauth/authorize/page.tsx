@@ -257,6 +257,8 @@ const AuthorizePage: FunctionComponent = () => {
   // Its own name, else the host that identifies it, else where it sends the user back to
   const appName = consent.client.name ?? consent.client.host ?? consent.redirectHost;
   const requestsTeamPermissions = consent.permissions.some((permission) => permission.scope === "team");
+  // Only the ones the user holds are listed, so this is what the app could reach beyond the teams
+  const requestsGlobalPermissions = consent.permissions.some((permission) => permission.scope === "global");
   const offeredPermissions = consent.permissions.filter((permission) => offered.has(permission.id));
   const requestedTeamCount = consent.permissions.filter((permission) => permission.scope === "team").length;
   // Limited to resources without any of them, the app would reach nothing there
@@ -271,7 +273,7 @@ const AuthorizePage: FunctionComponent = () => {
   return (
     <AuthLayout
       asideContent={
-        <ConnectAppAside appName={appName} connectsTo={consent.connectsTo} globalOnly={!requestsTeamPermissions} />
+        <ConnectAppAside appName={appName} connectsTo={consent.connectsTo} reachesAccount={!requestsTeamPermissions || requestsGlobalPermissions} />
       }
       width="medium"
     >
@@ -280,7 +282,11 @@ const AuthorizePage: FunctionComponent = () => {
           eyebrow={t`Authorize access`}
           title={
             <span className="break-words">
-              {requestsTeamPermissions ? t`${appName} wants access to your teams` : t`${appName} wants access to your account`}
+              {!requestsTeamPermissions
+                ? t`${appName} wants access to your account`
+                : requestsGlobalPermissions
+                  ? t`${appName} wants access to your account and teams`
+                  : t`${appName} wants access to your teams`}
             </span>
           }
         />

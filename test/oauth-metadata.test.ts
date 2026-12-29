@@ -6,12 +6,16 @@ import { getDelegablePermissions, registerPermission } from "../lib/permissions"
 process.env.BASE_URL = "https://recommand.example.com";
 
 registerPermission({ delegation: "all", id: "test.read", name: "Read", prerequisiteActorPermissionIds: [] });
+registerPermission({ delegation: "opt_in", id: "test.open_global", name: "Open global", prerequisiteActorPermissionIds: [], scope: "global" });
+registerPermission({ id: "test.global", name: "Global", prerequisiteActorPermissionIds: [], scope: "global" });
 registerPermission({ id: "test.undelegated", name: "Undelegated", prerequisiteActorPermissionIds: [] });
 
 test("scopes include what clients can be granted, opt-in ones too, and nothing else", () => {
   const scopes = getDelegablePermissions().map((permission) => permission.id);
   expect(scopes).toContain("test.read");
   expect(scopes).toContain("core.rules.write");
+  expect(scopes).toContain("test.open_global");
+  expect(scopes).not.toContain("test.global");
   expect(scopes).not.toContain("test.undelegated");
   expect(scopes).not.toContain("core.api_keys.write");
   expect(scopes).not.toContain("core.team.manage");

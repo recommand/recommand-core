@@ -232,7 +232,7 @@ export const lastTeamManagerFailure = (message: string) => ({
   code: "last_team_manager" as const,
 });
 
-/** Lets the request through when its user, API key, or first-party OAuth grant holds the global permission. */
+/** Lets the request through when its user, API key, or OAuth grant holds the global permission. */
 export function requireGlobalPermission(permissionId: string) {
   const middleware = createMiddleware<AuthenticatedUserContext>(async (c, next) => {
     const session = await verifySession(c);
@@ -250,8 +250,8 @@ export function requireGlobalPermission(permissionId: string) {
     }
 
     const grant = c.get("grant");
-    // Only a first-party OAuth grant with global permissions can use a global route
-    if (grant && grant.globalPermissionIds.length === 0) {
+    // Without a global permission, an app can only use this route by asking its user for this one
+    if (grant && grant.globalPermissionIds.length === 0 && !getDelegablePermission(permissionId)) {
       return refuseOAuthToken(c);
     }
 
@@ -277,6 +277,11 @@ export function requireGlobalPermission(permissionId: string) {
         objectId: permissionId,
         reasonCode: "missing_permission",
       });
+      // Tells an OAuth client which permission to ask for, when it can be granted it (RFC 6750, section 3.1)
+      // https://www.rfc-editor.org/rfc/rfc6750#section-3.1
+      if (grant) {
+        setBearerChallenge(c, getDelegablePermission(permissionId) ? { error: "insufficient_scope", scope: permissionId } : {});
+      }
 
       return c.json(insufficientPermission(permissionId), 403);
     }

@@ -76,6 +76,10 @@ export const resourceScopeContains = (outer: ResourceScope, inner: ResourceScope
  * ask for it, `opt_in` too but unticked on the consent screen, so the user grants
  * it deliberately. `never` keeps it to the user's own credentials, their browser
  * session and API keys: an app holding it could keep access after it's disconnected.
+ *
+ * A permission that doesn't state one is `never`, for a team and global, so a package decides
+ * for each of its permissions that apps can have it. An app is only offered a global
+ * permission its user was given explicitly.
  */
 export type PermissionDelegation = "all" | "opt_in" | "never";
 
@@ -170,9 +174,9 @@ export function getRegisteredPermission(permissionId: string): Permission | null
   return registeredPermissions[permissionId] ?? null;
 }
 
-/** The team permissions OAuth clients can be granted. */
+/** The permissions any OAuth client can be granted, for a team or global. */
 export const getDelegablePermissions = (): Permission[] =>
-  getRegisteredPermissionsByScope("team").filter((permission) => permission.delegation !== "never");
+  getRegisteredPermissions().filter((permission) => permission.delegation !== "never");
 
 export const getDelegablePermission = (permissionId: string): Permission | null =>
   getDelegablePermissions().find((permission) => permission.id === permissionId) ?? null;
@@ -236,9 +240,9 @@ export const credentialResourceScopes = (permissionGrants: PermissionGrant[]): C
 };
 
 /**
- * Whether an OAuth client can be granted `permissionId`. Dynamic clients can
- * only be granted delegable team permissions; first-party clients can also be
- * granted global permissions that their `allowedPermissions` explicitly lists.
+ * Whether an OAuth client can be granted `permissionId`: any client can be granted
+ * the delegable ones. A first-party client can also be granted the global permissions
+ * its `allowedPermissions` explicitly lists, whatever their delegation.
  */
 export const getClientGrantablePermission = (
   permissionId: string,
@@ -253,12 +257,15 @@ export const getClientGrantablePermission = (
     return null;
   }
 
-  if (permission.scope === "global") {
-    return client.kind === "first_party" && client.allowedPermissions !== null ? permission : null;
-  }
-
-  return permission.delegation !== "never" ? permission : null;
+  return permission.delegation !== "never" || isListedGlobalPermission(permission, client) ? permission : null;
 };
+
+/**
+ * Whether the package that owns a first-party client listed this global permission for it.
+ * Only for a permission the client can be granted, so one its `allowedPermissions` doesn't leave out.
+ */
+const isListedGlobalPermission = (permission: Permission, client: OAuthPermissionClient) =>
+  permission.scope === "global" && client.kind === "first_party" && client.allowedPermissions !== null;
 
 /** The permissions an OAuth client can be granted when it omits `scope`. */
 export const getClientGrantablePermissions = (client: OAuthPermissionClient): Permission[] => {
@@ -275,11 +282,12 @@ export const getClientGrantablePermissions = (client: OAuthPermissionClient): Pe
 export function registerPermission(permission: Permission) {
   registeredPermissions[permission.id] = {
     scope: "team",
-    delegation: "never",
     hasAdminPrerequisite: permission.scope === "global",
     isAddedOnTeamCreation: false,
     isAddedOnTeamJoin: false,
     ...permission,
+    // Last, so an explicit `undefined` doesn't open it to apps either
+    delegation: permission.delegation ?? "never",
   };
 }
 
