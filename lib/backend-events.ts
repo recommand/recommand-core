@@ -6,6 +6,10 @@ export const CORE_BACKEND_EVENTS = Object.freeze({
     TEAM_MEMBER_REMOVED: "team.member.removed",
     PERMISSION_GRANTED: "permission.granted",
     PERMISSION_REVOKED: "permission.revoked",
+    TEAM_ROLE_CREATED: "team.role.created",
+    TEAM_ROLE_UPDATED: "team.role.updated",
+    TEAM_ROLE_DELETED: "team.role.deleted",
+    TEAM_MEMBER_ROLES_CHANGED: "team.member.roles_changed",
 });
 
 /**

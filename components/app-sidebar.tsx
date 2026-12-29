@@ -92,7 +92,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const menuItems = useMenuItems();
   const menuGroups = useMenuGroups();
   const location = useLocation();
-  const { user, teams, activeTeam, setActiveTeam } = useUserStore();
+  const { user, teams, activeTeam, setActiveTeam, teamRoleNames } = useUserStore();
   const { t } = useTranslation();
   // The logo at the top of the sidebar: the app's `sidebar.logo` UI config
   // (which should follow the sidebar theme), else the deployment's
@@ -160,6 +160,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         name: user.email.split('@')[0], // Use part before @ as name
         email: user.email,
         avatar: '',
+        roles: activeTeam ? teamRoleNames[activeTeam.id] : undefined,
       }
     : null;
 
@@ -180,17 +181,18 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarHeader>
       <SidebarContent>
         <NavMain items={defaultItems} />
-        {menuGroups.map((group) => (
-          <NavMain
-            key={group.id}
-            label={group.title}
-            items={buildMenuItems(
-              menuItems.filter((item) => item.groupId === group.id),
-              location.pathname,
-              group.id,
-            )}
-          />
-        ))}
+        {menuGroups.map((group) => {
+          const items = buildMenuItems(
+            menuItems.filter((item) => item.groupId === group.id),
+            location.pathname,
+            group.id,
+          );
+
+          // Without an item the user has access to, the group's label would stand on its own
+          return items.length > 0 ? (
+            <NavMain key={group.id} label={group.title} items={items} />
+          ) : null;
+        })}
         {/* Footer items, such as settings, scroll with the menu; with room to
             spare they sit at its bottom, just above the user. */}
         {footerItems.length > 0 && <NavMain items={footerItems} className="mt-auto" />}

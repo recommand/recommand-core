@@ -17,7 +17,7 @@ import { SetPasswordDialog } from "@core/components/two-factor/set-password-dial
 import { CreateTeamButton } from "@core/components/create-team-button";
 import { toast } from "@core/components/ui/sonner";
 import { useTranslation } from "@core/hooks/use-translation";
-import { useActiveTeam, useTeams, useUser } from "@core/hooks/user";
+import { useActiveTeam, useHasPermission, useTeams, useUser } from "@core/hooks/user";
 import { languageOptionLabel, sortByLanguageOptionLabel } from "@core/lib/languages";
 import { useUserStore } from "@core/lib/user-store";
 import { useTranslationStore } from "@core/lib/translation-store";
@@ -43,6 +43,7 @@ type TeamMeta = (team: Team, place: "sidebar" | "panel") => ReactNode;
 export default function AccountPage() {
   const { t, language } = useTranslation();
   const user = useUser();
+  const canReadApiKeys = useHasPermission("core.api_keys.read");
   const navigate = useNavigate();
   const logout = useUserStore((state) => state.logout);
   const fetchUser = useUserStore((state) => state.fetchUser);
@@ -196,7 +197,7 @@ export default function AccountPage() {
 
           <ConnectedAppsCard />
 
-          <ApiAccessCard />
+          {canReadApiKeys && <ApiAccessCard />}
         </div>
 
         <div className="flex flex-col gap-4">
@@ -267,6 +268,15 @@ function TeamsCard() {
   const activeTeam = useActiveTeam();
   const setActiveTeam = useUserStore((state) => state.setActiveTeam);
   const teamMeta = useUIConfig<TeamMeta | null>("team-switcher.meta", null);
+  const teamRoleNames = useUserStore((state) => state.teamRoleNames);
+  const teamPermissions = useUserStore((state) => state.teamPermissions);
+  const accessOf = (teamId: string) => {
+    const roles = teamRoleNames[teamId] ?? [];
+    const managesTeam = (teamPermissions[teamId] ?? []).includes("core.team.manage");
+    const named = roles.length > 0 ? roles.join(", ") : t`No roles`;
+
+    return managesTeam ? t`${named} · manages the team` : named;
+  };
 
   return (
     <Section title={t`Your teams`} description={t`What you may do is set per team by the people who manage it`}>
@@ -287,6 +297,7 @@ function TeamsCard() {
                     </span>
                   )}
                 </div>
+                <div className="text-xs text-foreground/80">{accessOf(team.id)}</div>
                 {teamMeta && <div className="text-xs text-muted-foreground">{teamMeta(team, "panel")}</div>}
               </div>
               {!isCurrent && (

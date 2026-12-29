@@ -101,6 +101,8 @@ export type Permission = {
   isAddedOnTeamCreation?: boolean;
   /** Granted to every user who joins a team, so a new member can do what members could before the permission existed. */
   isAddedOnTeamJoin?: boolean;
+  /** Given to one member at a time and never through a role, so changing a role can't take it from everyone who holds it. */
+  isIndividualOnly?: boolean;
 }
 
 /**
@@ -285,11 +287,52 @@ export function registerPermission(permission: Permission) {
     hasAdminPrerequisite: permission.scope === "global",
     isAddedOnTeamCreation: false,
     isAddedOnTeamJoin: false,
+    isIndividualOnly: false,
     ...permission,
     // Last, so an explicit `undefined` doesn't open it to apps either
     delegation: permission.delegation ?? "never",
   };
 }
+
+/** The team permissions a role can hold. */
+export const getRolePermissions = (): Permission[] =>
+  getRegisteredPermissionsByScope("team").filter((permission) => !permission.isIndividualOnly);
+
+/**
+ * A role every new team starts with. The team gets its own copy, which it can change, rename and
+ * delete like any role it makes itself: nothing ties the copy back to this definition.
+ */
+export type StartingRole = {
+  /** In English, like the name. Both are translation keys: a team gets them in its own language. */
+  description: string;
+  /** Identifies the definition in code, so the name teams see can change without anything else changing. */
+  id: string;
+  /** The role the team's creator gets. What it doesn't cover of the creator's permissions is granted to them directly. */
+  isGivenToCreator?: boolean;
+  name: string;
+  /**
+   * What the role holds when a team gets it. A function is called at that moment, so it can choose
+   * from every registered permission, also those of packages that load after the one with the role.
+   */
+  permissionIds: string[] | (() => string[]);
+};
+
+const startingRoles: Record<string, StartingRole> = {};
+
+export function registerStartingRole(role: StartingRole) {
+  startingRoles[role.id] = role;
+}
+
+/** The starting roles with the permissions they hold now, left without any that a role can't hold. */
+export const getStartingRoles = (): (Omit<StartingRole, "permissionIds"> & { permissionIds: string[] })[] => {
+  const allowed = new Set(getRolePermissions().map((permission) => permission.id));
+
+  return Object.values(startingRoles).map((role) => {
+    const permissionIds = typeof role.permissionIds === "function" ? role.permissionIds() : role.permissionIds;
+
+    return { ...role, permissionIds: [...new Set(permissionIds)].filter((id) => allowed.has(id)) };
+  });
+};
 
 registerPermission({
   // An app could invite an account of its own and keep access after it's disconnected
@@ -298,6 +341,8 @@ registerPermission({
   hasAdminPrerequisite: false,
   id: "core.team.manage",
   isAddedOnTeamCreation: true,
+  // A team always keeps a member who holds it, which is only checked where it is granted directly
+  isIndividualOnly: true,
   name: "Manage team",
   prerequisiteActorPermissionIds: ["core.team.manage"],
   resource: "Team",

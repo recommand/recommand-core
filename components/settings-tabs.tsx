@@ -33,7 +33,11 @@ export function SettingsTabs() {
   const location = useLocation();
   const navigate = useNavigate();
   if (pages.length < 2) return null;
-  const current = pages.find((page) => isUnder(page.href, location.pathname))?.id ?? pages[0].id;
+  // A page can sit below another, as the roles do below the team: the closest one is current
+  const current =
+    pages
+      .filter((page) => isUnder(page.href, location.pathname))
+      .toSorted((left, right) => right.href.length - left.href.length)[0]?.id ?? pages[0].id;
 
   return (
     <Tabs

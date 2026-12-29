@@ -1,3 +1,4 @@
+import { RequirePermission } from "@core/components/no-access";
 import {
   apiKeysClient,
   CredentialField,
@@ -38,7 +39,15 @@ import { AlertCircle, AlertTriangle, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
-export default function NewApiKeyPage() {
+export default function Page() {
+  return (
+    <RequirePermission permission="core.api_keys.write">
+      <NewApiKeyPage />
+    </RequirePermission>
+  );
+}
+
+function NewApiKeyPage() {
   const { t } = useTranslation();
   const labelNotLimited = useNotLimitedLabels();
   const { format } = useDateFormat();

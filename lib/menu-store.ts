@@ -1,4 +1,5 @@
 import { usePermissionChecker } from '@core/hooks/user';
+import { meetsRequirement, type RequiredPermission } from '@core/lib/required-permission';
 import type { LucideIcon } from 'lucide-react';
 import { type ComponentType, useMemo } from 'react';
 import { create } from 'zustand';
@@ -42,7 +43,9 @@ export interface MenuItem {
   action?: MenuItemAction;
   isActive?: boolean;
   groupId?: string;
-  requiredPermission?: string; // If set, the menu item is only visible to users with this permission
+  // Only users with this permission see the item. Of several, any one will do.
+  // Leave it out only for what every member of a team can open.
+  requiredPermission?: RequiredPermission;
   // Sort weight within its menu (lower = higher up, default 0). Items with
   // equal order keep registration order — which across packages is effect
   // timing (reverse-alphabetical by package), so anything that cares about
@@ -93,12 +96,7 @@ function useFilteredMenuItems(): MenuItem[] {
   return useMemo(() => {
     return (
       items
-        .filter((item) => {
-          if (!item.requiredPermission) {
-            return true;
-          }
-          return hasPermission(item.requiredPermission);
-        })
+        .filter((item) => meetsRequirement(item.requiredPermission, hasPermission))
         // Stable sort: equal (or absent) order preserves registration order.
         .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
     );
@@ -144,4 +142,24 @@ export const useMenuGroups = (): MenuGroup[] => {
   const groups = useMenuStore((state) => state.groups);
   // Stable sort: equal (or absent) order preserves registration order.
   return useMemo(() => [...groups].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)), [groups]);
+};
+
+/**
+ * The first page in the menu, from top to bottom, among those that need a
+ * permission. Pages open to everyone don't count: they say nothing about what
+ * the user is here for. Expects the items the user can see.
+ */
+export function firstPermittedPage(items: MenuItem[], groups: MenuGroup[]): string | null {
+  const pages = items.filter((item) => item.requiredPermission && item.href && !item.external);
+  const inMain = pages.filter((item) => !item.groupId && item.id.startsWith('main.'));
+  const inGroups = groups.flatMap((group) => pages.filter((item) => item.groupId === group.id));
+
+  return [...inMain, ...inGroups, ...pages][0]?.href ?? null;
+}
+
+export const useFirstPermittedPage = (): string | null => {
+  const items = useMenuItems();
+  const groups = useMenuGroups();
+
+  return useMemo(() => firstPermittedPage(items, groups), [items, groups]);
 };
