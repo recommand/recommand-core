@@ -79,6 +79,7 @@ export default function Main({ children }: { children: React.ReactNode }) {
             title: t`Name your team`,
             description: t`Your team holds your companies, API keys and members.`,
             summary: t`Teams hold companies, keys and members`,
+            requiredPermissions: ['core.team.manage'],
             render: ({ onComplete }) => <TeamNameOnboarding onComplete={onComplete} />,
             checklist: { title: t`Create your team`, Detail: TeamNameChecklistDetail },
         });
@@ -101,6 +102,7 @@ export default function Main({ children }: { children: React.ReactNode }) {
             icon: KeyRound,
             href: '/api-keys',
             order: 0,
+            requiredPermission: 'core.api_keys.read',
         });
 
         registerMenuItem({
@@ -110,7 +112,8 @@ export default function Main({ children }: { children: React.ReactNode }) {
             href: '/team',
         });
 
-        // The first page of the settings area; apps add their own after it.
+        // The first page of the settings area; apps add their own after it. It names
+        // the team for every member, and leaves out what they have no permission for.
         registerMenuItem({
             id: `${SETTINGS_MENU_PREFIX}team`,
             title: t`Team`,

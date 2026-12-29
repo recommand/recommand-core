@@ -17,7 +17,7 @@ import { SetPasswordDialog } from "@core/components/two-factor/set-password-dial
 import { CreateTeamButton } from "@core/components/create-team-button";
 import { toast } from "@core/components/ui/sonner";
 import { useTranslation } from "@core/hooks/use-translation";
-import { useActiveTeam, useTeams, useUser } from "@core/hooks/user";
+import { useActiveTeam, useHasPermission, useTeams, useUser } from "@core/hooks/user";
 import { languageOptionLabel, sortByLanguageOptionLabel } from "@core/lib/languages";
 import { useUserStore } from "@core/lib/user-store";
 import { useTranslationStore } from "@core/lib/translation-store";
@@ -43,6 +43,7 @@ type TeamMeta = (team: Team, place: "sidebar" | "panel") => ReactNode;
 export default function AccountPage() {
   const { t, language } = useTranslation();
   const user = useUser();
+  const canReadApiKeys = useHasPermission("core.api_keys.read");
   const navigate = useNavigate();
   const logout = useUserStore((state) => state.logout);
   const fetchUser = useUserStore((state) => state.fetchUser);
@@ -196,7 +197,7 @@ export default function AccountPage() {
 
           <ConnectedAppsCard />
 
-          <ApiAccessCard />
+          {canReadApiKeys && <ApiAccessCard />}
         </div>
 
         <div className="flex flex-col gap-4">

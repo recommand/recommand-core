@@ -1,3 +1,4 @@
+import { RequirePermission } from "@core/components/no-access";
 import {
   ManageTeamPermission,
   MANAGE_TEAM_PERMISSION as MANAGE_TEAM,
@@ -42,7 +43,15 @@ type ActionResult = { success: boolean; errors?: { [key: string]: string[] | und
 
 const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
 
-export default function UserPermissionsPage() {
+export default function Page() {
+  return (
+    <RequirePermission permission="core.team.manage">
+      <UserPermissionsPage />
+    </RequirePermission>
+  );
+}
+
+function UserPermissionsPage() {
   const { userId } = useParams<{ userId: string }>();
   const activeTeam = useActiveTeam();
   const user = useUser();

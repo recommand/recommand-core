@@ -852,10 +852,13 @@ No role,Keine Rolle
 Search roles,Rollen suchen
 No role by that name.,Keine Rolle mit diesem Namen.
 Failed to load the roles,Rollen konnten nicht geladen werden
-Only team managers can see and change roles.,Nur Teamverwalter können Rollen sehen und ändern.
 A role is a set of permissions. A member can hold several.,Eine Rolle ist eine Reihe von Berechtigungen. Ein Mitglied kann mehrere haben.
 No role matches your search.,Keine Rolle entspricht Ihrer Suche.
 Nobody,Niemand
 Back to roles,Zurück zu den Rollen
 Someone without an account gets an email to set a password. They can do what the roles you choose allow; change that later on the member's page.,Wer noch kein Konto hat\, erhält eine E-Mail zum Festlegen eines Passworts. Die Person darf\, was die gewählten Rollen erlauben; ändern Sie das später auf der Seite des Mitglieds.
 {0} of {1} held,{0} von {1} vergeben
+No access,Kein Zugriff
+You don't have access to this page,Sie haben keinen Zugriff auf diese Seite
+Someone who manages {0} can give you access.,Jemand\, der {0} verwaltet\, kann Ihnen Zugriff geben.
+Open key,Schlüssel öffnen

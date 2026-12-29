@@ -1,3 +1,4 @@
+import { RequirePermission } from "@core/components/no-access";
 import { AsyncButton } from "@core/components/async-button";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
 import { FormField } from "@core/components/form-section";
@@ -32,7 +33,15 @@ const EMPTY: Saved = { description: "", memberIds: [], name: "", permissionIds: 
 const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
 
 /** Makes a role, or changes or deletes one: its name, what it is for and the permissions it gives. */
-export default function RolePage() {
+export default function Page() {
+  return (
+    <RequirePermission permission="core.team.manage">
+      <RolePage />
+    </RequirePermission>
+  );
+}
+
+function RolePage() {
   const { roleId } = useParams<{ roleId: string }>();
   const isNew = roleId === "new";
   const activeTeam = useActiveTeam();

@@ -1,3 +1,4 @@
+import { RequirePermission } from "@core/components/no-access";
 import {
   apiKeysClient,
   CopyButton,
@@ -31,7 +32,7 @@ import { StatusLabel } from "@core/components/ui/status-pixel";
 import { useDateFormat } from "@core/hooks/use-date-format";
 import { useTranslation } from "@core/hooks/use-translation";
 import { useUnsavedChanges } from "@core/hooks/use-unsaved-changes";
-import { useActiveTeam, useUser } from "@core/hooks/user";
+import { useActiveTeam, useHasPermission, useUser } from "@core/hooks/user";
 import { API_KEYS_UI_CONFIG, type ApiKeysUIConfig } from "@core/lib/api-keys-ui-config";
 import { useUIConfig } from "@core/lib/ui-config-store";
 import { stringifyActionFailure } from "@recommand/lib/utils";
@@ -40,7 +41,15 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
-export default function ApiKeyPage() {
+export default function Page() {
+  return (
+    <RequirePermission permission="core.api_keys.read">
+      <ApiKeyPage />
+    </RequirePermission>
+  );
+}
+
+function ApiKeyPage() {
   const { keyId } = useParams<{ keyId: string }>();
   const { t } = useTranslation();
   const labelNotLimited = useNotLimitedLabels();
@@ -51,8 +60,11 @@ export default function ApiKeyPage() {
   const teamId = activeTeam?.id;
   const uiConfig = useUIConfig<ApiKeysUIConfig>(API_KEYS_UI_CONFIG, EMPTY_API_KEYS_UI_CONFIG);
   const { apiKeys, setApiKeys, isLoading } = useApiKeys(teamId);
-  const available = useAvailableKeyPermissions(teamId);
-  const resourceScopeTypes = useResourceScopeTypes(teamId);
+  const canEdit = useHasPermission("core.api_keys.write");
+  const canRevoke = useHasPermission("core.api_keys.delete");
+  // What there is to put on a key is only told to who can do so
+  const available = useAvailableKeyPermissions(canEdit ? teamId : undefined);
+  const resourceScopeTypes = useResourceScopeTypes(canEdit ? teamId : undefined);
   const summarizeChoice = useResourceScopeChoiceSummary();
   // What the page shows until it is saved; `null` while nothing changed
   const [draftIds, setDraftIds] = useState<string[] | null>(null);
@@ -180,13 +192,15 @@ export default function ApiKeyPage() {
     <PageTemplate
       breadcrumbs={breadcrumbs}
       controls={
-        <ConfirmDialog
-          confirmButtonText={t`Revoke`}
-          description={t`Requests with "${apiKey.name}" stop working immediately. This cannot be undone.`}
-          onConfirm={revoke}
-          title={t`Revoke API key`}
-          trigger={<Button variant="destructive">{t`Revoke`}</Button>}
-        />
+        canRevoke ? (
+          <ConfirmDialog
+            confirmButtonText={t`Revoke`}
+            description={t`Requests with "${apiKey.name}" stop working immediately. This cannot be undone.`}
+            onConfirm={revoke}
+            title={t`Revoke API key`}
+            trigger={<Button variant="destructive">{t`Revoke`}</Button>}
+          />
+        ) : undefined
       }
       title={apiKey.name}
     >
@@ -232,57 +246,59 @@ export default function ApiKeyPage() {
       </dl>
 
       <div className="grid items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <section aria-labelledby="key-permissions" className="flex flex-col gap-2.5">
-            <div className="flex flex-col gap-0.5">
-              <h2 className="text-base font-title" id="key-permissions">
-                {t`Permissions`}
-              </h2>
+        {canEdit ? (
+          <div className="flex min-w-0 flex-col gap-6">
+            <section aria-labelledby="key-permissions" className="flex flex-col gap-2.5">
+              <div className="flex flex-col gap-0.5">
+                <h2 className="text-base font-title" id="key-permissions">
+                  {t`Permissions`}
+                </h2>
 
-              <p className="text-sm text-muted-foreground">
-                {t`${listedSelectedIds.length} of ${listedPermissions.length}. This key can only receive permissions its creator has. Nothing changes until you save.`}
-              </p>
-            </div>
+                <p className="text-sm text-muted-foreground">
+                  {t`${listedSelectedIds.length} of ${listedPermissions.length}. This key can only receive permissions its creator has. Nothing changes until you save.`}
+                </p>
+              </div>
 
-            {available.status === "failed" ? (
-              <Alert variant="warning">
-                <AlertTriangle />
-                <AlertTitle>{t`Permissions could not be loaded`}</AlertTitle>
-                <AlertDescription className="flex flex-col items-start gap-3">
-                  <Button onClick={available.refetch} size="sm" variant="outline">
-                    {t`Retry`}
-                  </Button>
-                </AlertDescription>
-              </Alert>
-            ) : (
-              <PermissionGroups
-                disabled={isSaving}
-                idPrefix={`key-${apiKey.id}`}
-                initialIds={savedIds}
-                notLimitedLabels={notLimitedLabels}
-                onChange={(ids) => setDraftIds(managesTeam ? [...ids, MANAGE_TEAM_PERMISSION] : ids)}
-                permissions={listedPermissions}
-                selectedIds={listedSelectedIds}
-              />
-            )}
-          </section>
+              {available.status === "failed" ? (
+                <Alert variant="warning">
+                  <AlertTriangle />
+                  <AlertTitle>{t`Permissions could not be loaded`}</AlertTitle>
+                  <AlertDescription className="flex flex-col items-start gap-3">
+                    <Button onClick={available.refetch} size="sm" variant="outline">
+                      {t`Retry`}
+                    </Button>
+                  </AlertDescription>
+                </Alert>
+              ) : (
+                <PermissionGroups
+                  disabled={isSaving}
+                  idPrefix={`key-${apiKey.id}`}
+                  initialIds={savedIds}
+                  notLimitedLabels={notLimitedLabels}
+                  onChange={(ids) => setDraftIds(managesTeam ? [...ids, MANAGE_TEAM_PERMISSION] : ids)}
+                  permissions={listedPermissions}
+                  selectedIds={listedSelectedIds}
+                />
+              )}
+            </section>
 
-          <PermissionSaveBar
-            added={selectedIds.filter((id) => !savedIds.includes(id)).map(nameOf)}
-            disabled={isSaving}
-            onDiscard={() => {
-              setDraftIds(null);
-              setDraftChoices({});
-            }}
-            onSave={save}
-            otherChanges={changedTypeIds.map((typeId) => {
-              const type = resourceScopeTypes.resourceScopeTypes.find((candidate) => candidate.id === typeId);
+            <PermissionSaveBar
+              added={selectedIds.filter((id) => !savedIds.includes(id)).map(nameOf)}
+              disabled={isSaving}
+              onDiscard={() => {
+                setDraftIds(null);
+                setDraftChoices({});
+              }}
+              onSave={save}
+              otherChanges={changedTypeIds.map((typeId) => {
+                const type = resourceScopeTypes.resourceScopeTypes.find((candidate) => candidate.id === typeId);
 
-              return `${type ? t(type.name) : typeId}: ${summarizeChoice(choices[typeId], type)}.`;
-            })}
-            removed={savedIds.filter((id) => !selectedIds.includes(id)).map(nameOf)}
-          />
-        </div>
+                return `${type ? t(type.name) : typeId}: ${summarizeChoice(choices[typeId], type)}.`;
+              })}
+              removed={savedIds.filter((id) => !selectedIds.includes(id)).map(nameOf)}
+            />
+          </div>
+        ) : null}
 
         <div className="flex min-w-0 flex-col gap-8">
           {limitableTypes.map((type) => (
@@ -307,7 +323,7 @@ export default function ApiKeyPage() {
             </section>
           ))}
 
-          {resourceScopeTypes.status === "failed" && Object.keys(savedChoices).length > 0 ? (
+          {canEdit && resourceScopeTypes.status === "failed" && Object.keys(savedChoices).length > 0 ? (
             <Alert variant="warning">
               <AlertTriangle />
               <AlertTitle>{t`The key's access could not be loaded`}</AlertTitle>

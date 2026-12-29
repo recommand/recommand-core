@@ -133,6 +133,7 @@ function TeamTab({
 }) {
   const { t, language } = useTranslation();
   const activeTeam = useActiveTeam();
+  const canReadMembers = useHasPermission("core.members.read");
   const navigate = useNavigate();
   const fetchTeams = useUserStore((x) => x.fetchTeams);
   const uiConfig = useUIConfig<SettingsUIConfig>(SETTINGS_UI_CONFIG, EMPTY_UI_CONFIG);
@@ -145,7 +146,7 @@ function TeamTab({
   const [deleteBlocker, setDeleteBlocker] = useState<string | null>(null);
 
   const fetchTeamMembers = useCallback(async () => {
-    if (!activeTeam?.id) {
+    if (!activeTeam?.id || !canReadMembers) {
       setTeamMembers([]);
       setIsLoading(false);
       return;
@@ -179,7 +180,7 @@ function TeamTab({
     } finally {
       setIsLoading(false);
     }
-  }, [activeTeam?.id]);
+  }, [activeTeam?.id, canReadMembers]);
 
   useEffect(() => {
     fetchTeamMembers();
@@ -440,61 +441,63 @@ function TeamTab({
     : "";
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <Card className="@container/members gap-0 p-0">
-        <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-4">
-          <div className="flex flex-col gap-1">
-            <h2 className="text-base font-title">{t`Members`}</h2>
-            <p className="text-sm text-muted-foreground">
-              {teamMembers.length === 1
-                ? t`1 person · roles and permissions apply to every company in this team`
-                : t`${teamMembers.length} people · roles and permissions apply to every company in this team`}
-            </p>
-          </div>
-          <Input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={t`Search members`}
-            aria-label={t`Search members`}
-            className="w-56"
-          />
-        </div>
-        {isLoading ? (
-          <div className="flex items-center justify-center py-8">
-            <Spinner className="size-6 text-muted-foreground" />
-          </div>
-        ) : (
-          // A narrow card leaves out the fourth column, when the member joined, to keep the actions in view
-          <div className="[&_tr>*:first-child]:pl-5 [&_tr>*:last-child]:pr-5 @max-2xl/members:[&_tr>*:nth-child(4)]:hidden">
-            <DataTable
-              columns={columns}
-              table={table}
-              arrangement="gutter"
-              // The row opens the member's page, where roles and permissions are changed. The email
-              // is the link to it, so the row itself is no second stop for the keyboard.
-              rowProps={
-                canManageTeam
-                  ? (row) => ({
-                      className: "cursor-pointer",
-                      onClick: (event) => {
-                        if (isInteractiveTarget(event.target, event.currentTarget)) return;
-                        navigate(`/team/member/${row.original.user.id}`);
-                      },
-                      tabIndex: -1,
-                    })
-                  : undefined
-              }
+    <div className={cn("grid items-start gap-4", canReadMembers ? "lg:grid-cols-[minmax(0,1fr)_22rem]" : "max-w-xl")}>
+      {canReadMembers && (
+        <Card className="@container/members gap-0 p-0">
+          <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-4">
+            <div className="flex flex-col gap-1">
+              <h2 className="text-base font-title">{t`Members`}</h2>
+              <p className="text-sm text-muted-foreground">
+                {teamMembers.length === 1
+                  ? t`1 person · roles and permissions apply to every company in this team`
+                  : t`${teamMembers.length} people · roles and permissions apply to every company in this team`}
+              </p>
+            </div>
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={t`Search members`}
+              aria-label={t`Search members`}
+              className="w-56"
             />
           </div>
-        )}
-        {pendingCount > 0 && (
-          <p className="px-5 py-4 text-xs text-muted-foreground">
-            {pendingCount === 1
-              ? t`1 invite is waiting to be accepted`
-              : t`${pendingCount} invites are waiting to be accepted`}
-          </p>
-        )}
-      </Card>
+          {isLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Spinner className="size-6 text-muted-foreground" />
+            </div>
+          ) : (
+            // A narrow card leaves out the fourth column, when the member joined, to keep the actions in view
+            <div className="[&_tr>*:first-child]:pl-5 [&_tr>*:last-child]:pr-5 @max-2xl/members:[&_tr>*:nth-child(4)]:hidden">
+              <DataTable
+                columns={columns}
+                table={table}
+                arrangement="gutter"
+                // The row opens the member's page, where roles and permissions are changed. The email
+                // is the link to it, so the row itself is no second stop for the keyboard.
+                rowProps={
+                  canManageTeam
+                    ? (row) => ({
+                        className: "cursor-pointer",
+                        onClick: (event) => {
+                          if (isInteractiveTarget(event.target, event.currentTarget)) return;
+                          navigate(`/team/member/${row.original.user.id}`);
+                        },
+                        tabIndex: -1,
+                      })
+                    : undefined
+                }
+              />
+            </div>
+          )}
+          {pendingCount > 0 && (
+            <p className="px-5 py-4 text-xs text-muted-foreground">
+              {pendingCount === 1
+                ? t`1 invite is waiting to be accepted`
+                : t`${pendingCount} invites are waiting to be accepted`}
+            </p>
+          )}
+        </Card>
+      )}
 
       <div className="flex flex-col gap-4">
         <Section
@@ -537,7 +540,7 @@ function TeamTab({
         {canManageTeam && activeTeam && (
           <TwoFactorRequirement
             lackingCount={
-              isLoading ? null : teamMembers.filter((member) => member.user.emailVerified && !member.twoFactorEnabled).length
+              isLoading || !canReadMembers ? null : teamMembers.filter((member) => member.user.emailVerified && !member.twoFactorEnabled).length
             }
             onChanged={fetchTeams}
             team={activeTeam}

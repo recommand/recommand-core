@@ -852,10 +852,13 @@ No role,Geen rol
 Search roles,Rollen zoeken
 No role by that name.,Geen rol met die naam.
 Failed to load the roles,Rollen laden mislukt
-Only team managers can see and change roles.,Alleen teambeheerders kunnen rollen bekijken en aanpassen.
 A role is a set of permissions. A member can hold several.,Een rol is een reeks machtigingen. Een lid kan er meerdere hebben.
 No role matches your search.,Geen rol komt overeen met je zoekopdracht.
 Nobody,Niemand
 Back to roles,Terug naar rollen
 Someone without an account gets an email to set a password. They can do what the roles you choose allow; change that later on the member's page.,Wie nog geen account heeft\, krijgt een e-mail om een wachtwoord in te stellen. Die persoon mag wat de gekozen rollen toelaten; pas dat later aan op de pagina van het lid.
 {0} of {1} held,{0} van {1} toegekend
+No access,Geen toegang
+You don't have access to this page,Je hebt geen toegang tot deze pagina
+Someone who manages {0} can give you access.,Iemand die {0} beheert\, kan je toegang geven.
+Open key,Sleutel openen
