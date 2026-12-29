@@ -70,7 +70,7 @@ TeamInvitationEmail.PreviewProps = {
   teamName: "Noordhaven Logistics",
   invitedBy: "els@example.com",
   email: "lien@example.com",
-  roles: ["Operator", "Billing"],
+  roles: ["Support agent", "Subscription manager"],
   resetPasswordLink: `${baseUrl}/reset-password/sample-token`,
 } as TeamInvitationEmailProps;
 

@@ -680,12 +680,7 @@ function InviteMemberDialog({
   const { t } = useTranslation();
   const activeTeam = useActiveTeam();
   const [email, setEmail] = useState("");
-  // The role for daily work is ticked to start with, when the team still has one by that name
-  const preselected = useMemo(() => roles.filter((role) => role.name.toLowerCase() === "operator").map((role) => role.id), [roles]);
-  const [roleIds, setRoleIds] = useState<string[]>(preselected);
-  useEffect(() => {
-    if (open) setRoleIds(preselected);
-  }, [open, preselected]);
+  const [roleIds, setRoleIds] = useState<string[]>([]);
   const permissionCount = new Set(roles.filter((role) => roleIds.includes(role.id)).flatMap((role) => role.permissionIds)).size;
 
   const handleInvite = async () => {
@@ -706,7 +701,10 @@ function InviteMemberDialog({
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      onClosed={() => setEmail("")}
+      onClosed={() => {
+        setEmail("");
+        setRoleIds([]);
+      }}
       size="sm"
       title={t`Invite member`}
       description={t`Someone without an account gets an email to set a password. They can do what the roles you choose allow; change that later on the member's page.`}

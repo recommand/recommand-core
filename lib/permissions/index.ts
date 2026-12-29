@@ -303,6 +303,7 @@ export const getRolePermissions = (): Permission[] =>
  * delete like any role it makes itself: nothing ties the copy back to this definition.
  */
 export type StartingRole = {
+  /** In English, like the name. Both are translation keys: a team gets them in its own language. */
   description: string;
   /** Identifies the definition in code, so the name teams see can change without anything else changing. */
   id: string;

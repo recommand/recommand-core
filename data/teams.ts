@@ -4,7 +4,7 @@ import { apiKeys, completedOnboardingSteps, principalGlobalPermissions, teamMemb
 import { emitBackendEvent, CORE_BACKEND_EVENTS, type TeamDeletionEvent } from "@core/lib/backend-events";
 import { CORE_ONBOARDING_STEPS } from "@core/lib/onboarding-steps";
 import { presignUrl, isTeamLogoEnabled } from "@core/lib/s3";
-import { resolveSupportedLanguage, toSupportedLanguage } from "@core/lib/translations-server";
+import { createServerT, resolveSupportedLanguage, toSupportedLanguage } from "@core/lib/translations-server";
 import { db } from "@recommand/db";
 import { and, count, eq, inArray } from "drizzle-orm";
 
@@ -42,6 +42,21 @@ export async function getTeam(teamId: string) {
   return team[0];
 }
 
+/**
+ * The language a new team starts with. It has no members yet and so no language
+ * of its own; the creator's is the only signal available. They can change it in
+ * the team settings.
+ */
+export const getCreatorLanguage = async (userId: string): Promise<string> => {
+  const [creator] = await db
+    .select({ language: users.language })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+
+  return resolveSupportedLanguage(creator?.language);
+};
+
 export async function createTeam(
   userId: string,
   team: typeof teams.$inferInsert,
@@ -55,18 +70,8 @@ export async function createTeam(
     askForName?: boolean;
   } = {}
 ) {
-  // A new team has no members yet and so no language of its own; the creator's
-  // is the only signal available. They can change it in the team settings.
-  let language = team.language;
-  if (!language) {
-    const [creator] = await db
-      .select({ language: users.language })
-      .from(users)
-      .where(eq(users.id, userId))
-      .limit(1);
-    language = creator?.language;
-  }
-  language = await resolveSupportedLanguage(language);
+  const language = team.language ? await resolveSupportedLanguage(team.language) : await getCreatorLanguage(userId);
+  const t = await createServerT(language);
 
   return await db.transaction(async (tx) => {
     const [newTeam] = await tx.insert(teams).values({ ...team, language }).returning();
@@ -75,7 +80,7 @@ export async function createTeam(
       teamId: newTeam.id,
     });
 
-    await addCreatorAccess(tx, newTeam.id, userId);
+    await addCreatorAccess(tx, newTeam.id, userId, t);
 
     if (!askForName) {
       await tx.insert(completedOnboardingSteps).values({

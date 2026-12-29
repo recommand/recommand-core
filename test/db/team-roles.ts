@@ -8,7 +8,7 @@ const { memberPermission, registerPermission, registerStartingRole, getRolePermi
 ["documents.read", "documents.send", "documents.delete"].forEach((id) =>
   registerPermission(memberPermission({ delegation: "all", description: id, id: `test.${id}`, name: id, resource: "Documents" })),
 );
-registerStartingRole({ description: "Looks", id: "test.reader", name: "Reader", permissionIds: ["test.documents.read"] });
+registerStartingRole({ description: "Looks", id: "test.developer", name: "Developer", permissionIds: ["test.documents.read"] });
 registerStartingRole({ description: "Everything", id: "test.administrator", isGivenToCreator: true, name: "Administrator", permissionIds: () => getRolePermissions().map((permission) => permission.id) });
 
 const { default: apiKeys } = await import("../../api/api-keys");
@@ -260,10 +260,19 @@ test("a new team starts with the starting roles, and its creator with the creato
   const team = await createTeam("owner", { name: "Fresh" });
 
   const { rows } = await pool.query("SELECT name FROM team_roles WHERE team_id = $1 ORDER BY name", [team.id]);
-  expect(rows.map((row) => row.name)).toEqual(["Administrator", "Reader"]);
+  expect(rows.map((row) => row.name)).toEqual(["Administrator", "Developer"]);
   const direct = await pool.query("SELECT permission_id FROM user_permissions WHERE team_id = $1", [team.id]);
   expect(direct.rows).toEqual([{ permission_id: "core.team.manage" }]);
   expect((await listMemberTeamPermissionIds("owner", team.id)).toSorted()).toEqual([...everyRolePermission(), "core.team.manage"].toSorted());
+});
+
+test("a new team's roles are written in the language of its creator, or the one given for the team", async () => {
+  await pool.query("UPDATE users SET language = 'fr' WHERE id = 'owner'");
+  const names = async (teamId: string) =>
+    (await pool.query("SELECT name FROM team_roles WHERE team_id = $1 ORDER BY name", [teamId])).rows.map((row) => row.name);
+
+  expect(await names((await createTeam("owner", { name: "Fresh" })).id)).toContain("Développeur");
+  expect(await names((await createTeam("owner", { language: "de", name: "Fresh" })).id)).toContain("Entwickler");
 });
 
 test("deleting a role and giving it to a member at once never leaves the member with a role that is gone", async () => {
