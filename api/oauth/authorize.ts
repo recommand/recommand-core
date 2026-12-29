@@ -13,7 +13,7 @@ import { buildRedirect, parseAuthorizationRequest } from "@core/lib/oauth/author
 import { isLoopbackRedirectUri } from "@core/lib/oauth/redirect-uri";
 import { apiResource, mcpResource } from "@core/lib/oauth/resource";
 import { permissionDelegationSchema } from "./responses";
-import { getRegisteredPermission, getRegisteredResourceScopeTypes, getResourceScopeType } from "@core/lib/permissions";
+import { getClientPermissionDelegation, getRegisteredPermission, getRegisteredResourceScopeTypes, getResourceScopeType } from "@core/lib/permissions";
 import { rateLimit, withRateLimitHeaders } from "@core/lib/rate-limit";
 import { withTranslation } from "@core/lib/translation-middleware";
 import type { TranslationFunction } from "@core/lib/translations";
@@ -262,7 +262,7 @@ const _getAuthorization = server.get(
 
             return {
               // `opt_in` permissions start unticked, so the user grants them deliberately
-              delegation: permission.delegation === "opt_in" ? ("opt_in" as const) : ("all" as const),
+              delegation: getClientPermissionDelegation(permission, request.client),
               description: permission.description ?? null,
               id: permission.id,
               name: permission.name,
@@ -415,7 +415,7 @@ const _decideAuthorization = server.post(
     // a choice, what the consent screen ticks: everything but the `opt_in` permissions. Each
     // team gets the chosen permissions the user holds there.
     const offered = [...new Set([...teams.flatMap((team) => team.permissionIds), ...offeredGlobal])];
-    const ticked = chosen ?? offered.filter((permissionId) => getRegisteredPermission(permissionId)?.delegation !== "opt_in");
+    const ticked = chosen ?? offered.filter((permissionId) => getClientPermissionDelegation(getRegisteredPermission(permissionId)!, request.client) !== "opt_in");
     const permissionIds = offered.filter((permissionId) => ticked.includes(permissionId));
     const grantedGlobalPermissionIds = permissionIds.filter((permissionId) => getRegisteredPermission(permissionId)?.scope === "global");
     const emptyTeam = teams.find((team) => !team.permissionIds.some((permissionId) => permissionIds.includes(permissionId)));

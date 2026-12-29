@@ -419,8 +419,9 @@ const mergeResourceScopes = (resourceScopes: ResourceScope[]): ResourceScope => 
 
 /**
  * The global permissions a grant holds that its client may still be granted: a
- * client that is no longer first-party, or no longer lists a permission in its
- * `allowedPermissions`, takes it from the grants it was already given.
+ * client that no longer lists a permission in its `allowedPermissions` takes it
+ * from the grants it was already given, and so does a permission that is no longer
+ * delegable, except for a first-party client that lists it.
  */
 export const listGrantGlobalPermissionIds = async (grantId: string): Promise<string[]> => {
   const rows = await db

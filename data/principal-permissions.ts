@@ -151,7 +151,7 @@ export const listPrincipalTeamPermissionIds = async (principal: ActorPrincipal, 
 };
 
 /**
- * Whether a principal holds a global permission. An API key or first-party OAuth
+ * Whether a principal holds a global permission. An API key or OAuth
  * grant holds one it was given while its owner/user still holds it, as for team
  * permissions; a grant only while its user was given it explicitly.
  */

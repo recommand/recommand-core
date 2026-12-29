@@ -11,6 +11,7 @@ const { registerPermission, registerResourceScopeType } = await import("../../li
 const { CLI_CLIENT_ID, ensureCliOAuthClient } = await import("../../lib/oauth/cli-client");
 
 registerPermission({ id: "test.support", name: "Support", prerequisiteActorPermissionIds: [], scope: "global" });
+registerPermission({ delegation: "never", id: "test.hand_out", name: "Hand out access", prerequisiteActorPermissionIds: [], scope: "global" });
 // About the team's things, which a consent can limit it to
 registerPermission({ delegation: "all", id: "test.things", name: "Things", prerequisiteActorPermissionIds: [], resourceScopeType: "test.thing" });
 registerResourceScopeType({
@@ -264,6 +265,32 @@ describe("deciding on the request", () => {
     });
   });
 
+  test("offers an app that registered itself the global permissions the user was given, unticked", async () => {
+    const parameters = { ...request, scope: "core.rules.read test.support test.hand_out" };
+    expect((await show(parameters)).body.consent.permissions).toMatchObject([{ id: "core.rules.read" }]);
+
+    await pool.query(`INSERT INTO user_global_permissions (user_id, permission_id) VALUES
+      ('member', 'test.support'), ('member', 'test.hand_out')`);
+    expect((await show(parameters)).body.consent).toMatchObject({
+      client: { firstParty: false, name: "Example" },
+      permissions: [
+        { delegation: "all", id: "core.rules.read", scope: "team" },
+        { delegation: "opt_in", id: "test.support", scope: "global" },
+      ],
+    });
+
+    // Without a choice it gets what starts ticked, so not the global one
+    expect((await decide(["one"], undefined, parameters)).status).toBe(200);
+    // Nor one that is kept to the user's own credentials, however it is asked for
+    expect((await decide(["one"], ["core.rules.read", "test.support", "test.hand_out"], parameters)).status).toBe(200);
+    expect((await decide([], ["test.support"], parameters)).status).toBe(200);
+    expect((await codes()).map((code) => [code.permission_ids, code.team_ids])).toEqual([
+      [["core.rules.read"], ["one"]],
+      [["core.rules.read", "test.support"], ["one"]],
+      [["test.support"], []],
+    ]);
+  });
+
   test("offers and grants a first-party client only the team permissions it allows", async () => {
     const fpRequest = { ...request, client_id: "first_party_cli", redirect_uri: "http://127.0.0.1:4567/callback" };
     await pool.query("UPDATE oauth_clients SET allowed_permissions = '{core.rules.read}' WHERE id = 'first_party_cli'");
@@ -372,8 +399,12 @@ describe("the Recommand CLI", () => {
     expect(body.redirectTo).toBeUndefined();
   });
 
-  test("is never granted a global permission", async () => {
-    const { body } = await show({ ...cliRequest, scope: "test.support" }, "admin");
+  test("can ask for the global permissions any app can, and no other", async () => {
+    await pool.query("INSERT INTO user_global_permissions (user_id, permission_id) VALUES ('admin', 'test.support')");
+    expect((await show({ ...cliRequest, scope: "test.support" }, "admin")).body.consent.permissions).toMatchObject([
+      { delegation: "opt_in", id: "test.support" },
+    ]);
+    const { body } = await show({ ...cliRequest, scope: "test.hand_out" }, "admin");
     expect(new URL(body.redirectTo).searchParams.get("error")).toBe("invalid_scope");
   });
 });

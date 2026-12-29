@@ -21,6 +21,7 @@ registerPermission({ delegation: "all", id: "test.read", name: "Read", prerequis
 registerPermission({ delegation: "all", id: "test.write", name: "Write", prerequisiteActorPermissionIds: [] });
 registerPermission({ id: "test.global", name: "Global", prerequisiteActorPermissionIds: [], scope: "global" });
 registerPermission({ id: "test.global_other", name: "Global other", prerequisiteActorPermissionIds: [], scope: "global" });
+registerPermission({ delegation: "never", id: "test.global_own", name: "Global own", prerequisiteActorPermissionIds: [], scope: "global" });
 registerPermission({ delegation: "never", id: "test.never", name: "Never", prerequisiteActorPermissionIds: [] });
 // About the team's widgets, which a consent can limit it to
 registerPermission({ delegation: "all", id: "test.widgets", name: "Widgets", prerequisiteActorPermissionIds: [], resourceScopeType: "test.widget" });
@@ -41,6 +42,7 @@ app.get("/me", requireAuth(), ok);
 app.get("/admin", requireAdmin(), ok);
 app.get("/global", requireGlobalPermission("test.global"), ok);
 app.get("/global-other", requireGlobalPermission("test.global_other"), ok);
+app.get("/global-own", requireGlobalPermission("test.global_own"), ok);
 app.get("/team", requireTeamAccess(), ok);
 // A path that names something of a team rather than the team, like a company
 const things: Record<string, string> = { "thing-one": "one", "thing-two": "two" };
@@ -261,6 +263,25 @@ describe("an OAuth access token", () => {
     const revoked = await call("/global", accessToken);
     expect(revoked.status).toBe(401);
     expect(revoked.headers.get("WWW-Authenticate")).toContain('error="invalid_token"');
+  });
+
+  test("from an app that registered itself reaches only the global permissions it was granted, and says which one it lacks", async () => {
+    const { accessToken } = await tokenFor("admin", ["one"], ["test.read", "test.global"]);
+    expect((await call("/global", accessToken)).status).toBe(200);
+    expect((await call("/admin", accessToken)).status).toBe(403);
+    expect((await call("/me", accessToken)).status).toBe(403);
+    const missing = await call("/global-other", accessToken);
+    expect(missing.status).toBe(403);
+    expect(missing.headers.get("WWW-Authenticate")).toContain('error="insufficient_scope", scope="test.global_other"');
+
+    // Also without any global permission yet, except for one no app can ask for
+    const { accessToken: teamOnly } = await tokenFor("admin", ["one"], ["test.read"]);
+    const challenged = await call("/global", teamOnly);
+    expect(challenged.status).toBe(403);
+    expect(challenged.headers.get("WWW-Authenticate")).toContain('scope="test.global"');
+    const refused = await call("/global-own", teamOnly);
+    expect(refused.status).toBe(403);
+    expect(refused.headers.get("WWW-Authenticate")).toBeNull();
   });
 
   test("from a first-party client loses a team permission the client no longer allows", async () => {
