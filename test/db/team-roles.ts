@@ -17,6 +17,7 @@ const { default: roles } = await import("../../api/roles");
 const { default: teamMembers } = await import("../../api/team-members");
 const { hasPermission, listMemberTeamPermissionIds, listOwnerTeamPermissionIds } = await import("../../data/permissions");
 const { hasPrincipalPermission } = await import("../../data/principal-permissions");
+const { addTeamMember } = await import("../../data/team-members");
 const { createTeam } = await import("../../data/teams");
 const { createSession } = await import("../../lib/session");
 
@@ -237,6 +238,45 @@ test("an invite with roles gives those roles and nothing directly", async () => 
   const members = (await (await send("GET", "/auth/teams/one/members", "owner")).json()) as { members: { isManager: boolean; roles: { name: string }[]; userId: string }[] };
   expect(members.members.find((member) => member.userId === "new")).toMatchObject({ isManager: false, roles: [{ name: "Looks" }] });
   expect(members.members.find((member) => member.userId === "owner")).toMatchObject({ isManager: true, roles: [] });
+});
+
+test("someone invited again gets nothing back from their earlier time in the team", async () => {
+  const [looks, sends] = [await createRole("Looks", ["test.documents.read"]), await createRole("Sends", ["test.documents.send"])];
+  await pool.query("INSERT INTO users (id, email, password_hash, is_admin, email_verified) VALUES ('new', 'new@example.com', 'unused', false, true)");
+  // As a removal left them before it also deleted what the member could do. In the other team they still count
+  await pool.query("INSERT INTO team_members (team_id, user_id) VALUES ('two', 'new')");
+  await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('new', 'one', 'core.team.manage'), ('new', 'two', 'core.team.manage')");
+  await pool.query("INSERT INTO team_member_roles (team_id, user_id, role_id) VALUES ('one', 'new', $1)", [sends]);
+
+  expect((await send("POST", "/auth/teams/one/members", "owner", { email: "new@example.com", roleIds: [looks] })).status).toBe(200);
+
+  expect(await listMemberTeamPermissionIds("new", "one")).toEqual(["test.documents.read"]);
+  expect(await listMemberTeamPermissionIds("new", "two")).toEqual(["core.team.manage"]);
+});
+
+test("inviting someone who is already a member leaves what they can do as it is", async () => {
+  const before = await listMemberTeamPermissionIds("owner", "one");
+  const role = await createRole("Looks", ["test.documents.read"]);
+
+  expect((await send("POST", "/auth/teams/one/members", "owner", { email: "owner@example.com", roleIds: [role] })).status).toBe(400);
+  await expect(addTeamMember("one", "owner", { roleIds: [role] })).rejects.toThrow();
+
+  expect(await listMemberTeamPermissionIds("owner", "one")).toEqual(before);
+});
+
+test("taking a permission that only a role gives is refused with the role's name", async () => {
+  await setRoles("other", [await createRole("Looks", ["test.documents.read"])]);
+  const revoke = async (permissionId: string) => {
+    const response = await send("DELETE", `/auth/teams/one/members/other/permissions/${permissionId}`, "owner");
+
+    return { status: response.status, text: await response.text() };
+  };
+
+  const refused = await revoke("test.documents.read");
+  expect(refused.status).toBe(404);
+  expect(refused.text).toContain("through a role: Looks");
+  expect((await revoke("test.documents.send")).text).toContain("Permission not found");
+  expect(await hasPermission("other", "one", "test.documents.read")).toBe(true);
 });
 
 test("an invite with a role of another team adds nobody", async () => {

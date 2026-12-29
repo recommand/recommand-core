@@ -1,6 +1,7 @@
 import {
   teamMemberRoles,
   teamRolePermissions,
+  teamRoles,
   userGlobalPermissions,
   userPermissions,
   users,
@@ -15,7 +16,7 @@ import {
   type PermissionScope,
 } from "@core/lib/permissions";
 import { db } from "@recommand/db";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 
 export type UserPermission = typeof userPermissions.$inferSelect;
 export type UserGlobalPermission = typeof userGlobalPermissions.$inferSelect;
@@ -135,6 +136,23 @@ const listRolePermissionIds = async (userId: string, teamId: string, reader: Per
 
     return permission?.scope === "team" && !permission.isIndividualOnly;
   });
+};
+
+/** The names of the user's roles in the team that give the permission. */
+export const listRoleNamesGiving = async (userId: string, teamId: string, permissionId: string): Promise<string[]> => {
+  if (getRegisteredPermission(permissionId)?.isIndividualOnly) {
+    return [];
+  }
+
+  const rows = await db
+    .select({ name: teamRoles.name })
+    .from(teamMemberRoles)
+    .innerJoin(teamRoles, eq(teamRoles.id, teamMemberRoles.roleId))
+    .innerJoin(teamRolePermissions, eq(teamRolePermissions.roleId, teamMemberRoles.roleId))
+    .where(and(eq(teamMemberRoles.userId, userId), eq(teamMemberRoles.teamId, teamId), eq(teamRolePermissions.permissionId, permissionId)))
+    .orderBy(asc(teamRoles.name));
+
+  return rows.map((row) => row.name);
 };
 
 /**

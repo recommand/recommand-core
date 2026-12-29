@@ -44,21 +44,25 @@ const rolesClient = rc<Roles>("core");
 
 type Role = { description: string; id: string; memberIds: string[]; name: string; permissionIds: string[] };
 
-/** The team's roles, for those who manage the team: only they may read them. */
+/** The team's roles, for those who manage the team: only they may read them. `null` until they are loaded. */
 function useTeamRoles(teamId: string | undefined, enabled: boolean) {
   const [roles, setRoles] = useState<Role[] | null>(null);
+  const [hasFailed, setHasFailed] = useState(false);
 
   useEffect(() => {
     setRoles(null);
+    setHasFailed(false);
     if (!teamId || !enabled) return;
     let cancelled = false;
     (async () => {
       try {
         const response = await rolesClient["auth"]["teams"][":teamId"]["roles"].$get({ param: { teamId } });
         const json = await response.json();
-        if (!cancelled && json.success && "roles" in json) setRoles(json.roles);
+        if (cancelled) return;
+        if (json.success && "roles" in json) setRoles(json.roles);
+        else setHasFailed(true);
       } catch {
-        // The invite then offers no roles; the member page still works
+        if (!cancelled) setHasFailed(true);
       }
     })();
     return () => {
@@ -66,7 +70,7 @@ function useTeamRoles(teamId: string | undefined, enabled: boolean) {
     };
   }, [teamId, enabled]);
 
-  return roles;
+  return { hasFailed, roles };
 }
 const authClient = rc<Auth>("core");
 const teamLogoClient = rc<TeamLogo>("core");
@@ -133,7 +137,7 @@ function TeamTab({
   const fetchTeams = useUserStore((x) => x.fetchTeams);
   const uiConfig = useUIConfig<SettingsUIConfig>(SETTINGS_UI_CONFIG, EMPTY_UI_CONFIG);
   const [teamMembers, setTeamMembers] = useState<ListedMember[]>([]);
-  const roles = useTeamRoles(activeTeam?.id, canManageTeam);
+  const { hasFailed: haveRolesFailed, roles } = useTeamRoles(activeTeam?.id, canManageTeam);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -564,7 +568,7 @@ function TeamTab({
         )}
       </div>
 
-      <InviteMemberDialog open={isInviteOpen} onOpenChange={onInviteOpenChange} onInvited={fetchTeamMembers} roles={roles ?? []} />
+      <InviteMemberDialog open={isInviteOpen} onOpenChange={onInviteOpenChange} onInvited={fetchTeamMembers} haveRolesFailed={haveRolesFailed} roles={roles} />
       {canManageTeam && <EditTeamDialog team={activeTeam} open={isEditOpen} onOpenChange={setIsEditOpen} />}
     </div>
   );
@@ -670,24 +674,28 @@ function InviteMemberDialog({
   open,
   onOpenChange,
   onInvited,
+  haveRolesFailed,
   roles,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onInvited: () => void;
-  roles: Role[];
+  haveRolesFailed: boolean;
+  /** `null` until they are loaded. Whether the team has any decides what the member gets, so inviting waits for it. */
+  roles: Role[] | null;
 }) {
   const { t } = useTranslation();
   const activeTeam = useActiveTeam();
   const [email, setEmail] = useState("");
   const [roleIds, setRoleIds] = useState<string[]>([]);
-  const permissionCount = new Set(roles.filter((role) => roleIds.includes(role.id)).flatMap((role) => role.permissionIds)).size;
+  const permissionCount = new Set((roles ?? []).filter((role) => roleIds.includes(role.id)).flatMap((role) => role.permissionIds)).size;
 
   const handleInvite = async () => {
-    if (!activeTeam?.id || !email.trim()) return false;
+    if (!activeTeam?.id || !email.trim() || !roles) return false;
     const response = await client["auth"]["teams"][":teamId"]["members"].$post({
       param: { teamId: activeTeam.id },
-      json: { email: email.trim(), roleIds },
+      // Without `roleIds` the member gets the default permissions, with an empty list none at all
+      json: { email: email.trim(), ...(roles.length > 0 ? { roleIds } : {}) },
     });
     const json = await response.json();
     if (!json.success) {
@@ -707,9 +715,13 @@ function InviteMemberDialog({
       }}
       size="sm"
       title={t`Invite member`}
-      description={t`Someone without an account gets an email to set a password. They can do what the roles you choose allow; change that later on the member's page.`}
+      description={
+        roles?.length === 0
+          ? t`Someone without an account gets an email to set a password.`
+          : t`Someone without an account gets an email to set a password. They can do what the roles you choose allow; change that later on the member's page.`
+      }
       submitLabel={t`Invite`}
-      canSubmit={email.trim() !== ""}
+      canSubmit={email.trim() !== "" && roles !== null}
       onSubmit={handleInvite}
     >
       <FormField label={t`Email`} htmlFor="invite-email">
@@ -728,9 +740,15 @@ function InviteMemberDialog({
         <label className={fieldLabelClassName} htmlFor="invite-roles">
           {t`Roles`}
         </label>
-        {roles.length === 0 ? (
+        {roles === null ? (
+          haveRolesFailed ? (
+            <p className="text-sm text-muted-foreground">{t`Failed to load the roles. Reload the page to invite someone.`}</p>
+          ) : (
+            <Spinner className="size-5 text-muted-foreground" />
+          )
+        ) : roles.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            {t`This team has no roles, so the member starts without permissions. Give them on the member's page.`}
+            {t`This team has no roles, so the member starts with the default permissions, which don't include managing the team. Change them on the member's page.`}
           </p>
         ) : (
           <>

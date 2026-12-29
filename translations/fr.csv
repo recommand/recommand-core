@@ -800,7 +800,10 @@ A team always keeps a manager\, so this member can't be removed yet. Give anothe
 New role,Nouveau rôle
 Every role can be changed. A role can only be deleted once nobody holds it.,Chaque rôle peut être modifié. Un rôle ne peut être supprimé que lorsque plus personne ne l'a.
 This team has no roles. Members hold their permissions individually.,Cette équipe n'a aucun rôle. Les membres ont leurs autorisations individuellement.
-This team has no roles\, so the member starts without permissions. Give them on the member's page.,Cette équipe n'a aucun rôle\, le membre commence donc sans autorisations. Accordez-les sur la page du membre.
+This team has no roles\, so the member starts with the default permissions\, which don't include managing the team. Change them on the member's page.,Cette équipe n'a aucun rôle\, le membre commence donc avec les autorisations par défaut\, qui n'incluent pas la gestion de l'équipe. Modifiez-les sur la page du membre.
+The member has this permission through a role: {0}. Change their roles to take it away.,Le membre a cette autorisation par un rôle : {0}. Modifiez ses rôles pour la retirer.
+Failed to load the roles. Reload the page to invite someone.,Échec du chargement des rôles. Rechargez la page pour inviter quelqu'un.
+Someone without an account gets an email to set a password.,Une personne sans compte reçoit un e-mail pour définir un mot de passe.
 Without a role the member starts without permissions.,Sans rôle\, le membre commence sans autorisations.
 Starts with 1 permission. Managing the team is given separately\, on the member's page.,Commence avec 1 autorisation. La gestion de l'équipe est accordée séparément\, sur la page du membre.
 Starts with {0} permissions. Managing the team is given separately\, on the member's page.,Commence avec {0} autorisations. La gestion de l'équipe est accordée séparément\, sur la page du membre.

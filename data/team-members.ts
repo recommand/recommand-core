@@ -81,7 +81,8 @@ type NewMemberRoles = { assignedByUserId?: string | null; roleIds?: string[] };
 
 /**
  * Adds a member. Given roles, the member gets those and nothing else. Without any said, they get
- * the permissions every member got before roles existed, granted directly.
+ * the permissions every member got before roles existed, granted directly. What was still stored for
+ * them from an earlier time in the team doesn't come back.
  */
 export async function addTeamMemberInTx(
   tx: TeamMemberTx,
@@ -93,6 +94,10 @@ export async function addTeamMemberInTx(
     .insert(teamMembers)
     .values({ teamId, userId })
     .returning();
+  await tx.delete(userPermissions)
+    .where(and(eq(userPermissions.teamId, teamId), eq(userPermissions.userId, userId)));
+  await tx.delete(teamMemberRoles)
+    .where(and(eq(teamMemberRoles.teamId, teamId), eq(teamMemberRoles.userId, userId)));
   if (roleIds) {
     // Locked, so a role being deleted either goes first and is missing here, or waits and finds it held
     const roles = roleIds.length > 0
