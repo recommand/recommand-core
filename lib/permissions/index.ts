@@ -77,9 +77,9 @@ export const resourceScopeContains = (outer: ResourceScope, inner: ResourceScope
  * it deliberately. `never` keeps it to the user's own credentials, their browser
  * session and API keys: an app holding it could keep access after it's disconnected.
  *
- * A permission that doesn't state one is `never` for a team and `opt_in` when it's global:
- * an app is only offered a global permission its user was given explicitly, and only gets
- * it once they tick it. So a global permission that can hand out access has to say `never`.
+ * A permission that doesn't state one is `never`, for a team and global, so a package decides
+ * for each of its permissions that apps can have it. An app is only offered a global
+ * permission its user was given explicitly.
  */
 export type PermissionDelegation = "all" | "opt_in" | "never";
 
@@ -267,13 +267,6 @@ export const getClientGrantablePermission = (
 const isListedGlobalPermission = (permission: Permission, client: OAuthPermissionClient) =>
   permission.scope === "global" && client.kind === "first_party" && client.allowedPermissions !== null;
 
-/**
- * How the consent screen offers a permission the client can be granted: ticked, or for the
- * user to tick. What a first-party client was made for starts ticked.
- */
-export const getClientPermissionDelegation = (permission: Permission, client: OAuthPermissionClient): "all" | "opt_in" =>
-  permission.delegation === "opt_in" && !isListedGlobalPermission(permission, client) ? "opt_in" : "all";
-
 /** The permissions an OAuth client can be granted when it omits `scope`. */
 export const getClientGrantablePermissions = (client: OAuthPermissionClient): Permission[] => {
   const candidates =
@@ -289,11 +282,12 @@ export const getClientGrantablePermissions = (client: OAuthPermissionClient): Pe
 export function registerPermission(permission: Permission) {
   registeredPermissions[permission.id] = {
     scope: "team",
-    delegation: permission.scope === "global" ? "opt_in" : "never",
     hasAdminPrerequisite: permission.scope === "global",
     isAddedOnTeamCreation: false,
     isAddedOnTeamJoin: false,
     ...permission,
+    // Last, so an explicit `undefined` doesn't open it to apps either
+    delegation: permission.delegation ?? "never",
   };
 }
 

@@ -4,7 +4,7 @@ import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-do
 import { audit } from "@core/lib/audit";
 import { requireAuth } from "@core/lib/auth-middleware";
 import { permissionDelegationSchema } from "./responses";
-import { getClientPermissionDelegation, getDelegablePermission, getRegisteredPermission, getResourceScopeType } from "@core/lib/permissions";
+import { getDelegablePermission, getRegisteredPermission, getResourceScopeType } from "@core/lib/permissions";
 import { withTranslation } from "@core/lib/translation-middleware";
 import { Server } from "@recommand/lib/api";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
@@ -127,7 +127,7 @@ const _getConnectedApps = server.get(
           const permission = getRegisteredPermission(permissionId);
 
           return {
-            delegation: permission ? getClientPermissionDelegation(permission, app.client) : ("all" as const),
+            delegation: permission?.delegation === "opt_in" ? ("opt_in" as const) : ("all" as const),
             id: permissionId,
             name: permission?.name ?? permissionId,
             resource: permission?.resource ?? null,
@@ -143,7 +143,7 @@ const _getConnectedApps = server.get(
               const permission = getDelegablePermission(permissionId);
 
               return {
-                delegation: permission ? getClientPermissionDelegation(permission, app.client) : ("all" as const),
+                delegation: permission?.delegation === "opt_in" ? ("opt_in" as const) : ("all" as const),
                 id: permissionId,
                 name: permission?.name ?? permissionId,
                 resource: permission?.resource ?? null,

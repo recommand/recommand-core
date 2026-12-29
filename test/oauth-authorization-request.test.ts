@@ -9,9 +9,10 @@ process.env.BASE_URL = "https://recommand.example.com";
 registerPermission({ delegation: "all", id: "test.read", name: "Read", prerequisiteActorPermissionIds: [] });
 registerPermission({ delegation: "opt_in", id: "test.write", name: "Write", prerequisiteActorPermissionIds: [] });
 registerPermission({ id: "test.undelegated", name: "Undelegated", prerequisiteActorPermissionIds: [] });
-registerPermission({ delegation: "never", id: "test.global", name: "Global", prerequisiteActorPermissionIds: [], scope: "global" });
-registerPermission({ delegation: "never", id: "test.other_global", name: "Other global", prerequisiteActorPermissionIds: [], scope: "global" });
-registerPermission({ id: "test.open_global", name: "Open global", prerequisiteActorPermissionIds: [], scope: "global" });
+registerPermission({ id: "test.global", name: "Global", prerequisiteActorPermissionIds: [], scope: "global" });
+registerPermission({ id: "test.other_global", name: "Other global", prerequisiteActorPermissionIds: [], scope: "global" });
+registerPermission({ delegation: undefined, id: "test.unstated_global", name: "Unstated global", prerequisiteActorPermissionIds: [], scope: "global" });
+registerPermission({ delegation: "opt_in", id: "test.open_global", name: "Open global", prerequisiteActorPermissionIds: [], scope: "global" });
 
 const client: OAuthClient = {
   allowedPermissions: null,
@@ -104,14 +105,14 @@ describe("an authorization request", () => {
     expect(await parse({ ...valid, scope: "test.read" }, { ...client, allowedPermissions: ["test.write"] })).toMatchObject({
       error: "invalid_scope",
     });
-    // Not one that is kept to the user's own credentials, even if allowedPermissions names it
+    // Not a global one that isn't open to apps, even if allowedPermissions names it
     expect(await parse({ ...valid, scope: "test.global" }, { ...client, allowedPermissions: ["test.global"] })).toMatchObject({
       error: "invalid_scope",
     });
   });
 
-  test("lets any client request a global permission, unless it's kept to the user's own credentials", async () => {
-    expect(await parse({ ...valid, scope: "test.open_global test.global core.admin" })).toMatchObject({
+  test("lets any client request the global permissions that are open to apps, which none is without saying so", async () => {
+    expect(await parse({ ...valid, scope: "test.open_global test.global test.unstated_global core.admin" })).toMatchObject({
       request: { permissionIds: ["test.open_global"] },
     });
     expect(await parse({ ...valid, scope: "test.global" })).toMatchObject({ error: "invalid_scope" });

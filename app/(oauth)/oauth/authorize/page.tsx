@@ -273,7 +273,7 @@ const AuthorizePage: FunctionComponent = () => {
   return (
     <AuthLayout
       asideContent={
-        <ConnectAppAside appName={appName} connectsTo={consent.connectsTo} globalOnly={!requestsTeamPermissions} />
+        <ConnectAppAside appName={appName} connectsTo={consent.connectsTo} reachesAccount={!requestsTeamPermissions || requestsGlobalPermissions} />
       }
       width="medium"
     >

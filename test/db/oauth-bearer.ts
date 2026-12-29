@@ -21,7 +21,8 @@ registerPermission({ delegation: "all", id: "test.read", name: "Read", prerequis
 registerPermission({ delegation: "all", id: "test.write", name: "Write", prerequisiteActorPermissionIds: [] });
 registerPermission({ id: "test.global", name: "Global", prerequisiteActorPermissionIds: [], scope: "global" });
 registerPermission({ id: "test.global_other", name: "Global other", prerequisiteActorPermissionIds: [], scope: "global" });
-registerPermission({ delegation: "never", id: "test.global_own", name: "Global own", prerequisiteActorPermissionIds: [], scope: "global" });
+registerPermission({ delegation: "opt_in", id: "test.open_global", name: "Open global", prerequisiteActorPermissionIds: [], scope: "global" });
+registerPermission({ delegation: "opt_in", id: "test.open_global_other", name: "Open global other", prerequisiteActorPermissionIds: [], scope: "global" });
 registerPermission({ delegation: "never", id: "test.never", name: "Never", prerequisiteActorPermissionIds: [] });
 // About the team's widgets, which a consent can limit it to
 registerPermission({ delegation: "all", id: "test.widgets", name: "Widgets", prerequisiteActorPermissionIds: [], resourceScopeType: "test.widget" });
@@ -42,7 +43,8 @@ app.get("/me", requireAuth(), ok);
 app.get("/admin", requireAdmin(), ok);
 app.get("/global", requireGlobalPermission("test.global"), ok);
 app.get("/global-other", requireGlobalPermission("test.global_other"), ok);
-app.get("/global-own", requireGlobalPermission("test.global_own"), ok);
+app.get("/open-global", requireGlobalPermission("test.open_global"), ok);
+app.get("/open-global-other", requireGlobalPermission("test.open_global_other"), ok);
 app.get("/team", requireTeamAccess(), ok);
 // A path that names something of a team rather than the team, like a company
 const things: Record<string, string> = { "thing-one": "one", "thing-two": "two" };
@@ -266,20 +268,22 @@ describe("an OAuth access token", () => {
   });
 
   test("from an app that registered itself reaches only the global permissions it was granted, and says which one it lacks", async () => {
-    const { accessToken } = await tokenFor("admin", ["one"], ["test.read", "test.global"]);
-    expect((await call("/global", accessToken)).status).toBe(200);
+    await pool.query("INSERT INTO user_global_permissions (user_id, permission_id) VALUES ('admin', 'test.open_global')");
+    const { accessToken } = await tokenFor("admin", ["one"], ["test.read", "test.open_global"]);
+    expect((await call("/open-global", accessToken)).status).toBe(200);
+    expect((await call("/global", accessToken)).status).toBe(403);
     expect((await call("/admin", accessToken)).status).toBe(403);
     expect((await call("/me", accessToken)).status).toBe(403);
-    const missing = await call("/global-other", accessToken);
+    const missing = await call("/open-global-other", accessToken);
     expect(missing.status).toBe(403);
-    expect(missing.headers.get("WWW-Authenticate")).toContain('error="insufficient_scope", scope="test.global_other"');
+    expect(missing.headers.get("WWW-Authenticate")).toContain('error="insufficient_scope", scope="test.open_global_other"');
 
-    // Also without any global permission yet, except for one no app can ask for
+    // Also without any global permission yet, except for one that isn't open to apps
     const { accessToken: teamOnly } = await tokenFor("admin", ["one"], ["test.read"]);
-    const challenged = await call("/global", teamOnly);
+    const challenged = await call("/open-global", teamOnly);
     expect(challenged.status).toBe(403);
-    expect(challenged.headers.get("WWW-Authenticate")).toContain('scope="test.global"');
-    const refused = await call("/global-own", teamOnly);
+    expect(challenged.headers.get("WWW-Authenticate")).toContain('scope="test.open_global"');
+    const refused = await call("/global", teamOnly);
     expect(refused.status).toBe(403);
     expect(refused.headers.get("WWW-Authenticate")).toBeNull();
   });
