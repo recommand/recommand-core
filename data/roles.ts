@@ -96,13 +96,16 @@ const assertNameIsFree = async (reader: PermissionReader, teamId: string, name: 
   }
 };
 
-/** The team's roles, oldest first, each with the permissions it holds and the members who hold it. */
+/** The order roles are listed in everywhere. Names are unique within a team, whatever their case. */
+export const byRoleName = asc(sql`lower(${teamRoles.name})`);
+
+/** The team's roles by name, each with the permissions it holds and the members who hold it. */
 export const listTeamRoles = async (teamId: string, reader: PermissionReader = db): Promise<TeamRole[]> => {
   const roles = await reader
     .select()
     .from(teamRoles)
     .where(eq(teamRoles.teamId, teamId))
-    .orderBy(asc(teamRoles.createdAt), asc(teamRoles.id));
+    .orderBy(byRoleName);
   if (roles.length === 0) {
     return [];
   }
@@ -263,7 +266,7 @@ export const listMemberRoleIds = async (teamId: string, reader: PermissionReader
     .from(teamMemberRoles)
     .innerJoin(teamRoles, eq(teamRoles.id, teamMemberRoles.roleId))
     .where(eq(teamMemberRoles.teamId, teamId))
-    .orderBy(asc(teamRoles.createdAt), asc(teamRoles.id));
+    .orderBy(byRoleName);
   const byMember = new Map<string, string[]>();
   rows.forEach((row) => byMember.set(row.userId, [...(byMember.get(row.userId) ?? []), row.roleId]));
 

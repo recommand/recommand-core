@@ -2,7 +2,6 @@ import { teamMemberRoles, teamRolePermissions, teamRoles, userPermissions } from
 import { getStartingRoles, getTeamCreationPermissions } from "@core/lib/permissions";
 import type { db } from "@recommand/db";
 import { eq } from "drizzle-orm";
-import { monotonicFactory } from "ulid";
 
 // What sets up a team's roles inside the transaction that creates the team. Nothing here opens a
 // connection of its own, so the code that creates a team can be used without a database module.
@@ -33,15 +32,13 @@ type AddedStartingRole = { id: string; isGivenToCreator: boolean; permissionIds:
  * role is the team's own.
  */
 export const addStartingRoles = async (tx: RoleWriter, teamId: string): Promise<AddedStartingRole[]> => {
-  const nextId = monotonicFactory();
   const taken = new Set(
     (await tx.select({ name: teamRoles.name }).from(teamRoles).where(eq(teamRoles.teamId, teamId))).map((role) => role.name.toLowerCase()),
   );
   const added: AddedStartingRole[] = [];
   for (const role of getStartingRoles().filter((candidate) => !taken.has(candidate.name.toLowerCase()))) {
-    // Ids that sort in the order the roles are registered, which is the order they are listed in
-    const id = `role_${nextId()}`;
-    await tx.insert(teamRoles).values({ description: role.description, id, name: role.name, teamId });
+    const [created] = await tx.insert(teamRoles).values({ description: role.description, name: role.name, teamId }).returning({ id: teamRoles.id });
+    const id = created!.id;
     if (role.permissionIds.length > 0) {
       await tx.insert(teamRolePermissions).values(role.permissionIds.map((permissionId) => ({ permissionId, roleId: id })));
     }

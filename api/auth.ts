@@ -11,8 +11,9 @@ import { Server } from "@recommand/lib/api";
 import { db } from "@recommand/db";
 import { teamMemberRoles, teamRolePermissions, teamRoles, users, userGlobalPermissions, userPermissions } from "@core/db/schema";
 import { getRegisteredPermission } from "@core/lib/permissions";
-import { asc, eq, inArray, isNull, and, sql } from "drizzle-orm";
+import { eq, inArray, isNull, and, sql } from "drizzle-orm";
 import bcrypt from "bcrypt";
+import { byRoleName } from "@core/data/roles";
 import { createTeam, getUserTeams, updateTeam, deleteTeam, resolveTeamLogoUrl } from "@core/data/teams";
 import { isS3Enabled, isTeamLogoEnabled } from "@core/lib/s3";
 import { requireAdmin, requireAuth, requireTeamAccess } from "@core/lib/auth-middleware";
@@ -321,7 +322,7 @@ const me = server.get(
           .from(teamMemberRoles)
           .innerJoin(teamRoles, eq(teamRoles.id, teamMemberRoles.roleId))
           .where(and(eq(teamMemberRoles.userId, user.id), inArray(teamMemberRoles.teamId, teamIds)))
-          .orderBy(asc(teamRoles.createdAt), asc(teamRoles.id));
+          .orderBy(byRoleName);
         held.forEach((role) => {
           teamRoleNames[role.teamId] = [...(teamRoleNames[role.teamId] ?? []), role.name];
         });

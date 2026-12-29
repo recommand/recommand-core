@@ -1,12 +1,12 @@
 import { removeTeamFromGrants } from "@core/data/oauth-grants";
 import { assertTeamKeepsManager } from "@core/data/permissions";
-import { RoleNotFoundError } from "@core/data/roles";
+import { byRoleName, RoleNotFoundError } from "@core/data/roles";
 import { insertMemberRoles } from "@core/data/starting-roles";
 import { apiKeys, principalGlobalPermissions, principalPermissions, teamMemberRoles, teamMembers, teamRoles, userPermissions, users } from "@core/db/schema";
 import { emitBackendEvent, CORE_BACKEND_EVENTS } from "@core/lib/backend-events";
 import { getRegisteredPermission, getTeamJoinPermissions } from "@core/lib/permissions";
 import { db } from "@recommand/db";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 export type TeamMemberWithRoles = MinimalTeamMember & {
   /** How many permissions the member holds directly, next to their roles. Managing the team isn't counted. */
@@ -24,7 +24,7 @@ export async function getTeamMembersWithRoles(teamId: string): Promise<TeamMembe
     .from(teamMemberRoles)
     .innerJoin(teamRoles, eq(teamRoles.id, teamMemberRoles.roleId))
     .where(eq(teamMemberRoles.teamId, teamId))
-    .orderBy(asc(teamRoles.createdAt), asc(teamRoles.id));
+    .orderBy(byRoleName);
   const direct = (
     await db
       .select({ permissionId: userPermissions.permissionId, userId: userPermissions.userId })

@@ -8,8 +8,8 @@ const { memberPermission, registerPermission, registerStartingRole, getRolePermi
 ["documents.read", "documents.send", "documents.delete"].forEach((id) =>
   registerPermission(memberPermission({ delegation: "all", description: id, id: `test.${id}`, name: id, resource: "Documents" })),
 );
-registerStartingRole({ description: "Looks", key: "reader", name: "Reader", permissionIds: ["test.documents.read"], position: 10 });
-registerStartingRole({ description: "Everything", hasEveryPermission: true, isGivenToCreator: true, key: "administrator", name: "Administrator", permissionIds: [], position: 20 });
+registerStartingRole({ description: "Looks", id: "test.reader", name: "Reader", permissionIds: ["test.documents.read"] });
+registerStartingRole({ description: "Everything", id: "test.administrator", isGivenToCreator: true, name: "Administrator", permissionIds: () => getRolePermissions().map((permission) => permission.id) });
 
 const { default: apiKeys } = await import("../../api/api-keys");
 const { default: permissions } = await import("../../api/permissions");
@@ -259,8 +259,8 @@ test("an invite without roles gives what every member got before roles existed",
 test("a new team starts with the starting roles, and its creator with the creator's role and Manage team", async () => {
   const team = await createTeam("owner", { name: "Fresh" });
 
-  const { rows } = await pool.query("SELECT name FROM team_roles WHERE team_id = $1 ORDER BY id", [team.id]);
-  expect(rows.map((row) => row.name)).toEqual(["Reader", "Administrator"]);
+  const { rows } = await pool.query("SELECT name FROM team_roles WHERE team_id = $1 ORDER BY name", [team.id]);
+  expect(rows.map((row) => row.name)).toEqual(["Administrator", "Reader"]);
   const direct = await pool.query("SELECT permission_id FROM user_permissions WHERE team_id = $1", [team.id]);
   expect(direct.rows).toEqual([{ permission_id: "core.team.manage" }]);
   expect((await listMemberTeamPermissionIds("owner", team.id)).toSorted()).toEqual([...everyRolePermission(), "core.team.manage"].toSorted());
@@ -293,3 +293,16 @@ test("more simultaneous role changes than the database has connections all finis
   expect([...given, ...changed].map((response) => response.status)).toEqual(Array.from({ length: 40 }, () => 200));
   expect(await listMemberTeamPermissionIds("member-19", "one")).toEqual(["test.documents.send"]);
 }, 15_000);
+
+test("roles are listed by name, whatever their case and the order they were made in", async () => {
+  const roles = [await createRole("sales", []), await createRole("Warehouse", []), await createRole("Accounting", [])];
+  await setRoles("other", roles);
+  const headers = await cookie("owner");
+  const list = async (path: string) => (await send("GET", path, "owner", undefined, headers)).json();
+
+  const expected = ["Accounting", "sales", "Warehouse"];
+  const names = (listed: { name: string }[]) => listed.map((role) => role.name);
+  expect(names(((await list("/auth/teams/one/roles")) as { roles: { name: string }[] }).roles)).toEqual(expected);
+  const { members } = (await list("/auth/teams/one/members")) as { members: { roles: { name: string }[]; userId: string }[] };
+  expect(names(members.find((member) => member.userId === "other")!.roles)).toEqual(expected);
+});

@@ -18,7 +18,7 @@ const _listRoles = server.get(
   requireTeamAccess(),
   requirePermission("core.team.manage"),
   describeRoute({
-    description: "List the team's roles, oldest first, with the permissions each holds and the members who hold it.",
+    description: "List the team's roles by name, with the permissions each holds and the members who hold it.",
     hide: true,
     operationId: "listTeamRoles",
     responses: {

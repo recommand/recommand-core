@@ -304,40 +304,33 @@ export const getRolePermissions = (): Permission[] =>
  */
 export type StartingRole = {
   description: string;
-  /** Holds every permission a role can hold, as registered when the team gets the role. */
-  hasEveryPermission?: boolean;
+  /** Identifies the definition in code, so the name teams see can change without anything else changing. */
+  id: string;
   /** The role the team's creator gets. What it doesn't cover of the creator's permissions is granted to them directly. */
   isGivenToCreator?: boolean;
-  /** Names the role among the starting roles, so another package can add its permissions to it. */
-  key: string;
   name: string;
-  permissionIds: string[];
-  /** Where the role comes in the team's list of roles, lowest first, whichever package loads first. */
-  position: number;
+  /**
+   * What the role holds when a team gets it. A function is called at that moment, so it can choose
+   * from every registered permission, also those of packages that load after the one with the role.
+   */
+  permissionIds: string[] | (() => string[]);
 };
 
 const startingRoles: Record<string, StartingRole> = {};
-const startingRoleAdditions: Record<string, string[]> = {};
 
 export function registerStartingRole(role: StartingRole) {
-  startingRoles[role.key] = role;
-}
-
-/** Adds permissions to a starting role another package registers, whichever of the two loads first. */
-export function addStartingRolePermissions(key: string, permissionIds: string[]) {
-  startingRoleAdditions[key] = [...(startingRoleAdditions[key] ?? []), ...permissionIds];
+  startingRoles[role.id] = role;
 }
 
 /** The starting roles with the permissions they hold now, left without any that a role can't hold. */
-export const getStartingRoles = (): StartingRole[] => {
+export const getStartingRoles = (): (Omit<StartingRole, "permissionIds"> & { permissionIds: string[] })[] => {
   const allowed = new Set(getRolePermissions().map((permission) => permission.id));
 
-  return Object.values(startingRoles).toSorted((a, b) => a.position - b.position).map((role) => ({
-    ...role,
-    permissionIds: role.hasEveryPermission
-      ? [...allowed]
-      : [...new Set([...role.permissionIds, ...(startingRoleAdditions[role.key] ?? [])])].filter((id) => allowed.has(id)),
-  }));
+  return Object.values(startingRoles).map((role) => {
+    const permissionIds = typeof role.permissionIds === "function" ? role.permissionIds() : role.permissionIds;
+
+    return { ...role, permissionIds: [...new Set(permissionIds)].filter((id) => allowed.has(id)) };
+  });
 };
 
 registerPermission({
