@@ -54,7 +54,7 @@ describe("requirePermission", () => {
       "The credential lacks the `pets.read` permission, holds it for some pets only and this request needs more than those, or the team can't use this operation."
     );
     expect((await generateNotesDocument()).paths["/notes"]?.get?.responses?.[403]?.description).toBe(
-      "The credential lacks the `notes.read` permission, or the team can't use this operation."
+      "The team requires two-factor authentication, which the user hasn't set up, or the team isn't part of the OAuth access token's grant.\n\nThe credential lacks the `notes.read` permission, or the team can't use this operation."
     );
   });
 });
