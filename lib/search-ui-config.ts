@@ -29,6 +29,21 @@ export type SearchGroup = {
   more?: { label: string; href: string };
 };
 
+/** Something to do with what was found or typed, such as sending a document as the company found. */
+export type SearchAction = {
+  /** Unique among all actions and naming what it acts on, such as `send:c_01J…`. */
+  key: string;
+  label: string;
+  icon: ComponentType<{ className?: string }>;
+  href: string;
+};
+
+export type SearchActionGroup = {
+  id: string;
+  heading: string;
+  actions: SearchAction[];
+};
+
 export type SearchContext = {
   teamId: string;
   /** The scope the user narrowed the search to, or null for all. */
@@ -47,6 +62,11 @@ export type SearchUIConfig = {
   scopes: { id: string; label: string; icon: ComponentType<{ className?: string }> }[];
   search: (query: string, context: SearchContext) => Promise<SearchGroup[]>;
   renderResult: (result: SearchResult) => ReactNode;
+  /**
+   * What the user can do with a finished search, listed under its results. Only
+   * shown when all scopes are searched, and not kept in the history.
+   */
+  actions?: (query: string, groups: SearchGroup[]) => SearchActionGroup[];
   /**
    * The history's results as they are now, leaving out those that no longer
    * exist or can no longer be opened. Without it the history is shown as it

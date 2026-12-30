@@ -8,6 +8,7 @@ import { useActiveTeam, useUser } from '@core/hooks/user';
 import { readSearchHistory, rememberSearchResult, writeSearchHistory } from '@core/lib/search-history';
 import {
   SEARCH_UI_CONFIG,
+  type SearchActionGroup,
   type SearchGroup,
   type SearchResult,
   type SearchUIConfig,
@@ -87,8 +88,8 @@ export function TopBarSearch() {
 
 type SearchState =
   | { status: 'idle' }
-  | { status: 'loading'; groups: SearchGroup[] | null }
-  | { status: 'done'; groups: SearchGroup[] }
+  | { status: 'loading'; groups: SearchGroup[] | null; actionGroups: SearchActionGroup[] }
+  | { status: 'done'; groups: SearchGroup[]; actionGroups: SearchActionGroup[] }
   | { status: 'error' };
 
 function SearchPanel({
@@ -126,18 +127,23 @@ function SearchPanel({
     return () => controller.abort();
   }, [refreshRecent, userId, teamId]);
 
-  const { search } = config;
+  const { search, actions } = config;
   useEffect(() => {
     if (!trimmed) {
       setState({ status: 'idle' });
       return;
     }
     const controller = new AbortController();
-    setState((previous) => ({ status: 'loading', groups: previous.status === 'done' ? previous.groups : null }));
+    setState((previous) => ({
+      status: 'loading',
+      groups: previous.status === 'done' ? previous.groups : null,
+      actionGroups: previous.status === 'done' ? previous.actionGroups : [],
+    }));
     const timeout = window.setTimeout(() => {
       search(trimmed, { teamId, scope, signal: controller.signal })
         .then((groups) => {
-          if (!controller.signal.aborted) setState({ status: 'done', groups });
+          if (controller.signal.aborted) return;
+          setState({ status: 'done', groups, actionGroups: scope === null ? (actions?.(trimmed, groups) ?? []) : [] });
         })
         .catch((error) => {
           if (controller.signal.aborted) return;
@@ -149,11 +155,17 @@ function SearchPanel({
       controller.abort();
       window.clearTimeout(timeout);
     };
-  }, [search, trimmed, scope, teamId]);
+  }, [search, actions, trimmed, scope, teamId]);
 
   const groups = useMemo(() => {
     const found = state.status === 'done' || state.status === 'loading' ? (state.groups ?? []) : [];
     return found.filter((group) => group.results.length > 0 && (scope === null || group.scope === scope));
+  }, [state, scope]);
+  // The actions belong to the search they came with, so they are never those of
+  // a newer query that is still being searched.
+  const actionGroups = useMemo(() => {
+    const found = state.status === 'done' || state.status === 'loading' ? state.actionGroups : [];
+    return scope === null ? found.filter((group) => group.actions.length > 0) : [];
   }, [state, scope]);
   const recentInScope = useMemo(
     () => recent.filter((result) => scope === null || result.scope === scope),
@@ -186,12 +198,15 @@ function SearchPanel({
   const rowValues = useMemo(
     () =>
       showsResults
-        ? groups.flatMap((group) => [
-            ...group.results.map((result) => result.key),
-            ...(group.more ? [`more:${group.scope}`] : []),
-          ])
+        ? [
+            ...groups.flatMap((group) => [
+              ...group.results.map((result) => result.key),
+              ...(group.more ? [`more:${group.scope}`] : []),
+            ]),
+            ...actionGroups.flatMap((group) => group.actions.map((action) => `action:${action.key}`)),
+          ]
         : recentInScope.map((result) => result.key),
-    [showsResults, groups, recentInScope],
+    [showsResults, groups, actionGroups, recentInScope],
   );
   const [highlighted, setHighlighted] = useState('');
   useEffect(() => {
@@ -266,7 +281,19 @@ function SearchPanel({
                 )}
               </ResultGroup>
             ))}
-            {groups.length === 0 && (
+            {actionGroups.map((group) => (
+              <ResultGroup key={`actions:${group.id}`} heading={group.heading}>
+                {group.actions.map((action) => (
+                  <ResultItem key={action.key} value={`action:${action.key}`} onSelect={() => open(action.href)}>
+                    <span className="flex min-w-0 items-center gap-3">
+                      <action.icon className="size-4 shrink-0 text-muted-foreground" />
+                      <span className="truncate">{action.label}</span>
+                    </span>
+                  </ResultItem>
+                ))}
+              </ResultGroup>
+            ))}
+            {groups.length === 0 && actionGroups.length === 0 && (
               <p className="px-5 py-8 text-center text-sm text-muted-foreground">
                 {state.status === 'error'
                   ? t`Search is not available right now. Try again in a moment.`
