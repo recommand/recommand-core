@@ -43,3 +43,25 @@ describe("requirePermission", () => {
     });
   });
 });
+
+describe("POST /auth/login", () => {
+  it("documents the second factor a user with two-factor authentication is asked for", async () => {
+    const { default: auth } = await import("../api/auth");
+    const document = await generateSpecs(auth, { includeHiddenRoutes: true });
+    const responses = document.paths["/auth/login"]?.post?.responses;
+
+    expect(responses).toMatchObject({
+      401: { content: { "application/json": { schema: { $ref: "#/components/schemas/LoginSecondFactorErrorResponse" } } } },
+      429: { description: "Too many attempts for this account or from this address" },
+    });
+    expect(document.components?.schemas?.LoginSecondFactorErrorResponse).toMatchObject({
+      properties: {
+        code: { const: "second_factor_required" },
+        twoFactor: { $ref: "#/components/schemas/LoginSecondFactorStep" },
+      },
+    });
+    expect(document.components?.schemas?.LoginSecondFactorStep).toMatchObject({
+      properties: { challenge: { type: "string" }, methods: { type: "array" }, passkeyOptions: {} },
+    });
+  });
+});
