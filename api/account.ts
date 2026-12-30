@@ -4,7 +4,7 @@ import { z } from "zod";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { Server } from "@recommand/lib/api";
 import { db } from "@recommand/db";
-import { removePassword, startLoginChange } from "@core/data/two-factor";
+import { hasTwoFactor, removePassword, startLoginChange } from "@core/data/two-factor";
 import { users } from "@core/db/schema";
 import { and, eq, isNull } from "drizzle-orm";
 import bcrypt from "bcrypt";
@@ -157,6 +157,7 @@ const _changePassword = server.put(
         objectId: userId,
         metadata: { changedFields: ["passwordHash"] },
       });
+      await sendTwoFactorChangedEmail(userId, "password_changed");
 
       return c.json(actionSuccess());
     } catch (e) {
@@ -192,7 +193,7 @@ const _setPassword = server.post(
     try {
       const userId = c.get("user").id;
       const passwordHash = await bcrypt.hash(c.req.valid("json").newPassword, 10);
-      const isSet = await db.transaction(async (tx) => {
+      const { couldLogIn, isSet } = await db.transaction(async (tx) => {
         await startLoginChange(userId, getCurrentSession(c)?.id ?? null, tx);
         const updated = await tx
           .update(users)
@@ -203,7 +204,7 @@ const _setPassword = server.post(
           await revokeUserSessions(userId, { except: getCurrentSession(c)?.id, executor: tx });
         }
 
-        return updated.length > 0;
+        return { couldLogIn: await hasTwoFactor(userId, tx), isSet: updated.length > 0 };
       });
       if (!isSet) {
         return c.json(actionFailure(t`You already have a password. Change it instead.`), 409);
@@ -216,6 +217,10 @@ const _setPassword = server.post(
         objectId: userId,
         metadata: { changedFields: ["passwordHash"], reason: "password_set" },
       });
+      // A new account choosing how to log in had no way in before, so there's nobody to warn yet
+      if (couldLogIn) {
+        await sendTwoFactorChangedEmail(userId, "password_set");
+      }
 
       return c.json(actionSuccess());
     } catch (e) {
