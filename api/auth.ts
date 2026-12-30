@@ -30,7 +30,7 @@ import { createServerT, resolveSupportedLanguage, toSupportedLanguage } from "@c
 import { audit, hashAuditIdentifier } from "@core/lib/audit";
 import { isPublicSignupEnabled } from "@core/lib/signup";
 import { limitPasswordAttempts } from "@core/lib/password-attempts";
-import { rateLimit } from "@core/lib/rate-limit";
+import { type RateLimit, rateLimit } from "@core/lib/rate-limit";
 import type { Context } from "hono";
 
 const server = new Server();
@@ -39,6 +39,63 @@ const server = new Server();
 function generateSecureToken(): string {
   return randomBytes(32).toString("hex"); // 64 character hex string
 }
+
+// One email a minute to the address in the request, whether or not it has an account, so nobody can flood an inbox
+const oncePerMinutePerEmail = (name: string): RateLimit[] => [
+  {
+    key: (c) => (c.req.valid as (target: "json") => { email: string })("json").email.toLowerCase().trim(),
+    limit: 1,
+    name,
+    windowMs: 60 * 1_000,
+  },
+];
+
+// Awaited, so signing up takes about as long for a free and a taken address. A refused email doesn't fail the
+// signup: the mail service can refuse one address and not another, such as after a bounce, and the user can
+// ask for the email again.
+const sendSignupEmail = async (email: Parameters<typeof sendEmail>[0]) => {
+  try {
+    await sendEmail(email);
+  } catch (e) {
+    console.error("Failed to send the signup email", e);
+  }
+};
+
+// Tells the owner of an email address that someone tried to sign up with it. The answer to the signup doesn't
+// say the address is taken, since that would let anyone find out who has an account.
+const sendAccountExistsEmail = async (c: Context, email: string) => {
+  const normalizedEmail = email.toLowerCase().trim();
+  const [user] = await db
+    .select({ id: users.id, language: users.language })
+    .from(users)
+    .where(eq(users.email, normalizedEmail));
+  if (!user) {
+    return;
+  }
+  await audit(c, {
+    action: "create",
+    subsystem: "core.auth",
+    outcome: "denied",
+    objectType: "core.user",
+    objectId: user.id,
+    reasonCode: "email_taken",
+    metadata: { emailHash: hashAuditIdentifier(email) },
+  });
+
+  // In the owner's language, since someone else may have filled in the form
+  const accountExistsEmail = await getEmailTemplate("account-exists");
+  const emailProps = {
+    firstName: null,
+    loginUrl: `${process.env.BASE_URL}/login`,
+    resetPasswordUrl: `${process.env.BASE_URL}/reset-password`,
+    t: await createServerT(user.language),
+  };
+  await sendSignupEmail({
+    to: normalizedEmail,
+    subject: accountExistsEmail.subject(emailProps),
+    email: accountExistsEmail.render(emailProps),
+  });
+};
 
 const login = server.post(
   "/auth/login",
@@ -161,6 +218,7 @@ const signup = server.post(
     // confirmed. One sent along, such as by a page from before this, is ignored.
     z.object({ email: z.string().email() })
   ),
+  rateLimit(oncePerMinutePerEmail("auth.signup.email"), (c) => actionFailure(c.get("t")`Wait a minute before signing up with this email address again.`)),
   async (c) => {
     const t = c.get("t");
     if (!isPublicSignupEnabled()) {
@@ -177,6 +235,10 @@ const signup = server.post(
       // it would leave the account stuck on an option the picker cannot show.
       const language = await resolveSupportedLanguage(c.get("language"));
       const user = await createUser({ email: data.email, language });
+      if (!user) {
+        await sendAccountExistsEmail(c, data.email);
+        return c.json(actionSuccess({ message: t`Please check your email to continue.` }));
+      }
       await audit(c, {
         action: "create",
         subsystem: "core.auth",
@@ -209,25 +271,15 @@ const signup = server.post(
       const confirmationUrl = `${process.env.BASE_URL}/email-confirmation/${verificationToken}`;
       const signupEmail = await getEmailTemplate("signup-confirmation");
       const emailProps = { firstName: null, confirmationUrl, t };
-      await sendEmail({
+      await sendSignupEmail({
         to: data.email,
         subject: signupEmail.subject(emailProps),
         email: signupEmail.render(emailProps),
       });
 
-      return c.json(
-        actionSuccess({
-          message:
-            t`Account created successfully. Please check your email to confirm your account.`,
-        })
-      );
+      return c.json(actionSuccess({ message: t`Please check your email to continue.` }));
     } catch (e) {
       console.error(e);
-
-      if (e instanceof Error && e.message === "User already exists") {
-        return c.json(actionFailure(t`User already exists`), 409);
-      }
-
       return c.json(actionFailure(t`Internal server error`), 500);
     }
   }
@@ -502,11 +554,13 @@ const requestPasswordReset = server.post(
       const resetLink = `${process.env.BASE_URL}/reset-password/${resetToken}`;
       const passwordResetEmail = await getEmailTemplate("password-reset-email");
       const resetEmailProps = { firstName: null, resetPasswordLink: resetLink, t: emailT };
-      await sendEmail({
+      // Not awaited: an address without an account doesn't wait on the mail service either, and that wait
+      // would be the clearest difference in response time
+      sendEmail({
         to: normalizedEmail,
         subject: passwordResetEmail.subject(resetEmailProps),
         email: passwordResetEmail.render(resetEmailProps),
-      });
+      }).catch((e) => console.error("Failed to send the password reset email", e));
 
       return c.json(actionSuccess());
     } catch (e) {
@@ -615,15 +669,6 @@ const confirmEmail = server.post(
   }
 );
 
-const resendConfirmationLimits = [
-  {
-    key: (c: Context) => (c.req.valid as (target: "json") => { email: string })("json").email.toLowerCase().trim(),
-    limit: 1,
-    name: "auth.resend_confirmation.email",
-    windowMs: 60 * 1_000,
-  },
-];
-
 const resendConfirmationEmail = server.post(
   "/auth/resend-confirmation",
   describeRoute({ hide: true, security: [] }),
@@ -634,7 +679,7 @@ const resendConfirmationEmail = server.post(
       email: z.string().email(),
     })
   ),
-  rateLimit(resendConfirmationLimits, (c) => actionFailure(c.get("t")`Wait a minute before requesting another confirmation email.`)),
+  rateLimit(oncePerMinutePerEmail("auth.resend_confirmation.email"), (c) => actionFailure(c.get("t")`Wait a minute before requesting another confirmation email.`)),
   async (c) => {
     const t = c.get("t");
     try {
@@ -653,18 +698,14 @@ const resendConfirmationEmail = server.post(
         .where(eq(users.email, normalizedEmail));
 
       const user = matchingUsers[0];
-      if (!user) {
-        // Don't reveal if user exists or not
+      if (!user || user.emailVerified) {
+        // Don't reveal whether the user exists, nor that their address is verified
         return c.json(
           actionSuccess({
             message:
               t`If an account with that email exists and is not verified, a confirmation email has been sent.`,
           })
         );
-      }
-
-      if (user.emailVerified) {
-        return c.json(actionFailure(t`Email is already verified`), 400);
       }
 
       // Generate new verification token
@@ -684,11 +725,12 @@ const resendConfirmationEmail = server.post(
       const confirmationUrl = `${process.env.BASE_URL}/email-confirmation/${verificationToken}`;
       const signupEmail = await getEmailTemplate("signup-confirmation");
       const emailProps = { firstName: null, confirmationUrl, t: emailT };
-      await sendEmail({
+      // Not awaited, as for a password reset
+      sendEmail({
         to: normalizedEmail,
         subject: signupEmail.subject(emailProps),
         email: signupEmail.render(emailProps),
-      });
+      }).catch((e) => console.error("Failed to send the confirmation email", e));
 
       return c.json(
         actionSuccess({
