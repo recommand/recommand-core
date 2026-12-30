@@ -210,6 +210,8 @@ function SearchPanel({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-5 py-3.5">
         <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
         <CommandPrimitive.Input
+          // The dialog only moves focus when it mounts, not when it is opened again while it closes.
+          autoFocus
           value={query}
           onValueChange={setQuery}
           placeholder={config.placeholder}
