@@ -14,7 +14,7 @@ import { verifySession } from "../session";
 import { audit } from "@core/lib/audit";
 import { presentsBearerToken, setBearerChallenge } from "@core/lib/oauth/bearer";
 import type { ResourceScope, ScopedResource } from "@core/lib/permissions";
-import { credentialResourceScopes, getDelegablePermission, resourceScopeCovers } from "@core/lib/permissions";
+import { ALL_RESOURCE_SCOPE, credentialResourceScopes, getDelegablePermission, resourceScopeCovers } from "@core/lib/permissions";
 import { hasRequestGlobalPermission } from "@core/lib/permissions/request-global-permission";
 
 /**
@@ -94,7 +94,13 @@ export const listRequestTeams = async <E extends AuthenticatedUserContext>(c: Co
  * Without `resource`, only a credential that holds the permission
  * for the whole team passes, so a route that was never taught about resource scopes can't leak past one.
  */
-export type RequirePermissionOptions =
+export type RequirePermissionOptions = {
+  /**
+   * A permission that lets the request through as well when it is held for the whole team, for one
+   * that can't be used without what this route gives. A refusal still names the route's own permission.
+   */
+  includedIn?: string;
+} & (
   | {
       /**
        * Lets the request pass whatever the credential reaches, for a route that narrows what it returns
@@ -115,7 +121,8 @@ export type RequirePermissionOptions =
        * the permission for the whole team, and is refused with `outside_resource_scope`.
        */
       resource: (c: Context) => Promise<ScopedResource | null | undefined> | ScopedResource | null | undefined;
-    };
+    }
+);
 
 /**
  * Lets the request through when its user, or the API key or OAuth grant it authenticated with, holds the team permission
@@ -151,7 +158,10 @@ export function requirePermission(permissionId: string, options: RequirePermissi
       return c.json(actionFailure("Unauthorized"), 401);
     }
 
-    const resourceScope = await getRequestResourceScope(c, permissionId);
+    let resourceScope = await getRequestResourceScope(c, permissionId);
+    if (options.includedIn && resourceScope?.access !== "all" && (await hasRequestPermission(c, options.includedIn))) {
+      resourceScope = ALL_RESOURCE_SCOPE;
+    }
     if (!resourceScope) {
       await audit(c, {
         action: "authorize",
@@ -195,14 +205,21 @@ export function requirePermission(permissionId: string, options: RequirePermissi
 
     await next();
   });
+  const accepted = options.includedIn ? [permissionId, options.includedIn] : [permissionId];
   const documentation = describeRoute({
-    responses: describeErrorResponse(403, `The credential lacks the \`${permissionId}\` permission, or the team can't use this operation.`, insufficientPermissionBody),
+    responses: describeErrorResponse(
+      403,
+      options.includedIn
+        ? `The credential lacks both the \`${permissionId}\` permission and \`${options.includedIn}\`, which includes it, or the team can't use this operation.`
+        : `The credential lacks the \`${permissionId}\` permission, or the team can't use this operation.`,
+      insufficientPermissionBody
+    ),
     // OpenAPI 3.1 lets a requirement on any scheme list the roles it needs, so an API
     // key, Basic or JWT, documents the permission the route checks. A getter, since a
     // package can register its permissions after the routes that check them, so
     // whether an app can be granted one is only known once the document is generated
     get security(): Record<string, string[]>[] {
-      return [{ httpBasic: [permissionId] }, { jwt: [permissionId] }, ...(getDelegablePermission(permissionId) ? [{ oauth2: [permissionId] }] : [])];
+      return accepted.flatMap((id): Record<string, string[]>[] => [{ httpBasic: [id] }, { jwt: [id] }, ...(getDelegablePermission(id) ? [{ oauth2: [id] }] : [])]);
     },
   });
 

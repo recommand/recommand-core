@@ -32,7 +32,8 @@ function generateSecureToken(): string {
 const _getTeamMembers = server.get(
   "/auth/teams/:teamId/members",
   requireTeamAccess(),
-  requirePermission("core.members.read"),
+  // Whoever manages the team changes what its members can do, so they see who those are
+  requirePermission("core.members.read", { includedIn: "core.team.manage" }),
   withTranslation(),
   zodValidator(
     "param",
