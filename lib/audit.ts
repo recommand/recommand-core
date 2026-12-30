@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { Context } from "@recommand/lib/api";
 import { auditEvents } from "@core/db/schema";
 import { getClientIp } from "@core/lib/client-ip";
+import { getRequestId } from "@recommand/lib/request-id";
 import { db } from "@recommand/db";
 
 export type AuditOutcome = "allowed" | "denied" | "failed";
@@ -113,9 +114,9 @@ export async function audit(c: Context, event: AuditEventInput): Promise<void> {
       teamId,
       requestId:
         event.requestId ??
+        // The ID returned in `Recommand-Request-Id`; never one the client sent
+        getRequestId(c) ??
         c.req.header("cf-ray") ??
-        c.req.header("x-request-id") ??
-        c.req.header("x-correlation-id") ??
         null,
       metadata: {
         method: c.req.method,

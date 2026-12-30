@@ -1,6 +1,7 @@
 import { Button } from '@core/components/ui/button';
 import { Input } from '@core/components/ui/input';
 import { useTranslation } from '@core/hooks/use-translation';
+import { cn } from '@core/lib/utils';
 import type { Table } from '@tanstack/react-table';
 import { X } from 'lucide-react';
 import React from 'react';
@@ -41,6 +42,13 @@ interface DataTableToolbarProps<TData> {
    * table's.
    */
   isFiltered?: boolean;
+  /**
+   * Whether the filters wrap onto more lines when they do not fit. Without
+   * wrapping they stay on one line and scroll sideways, so the table below
+   * keeps its place when the space around it changes, such as when a side
+   * panel opens.
+   */
+  wrap?: boolean;
   onReset?: () => void;
 }
 
@@ -52,6 +60,7 @@ export function DataTableToolbar<TData>({
   searchPlaceholder,
   filterColumns,
   isFiltered: isFilteredByPage = false,
+  wrap = true,
   onReset,
 }: DataTableToolbarProps<TData>) {
   const { t } = useTranslation();
@@ -70,7 +79,12 @@ export function DataTableToolbar<TData>({
 
   return (
     <div className="flex items-start justify-between gap-2">
-      <div className="flex flex-1 flex-wrap items-center gap-2">
+      <div
+        className={cn(
+          'flex flex-1 items-center gap-2',
+          wrap ? 'flex-wrap' : 'min-w-0 -m-1 overflow-x-auto p-1 [scrollbar-width:none]',
+        )}
+      >
         {searchColumn && !enableGlobalSearch && (
           <Input
             data-table-search=""
