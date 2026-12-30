@@ -745,6 +745,17 @@ describe("API-key resource scopes", () => {
     expect((await put(other.id, { permissionIds: ["test.scoped"], resourceScopes: [allThings] }, credentials(actor))).status).toBe(403);
     expect((await put(other.id, { permissionIds: ["test.scoped"], resourceScopes: [things("thing_a")] }, credentials(actor))).status).toBe(200);
   });
+  test("a limited key sees the limits of the user's other keys only for the resources it reaches", async () => {
+    const actor = await limitedTo("thing_a");
+    const both = await limitedTo("thing_a", "thing_b");
+    const other = await limitedTo("thing_b");
+    const listed = async (headers: Record<string, string>) =>
+      Object.fromEntries((await get("/one/api-keys", headers)).body.apiKeys.map((key: any) => [key.id, key.resourceScopes]));
+
+    expect(await listed(credentials(actor))).toEqual({ [actor.id]: [things("thing_a")], [both.id]: [things("thing_a")], [other.id]: [things()] });
+    // The user sees every limit as it is
+    expect(await listed(await cookie())).toEqual({ [actor.id]: [things("thing_a")], [both.id]: [things("thing_a", "thing_b")], [other.id]: [things("thing_b")] });
+  });
   test("deleting a key removes the resources its grants listed", async () => {
     const key = await limitedTo("thing_a");
     await app.request(`/one/api-keys/${key.id}`, { headers: await cookie(), method: "DELETE" });
