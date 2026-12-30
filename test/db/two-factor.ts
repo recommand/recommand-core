@@ -27,6 +27,8 @@ const { AUTH_CHALLENGE_LIFETIMES } = await import("../../data/auth-challenges");
 const { reencryptTotpSecrets } = await import("../../data/totp-authenticators");
 const { resetTwoFactor } = await import("../../data/two-factor");
 const { requireTeamAccess } = await import("../../lib/auth-middleware");
+const { sign } = await import("../../lib/jwt");
+const { CLIENT_ASSERTION_KEY_NAME } = await import("../../lib/oauth/client-assertion-key");
 const { totpCode, totpStep } = await import("../../lib/totp");
 
 const app = new Hono<AuthenticatedUserContext>();
@@ -729,6 +731,57 @@ describe("a team that requires two-factor authentication", () => {
 
     await addTotp(cookie);
     expect((await request("GET", "/one/data", { cookie })).status).toBe(200);
+  });
+
+  test("can only be changed by a browser session, not by a key that may manage the team", async () => {
+    await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('other', 'one', 'core.team.manage')");
+    const expiresAt = new Date(Date.now() + 600_000);
+    await pool.query(
+      `INSERT INTO api_keys (id, name, user_id, team_id, type, secret_hash, expires_at) VALUES
+        ('key_basic', 'Key', 'member', 'one', 'basic', $1, NULL),
+        ('key_assertion', $2, 'member', 'one', 'jwt', '', $3)`,
+      [await bcrypt.hash("secret", 4), CLIENT_ASSERTION_KEY_NAME, expiresAt]
+    );
+    await pool.query(`INSERT INTO principal_permissions (principal_type, principal_id, team_id, permission_id) VALUES
+      ('api_key', 'key_basic', 'one', 'core.team.manage'), ('api_key', 'key_assertion', 'one', 'core.team.manage')`);
+    const keys = [
+      { Authorization: `Basic ${btoa("key_basic:secret")}` },
+      { Authorization: `Bearer ${await sign({ jti: "key_assertion", sub: "member", teamId: "one" }, expiresAt)}` },
+    ];
+    const update = async (headers: Record<string, string>, body: unknown) =>
+      (await app.request("/auth/teams/one", { body: JSON.stringify(body), headers: { ...headers, "Content-Type": "application/json" }, method: "PUT" })).status;
+    const isRequired = async () => (await pool.query("SELECT require_two_factor FROM teams WHERE id = 'one'")).rows[0].require_two_factor;
+
+    for (const headers of keys) {
+      expect(await update(headers, { requireTwoFactor: true })).toBe(403);
+      // The keys may manage the team otherwise
+      expect(await update(headers, { name: "One", requireTwoFactor: false })).toBe(200);
+    }
+    expect(await isRequired()).toBe(false);
+
+    const cookie = await signIn();
+    await addTotp(cookie);
+    expect((await requireIt(cookie)).status).toBe(200);
+    for (const headers of keys) {
+      expect(await update(headers, { requireTwoFactor: false })).toBe(403);
+      expect(await update(headers, { requireTwoFactor: true })).toBe(200);
+    }
+    expect(await isRequired()).toBe(true);
+  });
+
+  test("tells its managers when it's turned off", async () => {
+    await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('other', 'one', 'core.team.manage')");
+    const cookie = await signIn();
+    await addTotp(cookie);
+    emails.length = 0;
+    expect((await requireIt(cookie)).status).toBe(200);
+    expect(emails).toEqual([]);
+
+    expect((await requireIt(cookie, false)).status).toBe(200);
+    expect(emails.map(({ subject, to }) => [to, subject]).toSorted()).toEqual([
+      ["member@example.com", "Two-factor authentication is no longer required"],
+      ["other@example.com", "Two-factor authentication is no longer required"],
+    ]);
   });
 
   test("shows only who manages it which members have it", async () => {
