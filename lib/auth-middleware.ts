@@ -325,23 +325,25 @@ export const checkTeamAccess = async (c: Context, teamId: string): Promise<TeamA
 };
 
 /**
- * The teams a credential bound to teams reaches, as `checkTeamAccess` decides:
- * the teams of an OAuth grant, or the team of an API key or integration token.
- * Empty for a session that reaches teams through its user's memberships.
+ * The teams of a credential bound to teams, each with whether it may act there, as
+ * `checkTeamAccess` decides: the teams of an OAuth grant, or the team of an API key
+ * or integration token. Empty for a session that reaches teams through its user's
+ * memberships.
  */
-export const listReachableTeamIds = async (c: Context): Promise<string[]> => {
+export const listCredentialTeamAccess = async (c: Context): Promise<{ access: TeamAccess; teamId: string }[]> => {
   const grant: RequestGrant | null = c.get("grant") ?? null;
   if (grant) {
-    const teamIds = [...grant.permissionGrantsByTeam.keys()];
-    const access = await Promise.all(teamIds.map((teamId) => checkTeamAccess(c, teamId)));
-
-    return teamIds.filter((_, index) => access[index]!.allowed);
+    return Promise.all([...grant.permissionGrantsByTeam.keys()].map(async (teamId) => ({ access: await checkTeamAccess(c, teamId), teamId })));
   }
 
   const credentialTeamId: string | null = c.get("teamId");
 
-  return credentialTeamId ? [credentialTeamId] : [];
+  return credentialTeamId ? [{ access: { allowed: true }, teamId: credentialTeamId }] : [];
 };
+
+/** The teams a credential bound to teams reaches, as `listCredentialTeamAccess` decides. */
+export const listReachableTeamIds = async (c: Context): Promise<string[]> =>
+  (await listCredentialTeamAccess(c)).filter(({ access }) => access.allowed).map(({ teamId }) => teamId);
 
 export function requireTeamAccess(options: TeamAccessOptions = {}) {
   const middleware = createMiddleware<AuthenticatedUserContext & AuthenticatedTeamContext>(
