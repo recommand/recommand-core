@@ -170,7 +170,7 @@ export function EditTeamDialog({
       <FormField
         label={t`Notification language`}
         htmlFor="edit-team-language"
-        help={t`Used for emails to addresses configured on this team, such as billing and document notifications. Emails addressed to a team member use their own language instead.`}
+        help={t`The team's default language, used for emails to addresses configured on this team and for other content when no language is chosen. Emails addressed to a team member use their own language instead.`}
       >
         <Select value={teamLanguage} onValueChange={setTeamLanguage}>
           <SelectTrigger
