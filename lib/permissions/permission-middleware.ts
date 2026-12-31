@@ -123,75 +123,66 @@ export type RequirePermissionOptions =
 /**
  * Lets the request through when its user, or the API key or OAuth grant it authenticated with, holds the team permission
  * for what the request acts on, and sets `c.var.resourceScope` to the resources it reaches with it.
+ * Of several permissions, any one will do. List the narrowest first: an OAuth client that holds none is told to ask
+ * for the first one it can be granted.
  * The operation's OpenAPI description gains the 403, which names the permission, and `notFoundResponse`, and lists the permission on
  * its `httpBasic` and `jwt` security requirements, and on `oauth2` when an app can be granted it. A route that sets
  * its own `security` must do so before this middleware, since a later description replaces it.
  */
-export function requirePermission(permissionId: string, options: RequirePermissionOptions = {}) {
+export function requirePermission(permission: string | readonly [string, ...string[]], options: RequirePermissionOptions = {}) {
+  const permissionIds = typeof permission === "string" ? ([permission] as const) : permission;
+  // A denial is filed under the first permission, and says which others would have done
+  const denied = {
+    action: "authorize",
+    subsystem: "core.permissions",
+    outcome: "denied",
+    objectType: "core.permission",
+    objectId: permissionIds[0],
+    ...(permissionIds.length > 1 ? { metadata: { anyOf: [...permissionIds] } } : {}),
+  } as const;
   const middleware = createMiddleware<AuthenticatedUserContext>(async (c, next) => {
     const user = c.var.user;
     if (!user) {
-      await audit(c, {
-        action: "authorize",
-        subsystem: "core.permissions",
-        outcome: "denied",
-        objectType: "core.permission",
-        objectId: permissionId,
-        reasonCode: "unauthenticated",
-      });
+      await audit(c, { ...denied, reasonCode: "unauthenticated" });
       return c.json(actionFailure("Unauthorized"), 401);
     }
     const teamId = c.get("team")?.id;
     if (!teamId) {
-      await audit(c, {
-        action: "authorize",
-        subsystem: "core.permissions",
-        outcome: "denied",
-        objectType: "core.permission",
-        objectId: permissionId,
-        reasonCode: "missing_team",
-      });
+      await audit(c, { ...denied, reasonCode: "missing_team" });
       return c.json(actionFailure("Unauthorized"), 401);
     }
 
-    const resourceScope = await getRequestResourceScope(c, permissionId);
-    if (!resourceScope) {
-      await audit(c, {
-        action: "authorize",
-        subsystem: "core.permissions",
-        outcome: "denied",
-        objectType: "core.permission",
-        objectId: permissionId,
-        teamId,
-        reasonCode: "missing_permission",
-      });
+    const held = (
+      await Promise.all(permissionIds.map(async (id) => ({ id, resourceScope: await getRequestResourceScope(c, id) })))
+    ).flatMap(({ id, resourceScope }) => (resourceScope ? [{ id, resourceScope }] : []));
+    // One held for the whole team reaches the most
+    const widest = held.find(({ resourceScope }) => resourceScope.access === "all") ?? held[0];
+    if (!widest) {
+      await audit(c, { ...denied, teamId, reasonCode: "missing_permission" });
       // An OAuth client can ask the user for the missing permission (RFC 6750, section 3.1).
       // No app can ever be granted a permission that isn't delegable, so `insufficient_scope`
       // would only send the client back to a consent that can't help.
       if (c.get("grant")) {
-        setBearerChallenge(c, getDelegablePermission(permissionId) ? { error: "insufficient_scope", scope: permissionId } : {});
+        // A challenge asks for every scope it lists, so of several permissions it names one.
+        const scope = permissionIds.find((id) => getDelegablePermission(id));
+        setBearerChallenge(c, scope ? { error: "insufficient_scope", scope } : {});
       }
 
-      return c.json(insufficientPermission(permissionId), 403);
+      return c.json(insufficientPermission(...permissionIds), 403);
     }
 
+    let { resourceScope } = widest;
     if (resourceScope.access === "selected" && options.resource !== "filtered") {
       const resource = "notFound" in options ? await options.resource(c) : undefined;
-      if (!resourceScopeCovers(resourceScope, resource)) {
-        await audit(c, {
-          action: "authorize",
-          subsystem: "core.permissions",
-          outcome: "denied",
-          objectType: "core.permission",
-          objectId: permissionId,
-          teamId,
-          reasonCode: "outside_resource_scope",
-        });
+      const covering = held.find((permission) => resourceScopeCovers(permission.resourceScope, resource));
+      if (!covering) {
+        await audit(c, { ...denied, teamId, reasonCode: "outside_resource_scope" });
 
         // Only a request that names no resource is told why: for one that does, the refusal itself
         // would say the resource exists
-        return "notFound" in options && resource !== undefined ? options.notFound(c) : c.json(outsideResourceScope(permissionId), 403);
+        return "notFound" in options && resource !== undefined ? options.notFound(c) : c.json(outsideResourceScope(widest.id), 403);
       }
+      resourceScope = covering.resourceScope;
     }
 
     c.set("resourceScope", resourceScope);
@@ -199,19 +190,23 @@ export function requirePermission(permissionId: string, options: RequirePermissi
     await next();
   });
   const documentation = describeRoute({
-    // A getter, as `security` below: whether the permission can be held for some resources only is
+    // A getter, as `security` below: whether a permission can be held for some resources only is
     // known once the package that registers it has
     get responses() {
-      const resourceScopeType = getRegisteredPermission(permissionId)?.resourceScopeType;
-      const resources = resourceScopeType ? (getResourceScopeType(resourceScopeType)?.name.toLowerCase() ?? "resources") : null;
-      const limited = resources ? `, holds it for some ${resources} only and this request needs more than those` : "";
+      const names = permissionIds.flatMap((id) => {
+        const resourceScopeType = getRegisteredPermission(id)?.resourceScopeType;
+
+        return resourceScopeType ? [getResourceScopeType(resourceScopeType)?.name.toLowerCase() ?? "resources"] : [];
+      });
+      const resources = [...new Set(names)].join(" or ");
+      const several = permissionIds.length > 1;
+      const lacks = several
+        ? `The credential holds none of the permissions that allow this operation (${permissionIds.map((id) => `\`${id}\``).join(", ")})`
+        : `The credential lacks the \`${permissionIds[0]}\` permission`;
+      const limited = resources ? `, holds ${several ? "one" : "it"} for some ${resources} only and this request needs more than those` : "";
 
       return {
-        ...describeErrorResponse(
-          403,
-          `The credential lacks the \`${permissionId}\` permission${limited}, or the team can't use this operation.`,
-          insufficientPermissionBody
-        ),
+        ...describeErrorResponse(403, `${lacks}${limited}, or the team can't use this operation.`, insufficientPermissionBody),
         ...("notFound" in options ? options.notFoundResponse : undefined),
       };
     },
@@ -220,7 +215,7 @@ export function requirePermission(permissionId: string, options: RequirePermissi
     // package can register its permissions after the routes that check them, so
     // whether an app can be granted one is only known once the document is generated
     get security(): Record<string, string[]>[] {
-      return [{ httpBasic: [permissionId] }, { jwt: [permissionId] }, ...(getDelegablePermission(permissionId) ? [{ oauth2: [permissionId] }] : [])];
+      return permissionIds.flatMap((id): Record<string, string[]>[] => [{ httpBasic: [id] }, { jwt: [id] }, ...(getDelegablePermission(id) ? [{ oauth2: [id] }] : [])]);
     },
   });
 

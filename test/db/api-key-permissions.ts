@@ -72,6 +72,17 @@ app.get("/:teamId/things", requireTeamAccess(), requirePermission("test.scoped",
   c.json({ resourceScope: c.get("resourceScope") })
 );
 app.get("/:teamId/all-things", requireTeamAccess(), requirePermission("test.scoped"), (c) => c.json({ ok: true }));
+// Either permission will do, and only the first can be limited to some resources
+app.get(
+  "/:teamId/either/:thingId",
+  requireTeamAccess(),
+  requirePermission(["test.scoped", "test.read"], { notFound: thingNotFound, resource: (c) => ({ id: c.req.param("thingId")!, type: "test.thing" }) }),
+  (c) => c.json({ resourceScope: c.get("resourceScope") })
+);
+app.get("/:teamId/either", requireTeamAccess(), requirePermission(["test.scoped", "test.read"], { resource: "filtered" }), (c) =>
+  c.json({ resourceScope: c.get("resourceScope") })
+);
+app.get("/:teamId/either-all", requireTeamAccess(), requirePermission(["test.scoped", "test.read"]), (c) => c.json({ ok: true }));
 app.get("/:teamId/manage", requireTeamAccess(), requirePermission("core.team.manage"), (c) => c.json({ ok: true }));
 app.get("/admin", requireAdmin(), (c) => c.json({ ok: true }));
 app.get("/global", requireGlobalPermission("test.global"), (c) => c.json({ ok: true }));
@@ -580,6 +591,32 @@ describe("API-key resource scopes", () => {
     expect((await get("/one/things/thing_b", credentials(whole))).status).toBe(200);
     expect((await get("/one/all-things", credentials(whole))).status).toBe(200);
     expect((await get("/one/things", await cookie())).body).toEqual({ resourceScope: unlimited });
+  });
+  test("a route that takes either of two permissions gives a key the widest reach it holds with them", async () => {
+    // Limited, and without the other permission: no more than what it is limited to
+    const limited = await limitedTo("thing_a");
+    expect(await get("/one/either/thing_a", credentials(limited))).toEqual({ body: { resourceScope: things("thing_a") }, status: 200 });
+    expect(await get("/one/either/thing_b", credentials(limited))).toEqual(notFound);
+    expect((await get("/one/either", credentials(limited))).body).toEqual({ resourceScope: things("thing_a") });
+    expect(await get("/one/either-all", credentials(limited))).toEqual(outside);
+
+    // The other permission, held for the whole team, alone or next to the limited one
+    const alone = (await createWith({ permissionIds: ["test.read"] })).body.apiKey;
+    const both = (await createWith({ permissionIds: ["test.read", "test.scoped"], resourceScopes: [things("thing_a")] })).body.apiKey;
+    for (const key of [alone, both]) {
+      expect(await get("/one/either/thing_b", credentials(key))).toEqual({ body: { resourceScope: unlimited }, status: 200 });
+      expect((await get("/one/either", credentials(key))).body).toEqual({ resourceScope: unlimited });
+      expect((await get("/one/either-all", credentials(key))).status).toBe(200);
+    }
+  });
+  test("a route that takes either of two permissions refuses a key without them, naming both", async () => {
+    const key = (await createWith({ permissionIds: ["core.api_keys.read"] })).body.apiKey;
+    expect(await get("/one/either", credentials(key))).toEqual({
+      body: { code: "insufficient_permission", errors: { root: ["This operation needs the test.scoped or test.read permission."] }, success: false },
+      status: 403,
+    });
+    const { rows } = await pool.query("SELECT object_id, metadata->'anyOf' AS any_of, reason_code FROM audit_events WHERE outcome = 'denied' AND actor_api_key_id = $1", [key.id]);
+    expect(rows).toEqual([{ any_of: ["test.scoped", "test.read"], object_id: "test.scoped", reason_code: "missing_permission" }]);
   });
   test("a resource scope is the key's: every permission about that kind of resource gets it, and no other", async () => {
     const { body } = await createWith({ permissionIds: ["test.read", "test.scoped", "test.scoped_write"], resourceScopes: [things("thing_b", "thing_a")] });

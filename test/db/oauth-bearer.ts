@@ -53,6 +53,7 @@ app.get("/:teamId/access", requireTeamAccess(), ok);
 app.get("/:teamId/read", requireTeamAccess(), requirePermission("test.read"), ok);
 app.get("/:teamId/write", requireTeamAccess(), requirePermission("test.write"), ok);
 app.get("/:teamId/never", requireTeamAccess(), requirePermission("test.never"), ok);
+app.get("/:teamId/either", requireTeamAccess(), requirePermission(["test.never", "test.write", "test.read"]), ok);
 // One names the widget it acts on, one narrows what it returns to what the credential reaches, and one was never taught about either
 app.get(
   "/:teamId/widgets/:widgetId",
@@ -235,6 +236,17 @@ describe("an OAuth access token", () => {
     // Past the permission check, the empty body is what's wrong
     const writer = await tokenFor("member", ["one"], ["core.rules.read", "core.rules.write"]);
     expect((await send(writer.accessToken, "POST", "/one/rules")).status).toBe(400);
+  });
+
+  test("without any of the permissions a route takes, is told to ask for the first one it can be granted", async () => {
+    await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('member', 'one', 'test.widgets')");
+    const { accessToken } = await tokenFor("member", ["one"], ["test.widgets"]);
+    const refused = await call("/one/either", accessToken);
+    expect(refused.status).toBe(403);
+    expect(refused.headers.get("WWW-Authenticate")).toContain('error="insufficient_scope", scope="test.write"');
+
+    const { accessToken: reader } = await tokenFor("member", ["one"], ["test.read"]);
+    expect((await call("/one/either", reader)).status).toBe(200);
   });
 
   test("never carries admin access", async () => {

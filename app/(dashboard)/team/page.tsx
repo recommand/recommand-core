@@ -133,7 +133,7 @@ function TeamTab({
 }) {
   const { t, language } = useTranslation();
   const activeTeam = useActiveTeam();
-  const canReadMembers = useHasPermission("core.members.read");
+  const canReadMembers = useHasPermission("core.members.read") || canManageTeam;
   const navigate = useNavigate();
   const fetchTeams = useUserStore((x) => x.fetchTeams);
   const uiConfig = useUIConfig<SettingsUIConfig>(SETTINGS_UI_CONFIG, EMPTY_UI_CONFIG);

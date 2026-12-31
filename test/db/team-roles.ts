@@ -126,6 +126,32 @@ test("Manage team in a role's rows, however it got there, gives nothing", async 
   expect((await send("GET", "/auth/teams/one/roles", "other")).status).toBe(403);
 });
 
+test("whoever manages the team sees its members without Read members, also after taking away their own last role", async () => {
+  await pool.query("DELETE FROM user_permissions WHERE permission_id = 'core.members.read'");
+  const reader = await createRole("Reads members", ["core.members.read"]);
+  await setRoles("owner", [reader]);
+  expect((await setRoles("owner", [])).status).toBe(200);
+
+  const listed = await send("GET", "/auth/teams/one/members", "owner");
+
+  expect(listed.status).toBe(200);
+  const { members } = (await listed.json()) as { members: { roles: unknown[]; userId: string }[] };
+  expect(members.map((member) => member.userId).toSorted()).toEqual(["other", "owner"]);
+  expect(members.find((member) => member.userId === "owner")?.roles).toEqual([]);
+});
+
+test("without Read members or Manage team, the member list is refused and names both", async () => {
+  const refused = await send("GET", "/auth/teams/one/members", "other");
+  expect(refused.status).toBe(403);
+  expect(await refused.json()).toMatchObject({
+    code: "insufficient_permission",
+    errors: { root: ["This operation needs the core.members.read or core.team.manage permission."] },
+  });
+
+  await setRoles("other", [await createRole("Reads members", ["core.members.read"])]);
+  expect((await send("GET", "/auth/teams/one/members", "other")).status).toBe(200);
+});
+
 test("only a manager lists, makes, changes and deletes roles and sets a member's roles", async () => {
   const role = await createRole("Everything", everyRolePermission());
   await setRoles("other", [role]);

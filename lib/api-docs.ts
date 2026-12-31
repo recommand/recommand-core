@@ -208,9 +208,11 @@ export const insufficientPermissionBody = z
   })
   .openapi({ ref: "InsufficientPermissionErrorResponse" });
 
-/** The failure envelope for a credential that lacks a permission, with a code clients can act on. */
-export const insufficientPermission = (permissionId: string) => ({
-  ...actionFailure(`This operation needs the ${permissionId} permission.`),
+const alternatives = new Intl.ListFormat("en", { type: "disjunction" });
+
+/** The failure envelope for a credential that lacks a permission, or each of several that would do, with a code clients can act on. */
+export const insufficientPermission = (...permissionIds: string[]) => ({
+  ...actionFailure(`This operation needs the ${alternatives.format(permissionIds)} permission.`),
   code: "insufficient_permission" as const,
 });
 

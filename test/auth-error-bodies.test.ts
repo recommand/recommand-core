@@ -45,6 +45,31 @@ describe("requirePermission", () => {
     });
   });
 
+  it("documents each of the permissions it takes as enough", async () => {
+    const document = await generateSpecs(
+      new Hono().get("/notes", requireTeamAccess({ documentTeamHeader: true }), requirePermission(["notes.read", "notes.manage"]), (c) =>
+        c.json({ notes: [], success: true })
+      )
+    );
+    const operation = document.paths["/notes"]?.get;
+
+    expect(operation?.security).toEqual([
+      { httpBasic: ["notes.read"] },
+      { jwt: ["notes.read"] },
+      { httpBasic: ["notes.manage"] },
+      { jwt: ["notes.manage"] },
+    ]);
+    expect(operation?.responses?.[403]).toMatchObject({ description: expect.stringContaining("(`notes.read`, `notes.manage`)") });
+
+    // Only one of them can be held for some resources only
+    registerResourceScopeType({ id: "test.toy", listResources: async () => [], name: "Toys", readPermissionId: "toys.read" });
+    registerPermission({ delegation: "all", id: "toys.read", name: "Read toys", prerequisiteActorPermissionIds: [], resourceScopeType: "test.toy" });
+    const limited = await generateSpecs(new Hono().get("/toys", requirePermission(["toys.read", "toys.manage"]), (c) => c.json({ success: true })));
+    expect(limited.paths["/toys"]?.get?.responses?.[403]?.description).toBe(
+      "The credential holds none of the permissions that allow this operation (`toys.read`, `toys.manage`), holds one for some toys only and this request needs more than those, or the team can't use this operation."
+    );
+  });
+
   it("says in the `403` that the credential may hold the permission for some resources only, once that's registered", async () => {
     const app = new Hono().get("/pets", requirePermission("pets.read"), (c) => c.json({ pets: [], success: true }));
     // After the route, as a package can register its permissions after the routes that check them
