@@ -782,6 +782,17 @@ describe("API-key resource scopes", () => {
     expect((await put(other.id, { permissionIds: ["test.scoped"], resourceScopes: [allThings] }, credentials(actor))).status).toBe(403);
     expect((await put(other.id, { permissionIds: ["test.scoped"], resourceScopes: [things("thing_a")] }, credentials(actor))).status).toBe(200);
   });
+  test("a limited key sees the limits of the user's other keys only for the resources it reaches", async () => {
+    const actor = await limitedTo("thing_a");
+    const both = await limitedTo("thing_a", "thing_b");
+    const other = await limitedTo("thing_b");
+    const listed = async (headers: Record<string, string>) =>
+      Object.fromEntries((await get("/one/api-keys", headers)).body.apiKeys.map((key: any) => [key.id, key.resourceScopes]));
+
+    expect(await listed(credentials(actor))).toEqual({ [actor.id]: [things("thing_a")], [both.id]: [things("thing_a")], [other.id]: [things()] });
+    // The user sees every limit as it is
+    expect(await listed(await cookie())).toEqual({ [actor.id]: [things("thing_a")], [both.id]: [things("thing_a", "thing_b")], [other.id]: [things("thing_b")] });
+  });
   test("deleting a key removes the resources its grants listed", async () => {
     const key = await limitedTo("thing_a");
     await app.request(`/one/api-keys/${key.id}`, { headers: await cookie(), method: "DELETE" });
@@ -944,8 +955,12 @@ describe("API-key global grants", () => {
     const olderToken = async ({ id }: { id: string }) =>
       bearer(await sign({ isAdmin: true, jti: id, sub: "admin", teamId: "one" }, new Date(Date.now() + 600_000)));
 
+    // What the admin holds as a member of the team, which is all such a key acts with
+    const ADMIN_MEMBER_PERMISSIONS = [...TEAM_PERMISSIONS, "core.api_keys.delete", "core.api_keys.read", "core.api_keys.write", "test.scoped"];
+
     beforeEach(async () => {
       await pool.query("INSERT INTO team_members (team_id, user_id) VALUES ('one', 'admin')");
+      await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) SELECT 'admin', 'one', unnest($1::text[])", [ADMIN_MEMBER_PERMISSIONS]);
     });
 
     test("never reaches another team, for an admin either", async () => {
@@ -974,6 +989,22 @@ describe("API-key global grants", () => {
           // Where the path names no team, the key's own is meant
           expect(await (await app.request("/team", { headers: header })).json()).toEqual({ team: "one" });
         }
+      }
+    });
+
+    test("holds what its user holds as a member, for an admin too, also when more was stored on it", async () => {
+      await pool.query("DELETE FROM user_permissions WHERE user_id = 'admin' AND permission_id <> 'test.read'");
+      const { body } = await issue("admin");
+      expect(await getApiKeyPermissionIds(body.id)).toEqual(["test.read"]);
+      // As a key issued while it got every team permission of an admin
+      await pool.query(
+        "INSERT INTO principal_permissions (principal_type, principal_id, team_id, permission_id) SELECT 'api_key', $1, 'one', unnest($2::text[])",
+        [body.id, ["core.api_keys.read", "core.team.manage"]]
+      );
+      for (const headers of [bearer(body.access_token), await olderToken(body)]) {
+        expect(await read(headers)).toBe(200);
+        expect(await status("/one/manage", headers)).toBe(403);
+        expect(await status("/one/api-keys", headers)).toBe(403);
       }
     });
 

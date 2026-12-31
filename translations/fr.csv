@@ -862,3 +862,14 @@ No access,Pas d'accès
 You don't have access to this page,Vous n'avez pas accès à cette page
 Someone who manages {0} can give you access.,Une personne qui gère {0} peut vous donner accès.
 Open key,Ouvrir la clé
+Only a signed-in browser session can change whether the team requires two-factor authentication.,Seule une session de navigateur connectée peut modifier l'exigence de l'authentification à deux facteurs pour l'équipe.
+You receive this email because you manage {0} on {1}.,Vous recevez cet e-mail car vous gérez {0} sur {1}.
+Team security,Sécurité de l'équipe
+{0} turned off the two-factor authentication requirement of {1}. From now on its members can act in the team after logging in with their password alone.,{0} a désactivé l'exigence de l'authentification à deux facteurs pour {1}. Désormais\, ses membres peuvent agir dans l'équipe après s'être connectés avec leur seul mot de passe.
+The two-factor authentication requirement of {0} was turned off. From now on its members can act in the team after logging in with their password alone.,L'exigence de l'authentification à deux facteurs pour {0} a été désactivée. Désormais\, ses membres peuvent agir dans l'équipe après s'être connectés avec leur seul mot de passe.
+Go to the team,Accéder à l'équipe
+If this wasn't meant to happen\, turn the requirement back on and contact support.,Si ce n'était pas voulu\, réactivez l'exigence et contactez le support.
+Password changed,Mot de passe modifié
+The password of your {0} account was changed. You were signed out everywhere else.,Le mot de passe de votre compte {0} a été modifié. Vous avez été déconnecté partout ailleurs.
+A password was set for your {0} account. It can now be used to log in\, together with your second factor.,Un mot de passe a été défini pour votre compte {0}. Il peut désormais servir à vous connecter\, avec votre second facteur.
+If this wasn't you\, reset your password right away with "Forgot your password?" on the login page and contact support.,Si vous n'êtes pas à l'origine de cette modification\, réinitialisez immédiatement votre mot de passe avec "Mot de passe oublié ?" sur la page de connexion et contactez le support.

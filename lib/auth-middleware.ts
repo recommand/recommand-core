@@ -325,23 +325,31 @@ export const checkTeamAccess = async (c: Context, teamId: string): Promise<TeamA
 };
 
 /**
- * The teams a credential bound to teams reaches, as `checkTeamAccess` decides:
- * the teams of an OAuth grant, or the team of an API key or integration token.
- * Empty for a session that reaches teams through its user's memberships.
+ * The teams of a credential bound to teams, each with whether it may act there, as
+ * `checkTeamAccess` decides: the teams of an OAuth grant, or the team of an API key
+ * or integration token. Empty for a session that reaches teams through its user's
+ * memberships.
  */
-export const listReachableTeamIds = async (c: Context): Promise<string[]> => {
+export const listCredentialTeamAccess = async (c: Context): Promise<{ access: TeamAccess; teamId: string }[]> => {
   const grant: RequestGrant | null = c.get("grant") ?? null;
   if (grant) {
-    const teamIds = [...grant.permissionGrantsByTeam.keys()];
-    const access = await Promise.all(teamIds.map((teamId) => checkTeamAccess(c, teamId)));
-
-    return teamIds.filter((_, index) => access[index]!.allowed);
+    return Promise.all([...grant.permissionGrantsByTeam.keys()].map(async (teamId) => ({ access: await checkTeamAccess(c, teamId), teamId })));
   }
 
   const credentialTeamId: string | null = c.get("teamId");
 
-  return credentialTeamId ? [credentialTeamId] : [];
+  return credentialTeamId ? [{ access: { allowed: true }, teamId: credentialTeamId }] : [];
 };
+
+/** The teams a credential bound to teams reaches, as `listCredentialTeamAccess` decides. */
+export const listReachableTeamIds = async (c: Context): Promise<string[]> =>
+  (await listCredentialTeamAccess(c)).filter(({ access }) => access.allowed).map(({ teamId }) => teamId);
+
+const teamAccessForbiddenResponse = describeErrorResponse(
+  403,
+  "The team requires two-factor authentication, which the user hasn't set up, or the team isn't part of the OAuth access token's grant.",
+  insufficientPermissionBody
+);
 
 export function requireTeamAccess(options: TeamAccessOptions = {}) {
   const middleware = createMiddleware<AuthenticatedUserContext & AuthenticatedTeamContext>(
@@ -450,11 +458,11 @@ export function requireTeamAccess(options: TeamAccessOptions = {}) {
     }
   );
 
-  // A middleware carries one description, so the `401` joins the `Recommand-Team` header's
+  // A middleware carries one description, so the `401` and `403` join the `Recommand-Team` header's
+  const responses = { ...unauthorizedResponse, ...teamAccessForbiddenResponse };
+
   return describeMiddleware(
     middleware,
-    options.documentTeamHeader
-      ? { ...teamHeaderDescription, responses: { ...teamHeaderDescription.responses, ...unauthorizedResponse } }
-      : { responses: unauthorizedResponse }
+    options.documentTeamHeader ? { ...teamHeaderDescription, responses: { ...teamHeaderDescription.responses, ...responses } } : { responses }
   );
 }

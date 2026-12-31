@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
+import type { DescribeRouteOptions } from "hono-openapi";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import "zod-openapi/extend";
@@ -14,7 +15,7 @@ import { verifySession } from "../session";
 import { audit } from "@core/lib/audit";
 import { presentsBearerToken, setBearerChallenge } from "@core/lib/oauth/bearer";
 import type { ResourceScope, ScopedResource } from "@core/lib/permissions";
-import { credentialResourceScopes, getDelegablePermission, resourceScopeCovers } from "@core/lib/permissions";
+import { credentialResourceScopes, getDelegablePermission, getRegisteredPermission, getResourceScopeType, resourceScopeCovers } from "@core/lib/permissions";
 import { hasRequestGlobalPermission } from "@core/lib/permissions/request-global-permission";
 
 /**
@@ -108,6 +109,8 @@ export type RequirePermissionOptions =
        * out of its reach as well, so it can't tell a resource it may not see from one that isn't there.
        */
       notFound: (c: Context) => Promise<Response> | Response;
+      /** How the operation's OpenAPI description documents `notFound`'s answer, such as its `404`. */
+      notFoundResponse?: DescribeRouteOptions["responses"];
       /**
        * Names the resource the request acts on, and the request passes when the credential's resource
        * scope reaches it. `null` is for a resource that doesn't exist or that belongs to the whole team,
@@ -122,7 +125,7 @@ export type RequirePermissionOptions =
  * for what the request acts on, and sets `c.var.resourceScope` to the resources it reaches with it.
  * Of several permissions, any one will do. List the narrowest first: an OAuth client that holds none is told to ask
  * for the first one it can be granted.
- * The operation's OpenAPI description gains the 403, which names the permission, and lists the permission on
+ * The operation's OpenAPI description gains the 403, which names the permission, and `notFoundResponse`, and lists the permission on
  * its `httpBasic` and `jwt` security requirements, and on `oauth2` when an app can be granted it. A route that sets
  * its own `security` must do so before this middleware, since a later description replaces it.
  */
@@ -187,13 +190,26 @@ export function requirePermission(permission: string | readonly [string, ...stri
     await next();
   });
   const documentation = describeRoute({
-    responses: describeErrorResponse(
-      403,
-      permissionIds.length > 1
-        ? `The credential holds none of the permissions that allow this operation (${permissionIds.map((id) => `\`${id}\``).join(", ")}), or the team can't use it.`
-        : `The credential lacks the \`${permissionIds[0]}\` permission, or the team can't use this operation.`,
-      insufficientPermissionBody
-    ),
+    // A getter, as `security` below: whether a permission can be held for some resources only is
+    // known once the package that registers it has
+    get responses() {
+      const names = permissionIds.flatMap((id) => {
+        const resourceScopeType = getRegisteredPermission(id)?.resourceScopeType;
+
+        return resourceScopeType ? [getResourceScopeType(resourceScopeType)?.name.toLowerCase() ?? "resources"] : [];
+      });
+      const resources = [...new Set(names)].join(" or ");
+      const several = permissionIds.length > 1;
+      const lacks = several
+        ? `The credential holds none of the permissions that allow this operation (${permissionIds.map((id) => `\`${id}\``).join(", ")})`
+        : `The credential lacks the \`${permissionIds[0]}\` permission`;
+      const limited = resources ? `, holds ${several ? "one" : "it"} for some ${resources} only and this request needs more than those` : "";
+
+      return {
+        ...describeErrorResponse(403, `${lacks}${limited}, or the team can't use this operation.`, insufficientPermissionBody),
+        ...("notFound" in options ? options.notFoundResponse : undefined),
+      };
+    },
     // OpenAPI 3.1 lets a requirement on any scheme list the roles it needs, so an API
     // key, Basic or JWT, documents the permission the route checks. A getter, since a
     // package can register its permissions after the routes that check them, so

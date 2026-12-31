@@ -14,7 +14,8 @@ export const teamIdInput = z.object({
 
 export const listTeamsTool: Tool = {
   annotations: { openWorldHint: false, readOnlyHint: true },
-  description: "List the teams this connection can act in, with their IDs. Use it to find the `teamId` the other tools take.",
+  description:
+    "List the teams this connection can act in, with their IDs. Use it to find the `teamId` the other tools take. A team with `twoFactorRequired` set requires two-factor authentication, which the user who connected this app has to set up in their account before the connection can act there.",
   inputSchema: { properties: {}, type: "object" },
   name: LIST_TEAMS_TOOL,
   title: "List teams",

@@ -7,7 +7,9 @@ export type TwoFactorChange =
   | "enabled"
   | "passkey_added"
   | "passkey_removed"
+  | "password_changed"
   | "password_removed"
+  | "password_set"
   | "recovery_codes_replaced"
   | "reset"
   | "totp_added"
@@ -28,7 +30,9 @@ const heading = (change: TwoFactorChange, hasPassword: boolean, t: TranslationFu
     enabled: hasPassword ? t`Two-factor authentication is on` : t`You log in with a passkey`,
     passkey_added: t`Passkey added`,
     passkey_removed: t`Passkey removed`,
+    password_changed: t`Password changed`,
     password_removed: t`Password removed`,
+    password_set: t`Password set`,
     recovery_codes_replaced: t`New recovery codes`,
     reset: hasPassword ? t`Two-factor authentication is off` : t`Your passkeys were removed`,
     totp_added: t`Authenticator app added`,
@@ -46,6 +50,11 @@ const adviceIfNotYou = (change: TwoFactorChange, factorName: string, hasPassword
     return hasPassword
       ? t`If this wasn't you, remove "${factorName}" from your account right away, change your password and contact support.`
       : t`If this wasn't you, remove "${factorName}" from your account right away and contact support.`;
+  }
+
+  // Whoever made the change chose a password the user doesn't know, and ended the user's other sessions
+  if (change === "password_changed" || change === "password_set") {
+    return t`If this wasn't you, reset your password right away with "Forgot your password?" on the login page and contact support.`;
   }
 
   return hasPassword && change !== "enabled"
@@ -73,7 +82,9 @@ export const TwoFactorChangedEmail = ({ change, accountLink, factorName = "", ha
               : t`From now on you log in to ${appName} with a passkey, without a password. Keep your recovery codes somewhere safe: you need one to log in when you lose your passkey.`,
             passkey_added: t`The passkey "${factorName}" was added to your ${appName} account. It can be used to log in without your password.`,
             passkey_removed: t`The passkey "${factorName}" was removed from your ${appName} account and can no longer be used to log in.`,
+            password_changed: t`The password of your ${appName} account was changed. You were signed out everywhere else.`,
             password_removed: t`The password was removed from your ${appName} account. From now on you log in with a passkey. Keep your recovery codes somewhere safe: you need one when you lose your passkey.`,
+            password_set: t`A password was set for your ${appName} account. It can now be used to log in, together with your second factor.`,
             recovery_codes_replaced: t`New recovery codes were made for your ${appName} account. The ones you had no longer work.`,
             reset: hasPassword
               ? t`Our support team turned off two-factor authentication for your ${appName} account and signed you out everywhere. Log in with your password and set it up again.`
