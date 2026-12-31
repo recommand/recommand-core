@@ -4,11 +4,12 @@ import { and, eq, getTableColumns, inArray, lte } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import { addSeconds } from "date-fns";
 import { sign } from "@core/lib/jwt";
+import { isClientAssertionKey } from "@core/lib/oauth/client-assertion-key";
 import type { CredentialResourceScope, Permission } from "@core/lib/permissions";
-import { credentialResourceScopes, getRegisteredPermission } from "@core/lib/permissions";
+import { credentialResourceScopes, getRegisteredPermission, resourceScopeContains } from "@core/lib/permissions";
 import { ulid } from "ulid";
 import type { PermissionReader } from "./permissions";
-import { listOwnerGlobalPermissionIds, listOwnerTeamPermissionIds } from "./permissions";
+import { listOwnerGlobalPermissionIds, listOwnerTeamPermissionIds, NotAuthorizedError } from "./permissions";
 import type { PermissionWriter } from "./principal-permissions";
 import {
   listPrincipalGlobalPermissionIds,
@@ -88,6 +89,7 @@ const attachApiKeyPermissions = async (input: {
     resourceScopes?: CredentialResourceScope[];
     teamId: string;
     userId: string;
+    withoutAdminAccess?: boolean;
 }, executor: PermissionWriter) => setPrincipalPermissions({
     actorApiKeyId: input.actorApiKeyId,
     actorUserId: input.userId,
@@ -97,7 +99,25 @@ const attachApiKeyPermissions = async (input: {
     principalType: "api_key",
     resourceScopes: input.resourceScopes,
     teamId: input.teamId,
+    withoutAdminAccess: input.withoutAdminAccess,
 }, executor);
+
+/**
+ * Whether a request acts with a key issued for a team's signed assertion. A key deleted since the request
+ * was authenticated may have been one, so it's refused.
+ */
+const actsWithClientAssertionKey = async (actorApiKeyId: string | undefined, reader: PermissionReader = db) => {
+    if (!actorApiKeyId) {
+        return false;
+    }
+
+    const [actor] = await reader.select({ name: apiKeys.name, type: apiKeys.type }).from(apiKeys).where(eq(apiKeys.id, actorApiKeyId));
+    if (!actor) {
+        throw new NotAuthorizedError("The API key of this request no longer exists");
+    }
+
+    return isClientAssertionKey(actor);
+};
 
 /**
  * Replaces a key's permissions with `permissionIds`. Without `resourceScopes`, the key keeps the
@@ -119,6 +139,7 @@ export const setApiKeyPermissions = async (input: {
     }
 
     const previous = await getApiKeyPermissions(apiKey.id, tx);
+    const previousGrants = await listPrincipalPermissionGrants("api_key", apiKey.id, tx);
     // What it was limited to goes on for the kinds of resource its new permissions are still about
     const kept = previous.resourceScopes.filter(
         (resourceScope) =>
@@ -134,7 +155,21 @@ export const setApiKeyPermissions = async (input: {
         principalType: "api_key",
         resourceScopes: input.resourceScopes ?? kept,
         teamId: input.teamId,
+        withoutAdminAccess: isClientAssertionKey(apiKey),
     }, tx);
+
+    // An admin's own key acts in every team, which a team's signed assertion may not reach through it either
+    if (!isClientAssertionKey(apiKey) && (await actsWithClientAssertionKey(input.actorApiKeyId, tx))) {
+        const [owner] = await tx.select({ isAdmin: users.isAdmin }).from(users).where(eq(users.id, apiKey.userId));
+        const isWidened = (await listPrincipalPermissionGrants("api_key", apiKey.id, tx)).some(({ permissionId, resourceScope }) => {
+            const held = previousGrants.find((grant) => grant.permissionId === permissionId);
+
+            return !held || !resourceScopeContains(held.resourceScope, resourceScope);
+        });
+        if (owner?.isAdmin && isWidened) {
+            throw new NotAuthorizedError("A token issued for a signed assertion can't give an administrator's API key more permissions");
+        }
+    }
 
     return { ...apiKey, ...permissions, previousPermissionIds: previous.permissionIds, previousResourceScopes: previous.resourceScopes };
 });
@@ -227,6 +262,11 @@ export async function createApiKey({
         throw new Error("Client assertion is enabled for this team. API key creation is disabled.");
     }
 
+    // The team may have stopped using assertions since, but the new key would reach what this one may not
+    if (await actsWithClientAssertionKey(actorApiKeyId)) {
+        throw new NotAuthorizedError("A token issued for a signed assertion can't create API keys");
+    }
+
     if (type === "jwt") {
         return await createJwtApiKey({
           user,
@@ -316,6 +356,7 @@ export async function createJwtApiKey({user, teamId, expiresInSeconds, expiratio
             resourceScopes,
             teamId,
             userId: user.id,
+            withoutAdminAccess: isClientAssertionKey({ name, type: "jwt" }),
         }, tx);
 
         return {

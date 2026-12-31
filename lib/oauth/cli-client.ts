@@ -8,8 +8,7 @@ export const CLI_CLIENT_ID = "recommand_cli";
  * through the browser on any deployment without registering first. It receives
  * the code on a loopback address, on whichever port it picked (RFC 8252,
  * section 7.3), and keeps the user logged in with refresh tokens. Without
- * `allowedPermissions`, it can be granted the team permissions any app can,
- * and never a global one.
+ * `allowedPermissions`, it can be granted the permissions any app can.
  *
  * @see https://www.rfc-editor.org/rfc/rfc8252#section-7.3
  */

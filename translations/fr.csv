@@ -29,7 +29,7 @@ User not found,Utilisateur introuvable
 Unauthorized,Non autorisé
 Internal server error,Erreur interne du serveur
 Team deleted successfully,Équipe supprimée avec succès
-Incorrect password,Mot de passe incorrect
+Incorrect password. If you just signed up\, first open the link in the email we sent you.,Mot de passe incorrect. Si vous venez de créer votre compte\, ouvrez d'abord le lien dans l'e-mail que nous vous avons envoyé.
 Please confirm your email address before logging in,Veuillez confirmer votre adresse e-mail avant de vous connecter
 Account created successfully. Please check your email to confirm your account.,Compte créé avec succès. Vérifiez votre e-mail pour confirmer votre compte.
 User already exists,L'utilisateur existe déjà
@@ -238,9 +238,8 @@ Türkçe,Turc
 日本語,Japonais
 Log in,Se connecter
 Enter your email below to log in to your account.,Entrez votre adresse e-mail ci-dessous pour vous connecter.
-Enter your email below to create your account.,Entrez votre e-mail ci-dessous pour créer votre compte.
+Enter your email address. We send you a link to confirm it\, and you then choose a password or a passkey.,Saisissez votre adresse e-mail. Vous recevrez un lien pour la confirmer\, puis vous choisirez un mot de passe ou une clé d'accès.
 Create your account,Créez votre compte
-Email and password,E-mail et mot de passe
 We send a confirmation link,Nous envoyons un lien de confirmation
 Getting started · {0} steps,Premiers pas · {0} étapes
 Confirming your email,Confirmation de votre e-mail
@@ -557,7 +556,7 @@ Failed to create the team,Impossible de créer l'équipe
 Stop setting up {0}?,Arrêter la configuration de {0} ?
 Delete the team\, or keep it and finish its setup later from the team switcher. Either way you go back to {0}.,Supprimez l'équipe\, ou conservez-la et terminez sa configuration plus tard depuis le sélecteur d'équipe. Dans les deux cas\, vous revenez à {0}.
 Delete the team\, or keep it and finish its setup later from the team switcher.,Supprimez l'équipe\, ou conservez-la et terminez sa configuration plus tard depuis le sélecteur d'équipe.
-Continue setup,Poursuivre la configuration
+Continue setup,Continuer
 Keep for later,Garder pour plus tard
 Rows,Lignes
 Authorization header,En-tête d'autorisation
@@ -595,6 +594,7 @@ Load more,Charger plus
 Your account,Votre compte
 Only with the permissions you pick,Uniquement avec les autorisations que vous choisissez
 {0} wants access to your account,{0} souhaite accéder à votre compte
+{0} wants access to your account and teams,{0} souhaite accéder à votre compte et à vos équipes
 You don't hold the permissions this app requires.,Vous ne disposez pas des autorisations requises par cette application.
 You don't hold any of the requested permissions,Vous ne disposez d'aucune des autorisations demandées
 {0} will lose access right away.,{0} perdra immédiatement l'accès.
@@ -618,6 +618,261 @@ These could not be loaded.,Impossible de charger ces éléments.
 Choose again what the app has access to in each team,Choisissez à nouveau ce à quoi l'application a accès dans chaque équipe
 You can't see these in this team,Vous ne pouvez pas voir ces éléments dans cette équipe
 Not restricted by the {0} selection,Non limitée par la sélection de {0}
+1 code left to log in with when you lose your device,Il vous reste 1 code pour vous connecter si vous perdez votre appareil
+1 member doesn't have it yet,1 membre ne l'a pas encore configurée
+A code from your authenticator app\, or a recovery code.,Un code de votre application d'authentification\, ou un code de récupération.
+Account security,Sécurité du compte
+Add,Ajouter
+Add app,Ajouter une application
+Add authenticator app,Ajouter une application d'authentification
+Add passkey,Ajouter une clé d'accès
+Added {0},Ajoutée le {0}
+Authenticator app,Application d'authentification
+Authenticator app added,Application d'authentification ajoutée
+Authenticator app not found,Application d'authentification introuvable
+Authenticator app removed,Application d'authentification supprimée
+Authenticator apps,Applications d'authentification
+Back to log in,Retour à la connexion
+Can't scan it? Enter this key in the app:,Impossible de le scanner ? Saisissez cette clé dans l'application :
+Code,Code
+Confirm that it's you with your fingerprint\, face\, device PIN or security key.,Confirmez votre identité avec votre empreinte digitale\, votre visage\, le code PIN de votre appareil ou une clé de sécurité.
+Continue with passkey,Continuer avec une clé d'accès
+Copy key,Copier la clé
+Download,Télécharger
+Enter a code from an app on your phone or computer after your password,Après votre mot de passe\, saisissez aussi un code affiché par une application sur votre téléphone ou ordinateur
+Enter one of the recovery codes you saved when you turned on two-factor authentication. Each code works once.,Saisissez l'un des codes de récupération enregistrés lors de l'activation de l'authentification à deux facteurs. Chaque code ne fonctionne qu'une fois.
+Enter the 6-digit code your authenticator app shows.,Saisissez le code à 6 chiffres affiché par votre application d'authentification.
+Everyone in this team logs in with a second factor. Add a passkey or an authenticator app to continue.,Tous les membres de cette équipe se connectent avec un second facteur. Ajoutez une clé d'accès ou une application d'authentification pour continuer.
+Failed to copy the recovery codes,Impossible de copier les codes de récupération
+Failed to load two-factor authentication,Impossible de charger l'authentification à deux facteurs
+Go to your account,Accéder à votre compte
+I saved these codes,J'ai enregistré ces codes
+If this wasn't you\, change your password right away and contact support.,Si vous n'êtes pas à l'origine de cette modification\, changez immédiatement votre mot de passe et contactez le support.
+Log in with passkey,Se connecter avec une clé d'accès
+Log in with your fingerprint\, face\, device PIN or security key instead of your password.,Connectez-vous avec votre empreinte digitale\, votre visage\, le code PIN de votre appareil ou une clé de sécurité au lieu de votre mot de passe.
+Log in with your fingerprint\, face\, device PIN or security key\, without your password,Connectez-vous sans mot de passe\, avec votre empreinte digitale\, votre visage\, le code PIN de votre appareil ou une clé de sécurité
+Make new codes,Créer de nouveaux codes
+Make new recovery codes,Créer de nouveaux codes de récupération
+Members can use this team with only their password again.,Les membres n'auront plus besoin que de leur mot de passe pour utiliser cette équipe.
+Members need a passkey or an authenticator app to use this team,Les membres ont besoin d'une clé d'accès ou d'une application d'authentification pour utiliser cette équipe
+Members without it lose access to this team until they set it up\, and so do the apps they connected. API keys keep working.,Les membres qui ne l'ont pas configurée perdent l'accès à cette équipe jusqu'à ce qu'ils le fassent\, tout comme les applications qu'ils ont connectées. Les clés API continuent de fonctionner.
+Never used,Jamais utilisée
+New recovery codes were made for your {0} account. The ones you had no longer work.,De nouveaux codes de récupération ont été créés pour votre compte {0}. Ceux que vous aviez ne fonctionnent plus.
+New recovery codes,Nouveaux codes de récupération
+Off,Désactivée
+On,Activée
+Once you add a passkey or an authenticator app\, your password alone is no longer enough to log in.,Dès que vous ajoutez une clé d'accès ou une application d'authentification\, votre mot de passe seul ne suffit plus pour vous connecter.
+Or go to another team:,Ou accédez à une autre équipe :
+Our support team turned off two-factor authentication for your {0} account and signed you out everywhere. Log in with your password and set it up again.,Notre équipe de support a désactivé l'authentification à deux facteurs de votre compte {0} et vous a déconnecté partout. Connectez-vous avec votre mot de passe et configurez-la à nouveau.
+Passkey,Clé d'accès
+Passkey added,Clé d'accès ajoutée
+Passkey not found,Clé d'accès introuvable
+Passkey removed,Clé d'accès supprimée
+Passkeys,Clés d'accès
+QR code for your authenticator app,Code QR pour votre application d'authentification
+Recovery code,Code de récupération
+Recovery codes,Codes de récupération
+Recovery codes copied to clipboard,Codes de récupération copiés dans le presse-papiers
+Remove authenticator app,Supprimer l'application d'authentification
+Remove passkey,Supprimer la clé d'accès
+Remove {0},Supprimer {0}
+Require it,L'exiger
+Require two-factor authentication,Exiger l'authentification à deux facteurs
+Requires two-factor authentication,Exige l'authentification à deux facteurs
+Save your recovery codes,Enregistrez vos codes de récupération
+Scan the QR code with your authenticator app\, then enter the code it shows.,Scannez le code QR avec votre application d'authentification\, puis saisissez le code affiché.
+Set up two-factor authentication first,Configurez d'abord l'authentification à deux facteurs
+Set up two-factor authentication for your own account first.,Configurez d'abord l'authentification à deux facteurs pour votre propre compte.
+Set up two-factor authentication under Account to connect apps to a team that requires it.,Configurez l'authentification à deux facteurs sous Compte pour connecter des applications à une équipe qui l'exige.
+Stop requiring it,Ne plus l'exiger
+Stop requiring two-factor authentication,Ne plus exiger l'authentification à deux facteurs
+The authenticator app "{0}" was added to your {1} account. Its codes can now be used as your second factor.,L'application d'authentification "{0}" a été ajoutée à votre compte {1}. Ses codes peuvent désormais servir de second facteur.
+The authenticator app "{0}" was removed from your {1} account. Its codes no longer work.,L'application d'authentification "{0}" a été supprimée de votre compte {1}. Ses codes ne fonctionnent plus.
+The passkey "{0}" was added to your {1} account. It can be used to log in without your password.,La clé d'accès "{0}" a été ajoutée à votre compte {1}. Vous pouvez l'utiliser pour vous connecter sans mot de passe.
+The passkey "{0}" was removed from your {1} account and can no longer be used to log in.,La clé d'accès "{0}" a été supprimée de votre compte {1} et ne permet plus de se connecter.
+The passkey prompt was closed or took too long. Try again.,La demande de clé d'accès a été fermée ou a pris trop de temps. Réessayez.
+This account needs a second factor to log in. Reload the page if it doesn't ask for one.,Un second facteur est nécessaire pour vous connecter à ce compte. S'il ne vous est pas demandé\, rechargez la page.
+This browser doesn't support passkeys,Ce navigateur ne prend pas en charge les clés d'accès
+This code is wrong or was already used,Ce code est incorrect ou a déjà été utilisé
+This code is wrong. Check that the clock of your device is right and try the next code.,Ce code est incorrect. Vérifiez que l'horloge de votre appareil est à l'heure et essayez le code suivant.
+This device already has a passkey for your account.,Cet appareil possède déjà une clé d'accès pour votre compte.
+This passkey could not be verified,Cette clé d'accès n'a pas pu être vérifiée
+This passkey isn't registered here. Log in with your password instead.,Cette clé d'accès n'est pas enregistrée ici. Connectez-vous plutôt avec votre mot de passe.
+This passkey was already added,Cette clé d'accès a déjà été ajoutée
+This password is incorrect,Ce mot de passe est incorrect
+This took too long. Log in again.,Cela a pris trop de temps. Reconnectez-vous.
+This took too long. Try again.,Cela a pris trop de temps. Réessayez.
+This turns off two-factor authentication: your password alone is enough to log in again\, and your recovery codes stop working.,Cette action désactive l'authentification à deux facteurs : votre mot de passe seul suffit à nouveau pour vous connecter et vos codes de récupération cessent de fonctionner.
+To confirm that it's you.,Pour confirmer votre identité.
+To recognize it when you have several.,Pour les distinguer si vous en avez plusieurs.
+Too many attempts. Try again later\, or reset your password.,Trop de tentatives. Réessayez plus tard ou réinitialisez votre mot de passe.
+Too many attempts. Try again later.,Trop de tentatives. Réessayez plus tard.
+Two-factor authentication,Authentification à deux facteurs
+Two-factor authentication is no longer required,L'authentification à deux facteurs n'est plus exigée
+Two-factor authentication is now required,L'authentification à deux facteurs est désormais exigée
+Two-factor authentication is off,L'authentification à deux facteurs est désactivée
+Two-factor authentication is on,L'authentification à deux facteurs est activée
+Two-factor authentication was turned off for your {0} account. From now on your password is enough to log in.,L'authentification à deux facteurs a été désactivée pour votre compte {0}. Désormais\, votre mot de passe suffit pour vous connecter.
+Two-factor authentication was turned on for your {0} account. Logging in with your password now also asks for a second factor. Keep your recovery codes somewhere safe: they let you in when you lose your device.,L'authentification à deux facteurs a été activée pour votre compte {0}. Désormais\, un second facteur vous sera aussi demandé lorsque vous vous connectez avec votre mot de passe. Conservez vos codes de récupération en lieu sûr : ils vous permettent de vous connecter si vous perdez votre appareil.
+Two-factor code,Code à deux facteurs
+Use a passkey,Utiliser une clé d'accès
+Use a recovery code,Utiliser un code de récupération
+Use a two-factor code instead,Utiliser plutôt un code à deux facteurs
+Use an app such as 1Password\, Google Authenticator or Microsoft Authenticator to get a code each time you log in.,Une application telle que 1Password\, Google Authenticator ou Microsoft Authenticator affiche un code à saisir lors de la connexion.
+Use an authenticator app,Utiliser une application d'authentification
+Use your password instead,Utiliser plutôt votre mot de passe
+With one of these codes you can log in when you lose your device. Each code works once. Keep them somewhere safe\, such as a password manager: they are shown only now.,Ces codes vous permettent de vous connecter si vous perdez votre appareil. Chaque code ne fonctionne qu'une fois. Conservez-les en lieu sûr\, par exemple dans un gestionnaire de mots de passe : ils ne sont affichés qu'une seule fois.
+You can make new ones under Account.,Vous pouvez en créer de nouveaux sous Compte.
+You can no longer log in with {0}.,Vous ne pourrez plus vous connecter avec {0}.
+You get 10 new recovery codes. The ones you have now stop working.,Vous obtenez 10 nouveaux codes de récupération. Vos codes actuels cessent de fonctionner.
+You have 1 recovery code left,Il vous reste 1 code de récupération
+You have the maximum number of authenticator apps. Remove one first.,Vous avez atteint le nombre maximal d'applications d'authentification. Supprimez-en une d'abord.
+You have the maximum number of passkeys. Remove one first.,Vous avez atteint le nombre maximal de clés d'accès. Supprimez-en une d'abord.
+You have {0} recovery codes left,Il vous reste {0} codes de récupération
+You lose access to {0} until you turn it on again\, because it is required there.,L'authentification à deux facteurs est exigée pour {0}. Vous n'y aurez plus accès tant que vous ne l'aurez pas réactivée.
+You receive this email because the security of your {0} account changed.,Vous recevez cet e-mail car la sécurité de votre compte {0} a changé.
+Your browser or device can't use a passkey here.,Votre navigateur ou appareil ne peut pas utiliser de clé d'accès ici.
+{0} codes left to log in with when you lose your device,Il vous reste {0} codes pour vous connecter si vous perdez votre appareil
+{0} members don't have it yet,{0} membres ne l'ont pas encore configurée
+{0} other teams,{0} autres équipes
+{0} requires two-factor authentication,{0} exige l'authentification à deux facteurs
+2FA on,Avec 2FA
+2FA off,Sans 2FA
+Confirm that it's you first,Confirmez d'abord votre identité
+Create passkey,Créer une clé d'accès
+Create your passkey,Créez votre clé d'accès
+From now on you log in to {0} with a passkey\, without a password. Keep your recovery codes somewhere safe: you need one to log in when you lose your passkey.,Vous vous connectez désormais à {0} avec une clé d'accès\, sans mot de passe. Conservez vos codes de récupération en lieu sûr : si vous perdez votre clé d'accès\, il vous en faudra un pour vous connecter.
+If this wasn't you\, contact support right away.,Si vous n'êtes pas à l'origine de cette modification\, contactez immédiatement le support.
+If you lose your passkey\, choose "Forgot your password?" on the login page to set a password\, then log in with that and one of these codes. Each code works once. Keep them somewhere safe: they are shown only now.,Si vous perdez votre clé d'accès\, choisissez "Mot de passe oublié ?" sur la page de connexion\, définissez un mot de passe\, puis connectez-vous avec celui-ci et l'un de ces codes. Chaque code ne fonctionne qu'une fois. Conservez-les en lieu sûr : ils ne s'affichent que maintenant.
+Not set. You log in with a passkey.,Non défini. Vous vous connectez avec une clé d'accès.
+Our support team removed the passkeys from your {0} account and signed you out everywhere. Choose "Forgot your password?" on the login page to get back in.,Notre équipe de support a supprimé les clés d'accès de votre compte {0} et vous a déconnecté partout. Choisissez "Mot de passe oublié ?" sur la page de connexion pour retrouver l'accès.
+Password set,Mot de passe défini
+Set password,Définir un mot de passe
+This account already has a way to log in. Set a new password instead.,Ce compte dispose déjà d'un moyen de connexion. Définissez plutôt un nouveau mot de passe.
+This is the only way you log in. Add another passkey or set a password first.,Sans cette clé d'accès\, vous ne pourrez plus vous connecter. Ajoutez d'abord une autre clé d'accès ou définissez un mot de passe.
+This is the only way you log in. To remove it\, first add another passkey or set a password.,Sans cette clé d'accès\, vous ne pourrez plus vous connecter. Pour la supprimer\, ajoutez d'abord une autre clé d'accès ou définissez un mot de passe.
+This passkey could not be verified. Try again.,Cette clé d'accès n'a pas pu être vérifiée. Réessayez.
+Use a passkey instead,Utiliser plutôt une clé d'accès
+Use a password instead,Utiliser plutôt un mot de passe
+Use at least 8 characters. When you log in with it\, you're also asked for your passkey or a two-factor code.,Utilisez au moins 8 caractères. Lorsque vous vous connectez avec ce mot de passe\, votre clé d'accès ou un code à deux facteurs vous est aussi demandé.
+With your email address,Avec votre adresse e-mail
+You already have a password. Change it instead.,Vous avez déjà un mot de passe. Vous pouvez le modifier.
+You don't have a passkey,Vous n'avez pas de clé d'accès
+You log in with a passkey\, which counts as two factors: your device\, and your fingerprint\, face or PIN.,Vous vous connectez avec une clé d'accès. Elle compte pour deux facteurs : votre appareil\, et votre empreinte digitale\, votre visage ou votre code PIN.
+You log in with a passkey,Vous vous connectez avec une clé d'accès
+You log in with your email address and this password from now on.,Vous vous connecterez désormais avec votre adresse e-mail et ce mot de passe.
+You log in with your fingerprint\, face\, device PIN or security key from now on. You don't need a password.,Vous vous connecterez désormais avec votre empreinte digitale\, votre visage\, le code PIN de votre appareil ou une clé de sécurité. Vous n'avez pas besoin de mot de passe.
+You'll be asked for your passkey\, to confirm that it's you.,Votre clé d'accès vous sera demandée pour confirmer votre identité.
+Your account has no password,Votre compte n'a pas de mot de passe
+Your passkeys were removed,Vos clés d'accès ont été supprimées
+Add a passkey first,Ajoutez d'abord une clé d'accès
+Password removed,Mot de passe supprimé
+Remove password,Supprimer le mot de passe
+The password was removed from your {0} account. From now on you log in with a passkey. Keep your recovery codes somewhere safe: you need one when you lose your passkey.,Le mot de passe de votre compte {0} a été supprimé. Vous vous connectez désormais avec une clé d'accès. Conservez vos codes de récupération en lieu sûr : il vous en faudra un si vous perdez votre clé d'accès.
+After this you log in with your passkey only. If you lose it\, you need both access to your email and one of your recovery codes to get back in.,Vous vous connecterez ensuite uniquement avec votre clé d'accès. Si vous la perdez\, il vous faudra à la fois l'accès à votre messagerie et l'un de vos codes de récupération pour vous reconnecter.
+If this wasn't you\, remove "{0}" from your account right away\, change your password and contact support.,Si vous n'êtes pas à l'origine de cette modification\, supprimez immédiatement "{0}" de votre compte\, changez votre mot de passe et contactez le support.
+If this wasn't you\, remove "{0}" from your account right away and contact support.,Si vous n'êtes pas à l'origine de cette modification\, supprimez immédiatement "{0}" de votre compte et contactez le support.
+Role not found,Rôle introuvable
+No roles,Aucun rôle
+{0} · manages the team,{0} · gère l'équipe
+Roles,Rôles
+A role gives a set of permissions. Tick as many as apply: they add up.,Un rôle accorde un ensemble d'autorisations. Cochez-en autant que nécessaire : elles s'additionnent.
+Manage roles,Gérer les rôles
+This team has no roles. Give permissions individually below\, or make a role in the team settings.,Cette équipe n'a aucun rôle. Accordez les autorisations individuellement ci-dessous\, ou créez un rôle dans les paramètres de l'équipe.
+{0} of {1}. What you grant individually stays when a role is taken away.,{0} sur {1}. Ce que vous accordez individuellement reste quand un rôle est retiré.
+From roles,Par les rôles
+Granted individually,Accordées individuellement
+{0} individually,{0} (individuellement)
+the {0} role,le rôle {0}
+Only manager,Seul gestionnaire
+Manages the team,Gère l'équipe
+1 individual permission,1 autorisation individuelle
+{0} individual permissions,{0} autorisations individuelles
+No permissions,Aucune autorisation
+You're the only team manager,Vous êtes le seul gestionnaire de l'équipe
+The only team manager,Le seul gestionnaire de l'équipe
+A team always keeps a manager\, so you can't leave yet. Open another member and give them Manage team first.,Une équipe garde toujours un gestionnaire\, vous ne pouvez donc pas encore la quitter. Ouvrez un autre membre et donnez-lui d'abord Gérer l'équipe.
+A team always keeps a manager\, so this member can't be removed yet. Give another member Manage team first.,Une équipe garde toujours un gestionnaire\, ce membre ne peut donc pas encore être retiré. Donnez d'abord Gérer l'équipe à un autre membre.
+1 person · roles and permissions apply to every company in this team,1 personne · les rôles et autorisations s'appliquent à chaque entreprise de cette équipe
+{0} people · roles and permissions apply to every company in this team,{0} personnes · les rôles et autorisations s'appliquent à chaque entreprise de cette équipe
+1 role · a member can hold several,1 rôle · un membre peut en avoir plusieurs
+{0} roles · a member can hold several,{0} rôles · un membre peut en avoir plusieurs
+New role,Nouveau rôle
+Every role can be changed. A role can only be deleted once nobody holds it.,Chaque rôle peut être modifié. Un rôle ne peut être supprimé que lorsque plus personne ne l'a.
+This team has no roles. Members hold their permissions individually.,Cette équipe n'a aucun rôle. Les membres ont leurs autorisations individuellement.
+This team has no roles\, so the member starts with the default permissions\, which don't include managing the team. Change them on the member's page.,Cette équipe n'a aucun rôle\, le membre commence donc avec les autorisations par défaut\, qui n'incluent pas la gestion de l'équipe. Modifiez-les sur la page du membre.
+The member has this permission through a role: {0}. Change their roles to take it away.,Le membre a cette autorisation par un rôle : {0}. Modifiez ses rôles pour la retirer.
+Failed to load the roles. Reload the page to invite someone.,Échec du chargement des rôles. Rechargez la page pour inviter quelqu'un.
+Someone without an account gets an email to set a password.,Une personne sans compte reçoit un e-mail pour définir un mot de passe.
+Without a role the member starts without permissions.,Sans rôle\, le membre commence sans autorisations.
+Starts with 1 permission. Managing the team is given separately\, on the member's page.,Commence avec 1 autorisation. La gestion de l'équipe est accordée séparément\, sur la page du membre.
+Starts with {0} permissions. Managing the team is given separately\, on the member's page.,Commence avec {0} autorisations. La gestion de l'équipe est accordée séparément\, sur la page du membre.
+A team always keeps a manager\, so you can't untick this or leave the team. Give Manage team to another member first.,Une équipe garde toujours un gestionnaire\, vous ne pouvez donc ni décocher ceci ni quitter l'équipe. Donnez d'abord Gérer l'équipe à un autre membre.
+A team always keeps a manager\, so this can't be unticked and the member can't be removed. Give Manage team to another member first.,Une équipe garde toujours un gestionnaire\, ceci ne peut donc pas être décoché et le membre ne peut pas être retiré. Donnez d'abord Gérer l'équipe à un autre membre.
+This team already has a role with that name.,Cette équipe a déjà un rôle portant ce nom.
+Members still hold this role. Take it from them first.,Des membres ont encore ce rôle. Retirez-le-leur d'abord.
+This permission is given to one member at a time and can't be part of a role.,Cette autorisation est accordée membre par membre et ne peut pas faire partie d'un rôle.
+Failed to load the role,Échec du chargement du rôle
+Failed to save the role,Échec de l'enregistrement du rôle
+Role created,Rôle créé
+Role saved,Rôle enregistré
+Failed to delete the role,Échec de la suppression du rôle
+Role deleted,Rôle supprimé
+Role,Rôle
+This role doesn't exist in this team. It may have been deleted.,Ce rôle n'existe pas dans cette équipe. Il a peut-être été supprimé.
+1 permission added,1 autorisation ajoutée
+{0} permissions added,{0} autorisations ajoutées
+1 permission removed,1 autorisation retirée
+{0} permissions removed,{0} autorisations retirées
+{0} and {1},{0} et {1}
+A new role with 1 permission. Nobody holds it until you give it to a member.,Un nouveau rôle avec 1 autorisation. Personne ne l'a tant que vous ne l'attribuez pas à un membre.
+A new role with {0} permissions. Nobody holds it until you give it to a member.,Un nouveau rôle avec {0} autorisations. Personne ne l'a tant que vous ne l'attribuez pas à un membre.
+Only the name or description changes.,Seul le nom ou la description change.
+{0}. Nobody holds this role yet.,{0}. Personne n'a encore ce rôle.
+{0}\, for the 1 member who holds this role\, as soon as you save.,{0}\, pour le membre qui a ce rôle\, dès l'enregistrement.
+{0}\, for the {1} members who hold this role\, as soon as you save.,{0}\, pour les {1} membres qui ont ce rôle\, dès l'enregistrement.
+Role: {0},Rôle : {0}
+A role is a set of permissions you give to members of {0}. A member can hold several.,Un rôle est un ensemble d'autorisations que vous accordez aux membres de {0}. Un membre peut en avoir plusieurs.
+Such as Accountant,Par exemple Comptable
+What it is for,À quoi il sert
+One line that helps choose the right role,Une ligne qui aide à choisir le bon rôle
+{0} of {1}. Tick a group to give all of it\, or open it to choose per permission.,{0} sur {1}. Cochez un groupe pour tout accorder\, ou ouvrez-le pour choisir autorisation par autorisation.
+Create role,Créer le rôle
+Managing the team isn't part of any role,La gestion de l'équipe ne fait partie d'aucun rôle
+It is given to one member at a time\, on that member's page\, so changing a role can never leave the team without a manager.,Elle est accordée membre par membre\, sur la page de ce membre ; modifier un rôle ne peut donc jamais laisser l'équipe sans gestionnaire.
+Members with this role,Membres ayant ce rôle
+Nobody holds it. Give it on a member's page or when you invite someone.,Personne ne l'a. Attribuez-le sur la page d'un membre ou lors d'une invitation.
+A change to this role applies to them\, and to their API keys\, at once.,Une modification de ce rôle s'applique immédiatement à eux et à leurs clés API.
+Delete role,Supprimer le rôle
+Nobody holds it\, so nobody loses anything,Personne ne l'a\, donc personne ne perd rien
+1 member holds it. Take it from them first.,1 membre l'a. Retirez-le-lui d'abord.
+{0} members hold it. Take it from them first.,{0} membres l'ont. Retirez-le-leur d'abord.
+The role "{0}" is removed from this team. Nobody holds it\, so nobody loses a permission. This can't be undone.,Le rôle « {0} » est retiré de cette équipe. Personne ne l'a\, donc personne ne perd d'autorisation. Cette action est irréversible.
+No role,Aucun rôle
+Search roles,Rechercher des rôles
+No role by that name.,Aucun rôle de ce nom.
+Failed to load the roles,Échec du chargement des rôles
+A role is a set of permissions. A member can hold several.,Un rôle est un ensemble d'autorisations. Un membre peut en avoir plusieurs.
+No role matches your search.,Aucun rôle ne correspond à votre recherche.
+Nobody,Personne
+Back to roles,Retour aux rôles
+Someone without an account gets an email to set a password. They can do what the roles you choose allow; change that later on the member's page.,Une personne sans compte reçoit un e-mail pour définir un mot de passe. Elle peut faire ce que permettent les rôles choisis ; modifiez cela plus tard sur la page du membre.
+{0} of {1} held,{0} sur {1} attribués
+No access,Pas d'accès
+You don't have access to this page,Vous n'avez pas accès à cette page
+Someone who manages {0} can give you access.,Une personne qui gère {0} peut vous donner accès.
+Open key,Ouvrir la clé
+Only a signed-in browser session can change whether the team requires two-factor authentication.,Seule une session de navigateur connectée peut modifier l'exigence de l'authentification à deux facteurs pour l'équipe.
+You receive this email because you manage {0} on {1}.,Vous recevez cet e-mail car vous gérez {0} sur {1}.
+Team security,Sécurité de l'équipe
+{0} turned off the two-factor authentication requirement of {1}. From now on its members can act in the team after logging in with their password alone.,{0} a désactivé l'exigence de l'authentification à deux facteurs pour {1}. Désormais\, ses membres peuvent agir dans l'équipe après s'être connectés avec leur seul mot de passe.
+The two-factor authentication requirement of {0} was turned off. From now on its members can act in the team after logging in with their password alone.,L'exigence de l'authentification à deux facteurs pour {0} a été désactivée. Désormais\, ses membres peuvent agir dans l'équipe après s'être connectés avec leur seul mot de passe.
+Go to the team,Accéder à l'équipe
+If this wasn't meant to happen\, turn the requirement back on and contact support.,Si ce n'était pas voulu\, réactivez l'exigence et contactez le support.
+Password changed,Mot de passe modifié
+The password of your {0} account was changed. You were signed out everywhere else.,Le mot de passe de votre compte {0} a été modifié. Vous avez été déconnecté partout ailleurs.
+A password was set for your {0} account. It can now be used to log in\, together with your second factor.,Un mot de passe a été défini pour votre compte {0}. Il peut désormais servir à vous connecter\, avec votre second facteur.
+If this wasn't you\, reset your password right away with "Forgot your password?" on the login page and contact support.,Si vous n'êtes pas à l'origine de cette modification\, réinitialisez immédiatement votre mot de passe avec "Mot de passe oublié ?" sur la page de connexion et contactez le support.
 Change which messages you get,Choisissez les messages que vous recevez
 The button opens a page where you confirm\, so opening this email changes nothing. It works once\, only for you.,Le bouton ouvre une page où vous confirmez : ouvrir cet e-mail ne change donc rien. Il fonctionne une seule fois\, uniquement pour vous.
 The buttons open a page where you confirm\, so opening this email changes nothing. They work once\, only for you.,Les boutons ouvrent une page où vous confirmez : ouvrir cet e-mail ne change donc rien. Ils fonctionnent une seule fois\, uniquement pour vous.

@@ -395,6 +395,92 @@ describe("revoking", () => {
   });
 });
 
+describe("consenting again", () => {
+  beforeEach(async () => {
+    await pool.query("INSERT INTO teams (id, name) VALUES ('two', 'Two')");
+    await pool.query("INSERT INTO team_members (team_id, user_id) VALUES ('two', 'member')");
+    await pool.query(`INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES
+      ('member', 'one', 'test.things'), ('member', 'two', 'core.rules.read')`);
+  });
+  const consent = (input: { clientId?: string; permissionIds: string[]; redirect?: string; resourceIds?: string[]; teamIds: string[] }) =>
+    createAuthorizationCode({
+      clientId: input.clientId ?? "dcr_app",
+      codeChallenge,
+      permissionIds: input.permissionIds,
+      redirectUri: input.redirect ?? redirectUri,
+      resourceScopes: input.resourceIds ? [{ resourceIds: input.resourceIds, resourceType: "test.thing", teamId: "one" }] : [],
+      resources: [],
+      teamIds: input.teamIds,
+      userId: "member",
+    });
+  const stored = async () =>
+    (
+      await pool.query(
+        `SELECT p.team_id, p.permission_id, p.resource_scope_access, array_remove(array_agg(r.resource_id), NULL) AS resource_ids
+         FROM principal_permissions p LEFT JOIN principal_permission_resource_scopes r ON r.principal_type = p.principal_type
+           AND r.principal_id = p.principal_id AND r.team_id = p.team_id AND r.permission_id = p.permission_id
+         GROUP BY 1, 2, 3 ORDER BY 1, 2`
+      )
+    ).rows;
+
+  test("narrows a registered app to the resources or permissions chosen last, and ends the earlier tokens", async () => {
+    const wide = (await exchange(await consent({ permissionIds: ["core.rules.read", "test.things"], teamIds: ["one"] }))).body;
+    const narrow = (await exchange(await consent({ permissionIds: ["core.rules.read", "test.things"], resourceIds: ["thing_b"], teamIds: ["one"] }))).body;
+
+    expect(await count("oauth_grants")).toBe(1);
+    expect(await stored()).toEqual([
+      { permission_id: "core.rules.read", resource_ids: [], resource_scope_access: "all", team_id: "one" },
+      { permission_id: "test.things", resource_ids: ["thing_b"], resource_scope_access: "selected", team_id: "one" },
+    ]);
+    expect(await refresh(wide.refresh_token)).toMatchObject({ body: { error: "invalid_grant" }, status: 400 });
+    const { body } = await refresh(narrow.refresh_token);
+    expect(body.scope).toBe("core.rules.read test.things");
+
+    // Fewer permissions narrow it as well
+    const fewer = (await exchange(await consent({ permissionIds: ["core.rules.read"], teamIds: ["one"] }))).body;
+    expect(await refresh(body.refresh_token)).toMatchObject({ body: { error: "invalid_grant" }, status: 400 });
+    expect((await refresh(fewer.refresh_token)).body.scope).toBe("core.rules.read");
+    expect(await stored()).toEqual([{ permission_id: "core.rules.read", resource_ids: [], resource_scope_access: "all", team_id: "one" }]);
+
+    const { rows } = await pool.query("SELECT count(*)::int AS count FROM audit_events WHERE reason_code = 'replaced_by_consent'");
+    expect(rows).toEqual([{ count: 2 }]);
+  });
+
+  test("keeps what a registered app was granted in the teams the new consent doesn't name", async () => {
+    const both = (await exchange(await consent({ permissionIds: ["core.rules.read"], teamIds: ["one", "two"] }))).body;
+    await exchange(await consent({ permissionIds: ["core.rules.read"], teamIds: ["one"] }));
+
+    expect(await count("oauth_grants")).toBe(2);
+    expect((await refresh(both.refresh_token)).body.teams).toEqual([{ id: "two", name: "Two", scope: "core.rules.read" }]);
+  });
+
+  test("leaves another app's grants alone", async () => {
+    await pool.query("UPDATE oauth_clients SET grant_types = '{authorization_code,refresh_token}' WHERE id = 'dcr_other'");
+    const other = (await exchange(await consent({ clientId: "dcr_other", permissionIds: ["core.rules.read"], teamIds: ["one"] }), { client_id: "dcr_other" })).body;
+    await exchange(await consent({ permissionIds: ["core.rules.read"], teamIds: ["one"] }));
+
+    expect((await refresh(other.refresh_token, "dcr_other")).status).toBe(200);
+  });
+
+  test("keeps the Recommand CLI logged in on every device it logged in on", async () => {
+    await ensureCliOAuthClient();
+    const login = async (port: number) => {
+      const cliRedirectUri = `http://127.0.0.1:${port}/callback`;
+      const code = await consent({ clientId: CLI_CLIENT_ID, permissionIds: ["core.rules.read"], redirect: cliRedirectUri, teamIds: ["one"] });
+
+      return (
+        await token({ client_id: CLI_CLIENT_ID, code, code_verifier: codeVerifier, grant_type: "authorization_code", redirect_uri: cliRedirectUri })
+      ).body;
+    };
+    const laptop = await login(53_817);
+    const desktop = await login(53_818);
+
+    expect(await count("oauth_grants")).toBe(2);
+    expect((await refresh(laptop.refresh_token, CLI_CLIENT_ID)).status).toBe(200);
+    expect((await refresh(desktop.refresh_token, CLI_CLIENT_ID)).status).toBe(200);
+  });
+});
+
 describe("the Recommand CLI", () => {
   test("stays logged in with a refresh token", async () => {
     await ensureCliOAuthClient();

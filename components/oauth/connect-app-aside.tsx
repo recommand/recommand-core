@@ -7,7 +7,8 @@ import type { FunctionComponent, ReactNode } from "react";
 type Props = {
   appName: string;
   connectsTo: ("api" | "mcp")[];
-  globalOnly?: boolean;
+  /** Whether the app could reach more than the teams the user picks: it asks for global permissions. */
+  reachesAccount?: boolean;
 };
 
 const Assurance: FunctionComponent<{ description: string; icon: ReactNode; title: string }> = ({ description, icon, title }) => (
@@ -25,7 +26,7 @@ const Assurance: FunctionComponent<{ description: string; icon: ReactNode; title
 );
 
 /** What connecting an app means, beside the consent screen. Everything here is also on the screen itself or in the account. */
-export const ConnectAppAside: FunctionComponent<Props> = ({ appName, connectsTo, globalOnly = false }) => {
+export const ConnectAppAside: FunctionComponent<Props> = ({ appName, connectsTo, reachesAccount = false }) => {
   const { t } = useTranslation();
 
   return (
@@ -64,14 +65,14 @@ export const ConnectAppAside: FunctionComponent<Props> = ({ appName, connectsTo,
           </span>
 
           <span className="text-sm font-semibold whitespace-nowrap text-sidebar-primary-foreground">
-            {globalOnly ? t`Your account` : t`Your teams`}
+            {reachesAccount ? t`Your account` : t`Your teams`}
           </span>
         </div>
       </div>
 
       <ul className="flex flex-col gap-6">
         <Assurance
-          description={globalOnly ? t`Only with the permissions you pick` : t`Only in the teams you pick`}
+          description={reachesAccount ? t`Only with the permissions you pick` : t`Only in the teams you pick`}
           icon={<UserRound strokeWidth={2.25} />}
           title={t`The app acts as you`}
         />

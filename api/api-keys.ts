@@ -1,14 +1,17 @@
 import { zodValidator } from "@recommand/lib/zod-validator";
+import type { Context } from "hono";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import "zod-openapi/extend";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { Server } from "@recommand/lib/api";
+import type { ApiKeyWithPermissions } from "@core/data/api-keys";
 import { createApiKey, deleteApiKey, getApiKeys, getApiKeyCreationStatus, getAvailableApiKeyPermissions, setApiKeyPermissions } from "@core/data/api-keys";
 import {
   NotAuthorizedError,
   PermissionNotRegisteredError,
 } from "@core/data/permissions";
+import type { AuthenticatedUserContext } from "@core/lib/auth-middleware";
 import { requireTeamAccess } from "@core/lib/auth-middleware";
 import { MAX_API_KEY_EXPIRES_IN_SECONDS } from "@core/lib/api-key-expiry";
 import { InvalidResourceScopeError } from "@core/data/principal-permissions";
@@ -20,10 +23,16 @@ import {
   resourceScopeSchema,
 } from "@core/lib/api-docs";
 import { audit } from "@core/lib/audit";
-import { getRegisteredResourceScopeTypes, resourceScopeCovers } from "@core/lib/permissions";
+import { CLIENT_ASSERTION_KEY_NAME } from "@core/lib/oauth/client-assertion-key";
+import { getRegisteredResourceScopeTypes, getResourceScopeType, resourceScopeCovers } from "@core/lib/permissions";
 import { getRequestResourceScope, requirePermission } from "@core/lib/permissions/permission-middleware";
 
 const server = new Server();
+
+// A key with this name is taken for one issued for a team's signed assertion, which can do less
+const requestedNameSchema = z.string().refine((name) => name !== CLIENT_ASSERTION_KEY_NAME, {
+  message: "This name is reserved for keys issued for a signed assertion. Choose another name.",
+});
 
 const requestedPermissionIdsSchema = z.array(z.string()).optional().openapi({
   description: "The ids of the team and global permissions for the key.",
@@ -47,7 +56,7 @@ export const createApiKeyBodySchema = z.discriminatedUnion("type", [
     expiresInSeconds: z.number().int().min(1).max(MAX_API_KEY_EXPIRES_IN_SECONDS).optional().openapi({
       description: "Seconds until the key expires. Without it, the key doesn't expire.",
     }),
-    name: z.string(),
+    name: requestedNameSchema,
     permissionIds: requestedPermissionIdsSchema,
     resourceScopes: requestedResourceScopesSchema,
     type: z.literal("basic"),
@@ -60,7 +69,7 @@ export const createApiKeyBodySchema = z.discriminatedUnion("type", [
       .max(MAX_API_KEY_EXPIRES_IN_SECONDS)
       .default(24 * 60 * 60)
       .openapi({ description: "Seconds until the key expires." }),
-    name: z.string(),
+    name: requestedNameSchema,
     permissionIds: requestedPermissionIdsSchema,
     resourceScopes: requestedResourceScopesSchema,
     type: z.literal("jwt"),
@@ -140,6 +149,38 @@ const resourceScopeTypeSchema = z
   })
   .openapi({ ref: "ResourceScopeType" });
 
+/**
+ * The keys as the request may see them: a key limited to some resources lists, of those, only the
+ * ones the request's own credential can see, as the resources to pick from are. A credential limited
+ * to some resources would otherwise learn the IDs of others from the user's other keys.
+ */
+const withVisibleResourceScopes = async <E extends AuthenticatedUserContext>(c: Context<E>, apiKeys: ApiKeyWithPermissions[]) => {
+  const resourceTypes = [...new Set(apiKeys.flatMap(({ resourceScopes }) => resourceScopes.map(({ resourceType }) => resourceType)))];
+  const visible = new Map(
+    await Promise.all(
+      resourceTypes.map(async (resourceType) => {
+        const readPermissionId = getResourceScopeType(resourceType)?.readPermissionId;
+
+        return [resourceType, readPermissionId ? await getRequestResourceScope(c, readPermissionId) : null] as const;
+      })
+    )
+  );
+
+  return apiKeys.map((apiKey) => ({
+    ...apiKey,
+    resourceScopes: apiKey.resourceScopes.map((resourceScope) =>
+      resourceScope.access === "selected"
+        ? {
+            ...resourceScope,
+            resourceIds: resourceScope.resourceIds.filter((id) =>
+              resourceScopeCovers(visible.get(resourceScope.resourceType) ?? null, { id, type: resourceScope.resourceType })
+            ),
+          }
+        : resourceScope
+    ),
+  }));
+};
+
 const _getApiKeys = server.get(
   "/:teamId/api-keys",
   requireTeamAccess(),
@@ -152,7 +193,7 @@ const _getApiKeys = server.get(
   ),
   async (c) => {
     try {
-      const apiKeys = await getApiKeys(c.var.user.id, c.var.team.id);
+      const apiKeys = await withVisibleResourceScopes(c, await getApiKeys(c.var.user.id, c.var.team.id));
       return c.json(
         actionSuccess({
           apiKeys,

@@ -3,6 +3,7 @@ import { PageTemplate } from "@core/components/page-template";
 import { StatusLabel } from "@core/components/ui/status-pixel";
 import { appFetch, rc } from "@recommand/lib/client";
 import type { TeamMembers } from "api/team-members";
+import type { Roles } from "api/roles";
 import type { Auth } from "api/auth";
 import type { TeamLogo } from "api/team-logo";
 import { useEffect, useMemo, useRef, useState, useCallback, type ReactNode } from "react";
@@ -13,15 +14,18 @@ import { Input } from "@core/components/ui/input";
 import { Spinner } from "@core/components/ui/spinner";
 import { toast } from "@core/components/ui/sonner";
 import { stringifyActionFailure } from "@recommand/lib/utils";
-import type { MinimalTeamMember } from "@core/data/team-members";
+import type { TeamMemberWithRoles } from "@core/data/team-members";
+import { RolePicker } from "@core/components/permissions/role-picker";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@core/components/ui/tooltip";
 import { useActiveTeam, useHasPermission, useFeatures, useUser } from "@core/hooks/user";
 import { Copy, Upload } from "lucide-react";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
 import { DateTime } from "@core/components/date-time";
 import { DetailItem, DetailList } from "@core/components/detail-list";
 import { FormDialog } from "@core/components/form-dialog";
-import { FormField } from "@core/components/form-section";
+import { FormField, fieldLabelClassName } from "@core/components/form-section";
 import { Section } from "@core/components/section";
+import { TwoFactorRequirement } from "./two-factor-requirement";
 import { SettingsTabs } from "@core/components/settings-tabs";
 import { EditTeamDialog } from "@core/components/team-dialogs";
 import { useNavigate, Link } from "react-router";
@@ -31,15 +35,51 @@ import { useTranslation } from "@core/hooks/use-translation";
 import { useUIConfig } from "@core/lib/ui-config-store";
 import { SETTINGS_UI_CONFIG, type SettingsUIConfig } from "@core/lib/settings-ui-config";
 import { languageOptionLabel } from "@core/lib/languages";
+import { isInteractiveTarget } from "@core/lib/dom";
 import { cn } from "@core/lib/utils";
 import type { Languages } from "@core/api/languages";
 
 const client = rc<TeamMembers>("core");
+const rolesClient = rc<Roles>("core");
+
+type Role = { description: string; id: string; memberIds: string[]; name: string; permissionIds: string[] };
+
+/** The team's roles, for those who manage the team: only they may read them. `null` until they are loaded. */
+function useTeamRoles(teamId: string | undefined, enabled: boolean) {
+  const [roles, setRoles] = useState<Role[] | null>(null);
+  const [hasFailed, setHasFailed] = useState(false);
+
+  useEffect(() => {
+    setRoles(null);
+    setHasFailed(false);
+    if (!teamId || !enabled) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await rolesClient["auth"]["teams"][":teamId"]["roles"].$get({ param: { teamId } });
+        const json = await response.json();
+        if (cancelled) return;
+        if (json.success && "roles" in json) setRoles(json.roles);
+        else setHasFailed(true);
+      } catch {
+        if (!cancelled) setHasFailed(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [teamId, enabled]);
+
+  return { hasFailed, roles };
+}
 const authClient = rc<Auth>("core");
 const teamLogoClient = rc<TeamLogo>("core");
 const languagesClient = rc<Languages>("core");
 
 type Language = { code: string; name: string };
+
+// Null for who can't manage the team, and so isn't told
+type ListedMember = TeamMemberWithRoles & { twoFactorEnabled: boolean | null };
 
 const EMPTY_UI_CONFIG: SettingsUIConfig = {};
 
@@ -93,10 +133,12 @@ function TeamTab({
 }) {
   const { t, language } = useTranslation();
   const activeTeam = useActiveTeam();
+  const canReadMembers = useHasPermission("core.members.read");
   const navigate = useNavigate();
   const fetchTeams = useUserStore((x) => x.fetchTeams);
   const uiConfig = useUIConfig<SettingsUIConfig>(SETTINGS_UI_CONFIG, EMPTY_UI_CONFIG);
-  const [teamMembers, setTeamMembers] = useState<MinimalTeamMember[]>([]);
+  const [teamMembers, setTeamMembers] = useState<ListedMember[]>([]);
+  const { hasFailed: haveRolesFailed, roles } = useTeamRoles(activeTeam?.id, canManageTeam);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -104,7 +146,7 @@ function TeamTab({
   const [deleteBlocker, setDeleteBlocker] = useState<string | null>(null);
 
   const fetchTeamMembers = useCallback(async () => {
-    if (!activeTeam?.id) {
+    if (!activeTeam?.id || !canReadMembers) {
       setTeamMembers([]);
       setIsLoading(false);
       return;
@@ -138,7 +180,7 @@ function TeamTab({
     } finally {
       setIsLoading(false);
     }
-  }, [activeTeam?.id]);
+  }, [activeTeam?.id, canReadMembers]);
 
   useEffect(() => {
     fetchTeamMembers();
@@ -223,9 +265,11 @@ function TeamTab({
     return [...members].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   }, [teamMembers, search]);
   const pendingCount = teamMembers.filter((member) => !member.user.emailVerified).length;
-  const isOnlyMember = teamMembers.length <= 1;
+  // A team always keeps a manager with a confirmed email, so the only one can't leave or be removed
+  const managers = teamMembers.filter((member) => member.isManager && member.user.emailVerified && !member.user.isAdmin);
+  const onlyManagerId = managers.length === 1 ? managers[0]!.user.id : null;
 
-  const columns: ColumnDef<MinimalTeamMember>[] = [
+  const columns: ColumnDef<ListedMember>[] = [
     {
       id: "member",
       header: t`Member`,
@@ -242,8 +286,18 @@ function TeamTab({
             >
               {initials(email)}
             </span>
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="truncate text-sm">{email}</span>
+            <div className="flex max-w-44 min-w-0 items-center gap-2 2xl:max-w-none">
+              {canManageTeam ? (
+                <Link
+                  className="truncate text-sm hover:underline"
+                  title={email}
+                  to={`/team/member/${id}`}
+                >
+                  {email}
+                </Link>
+              ) : (
+                <span className="truncate text-sm" title={email}>{email}</span>
+              )}
               {isYou && <span className="text-micro text-muted-foreground uppercase">{t`You`}</span>}
             </div>
           </div>
@@ -251,29 +305,62 @@ function TeamTab({
       },
     },
     {
-      id: "permissions",
-      header: t`Permissions`,
-      cell: ({ row }) =>
-        canManageTeam ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            nativeButton={false}
-            render={<Link to={`/team/member/${row.original.user.id}`} />}
-          >
-            {t`Manage`}
-          </Button>
-        ) : null,
+      id: "roles",
+      header: t`Roles`,
+      cell: ({ row }) => {
+        const { individualPermissionCount, isManager, roles: held } = row.original;
+        const individual =
+          individualPermissionCount === 0
+            ? null
+            : individualPermissionCount === 1
+              ? t`1 individual permission`
+              : t`${individualPermissionCount} individual permissions`;
+        // The first of these is what the member's access comes down to; the others go under it
+        const [main, ...others] = [
+          held.length > 0 ? held.map((role) => role.name).join(", ") : individual,
+          isManager ? t`Manages the team` : null,
+          held.length > 0 ? individual : null,
+        ].filter((part) => part !== null);
+        return (
+          // Wraps where the table is narrow, so the actions at the end of the row stay in view
+          <div className="flex min-w-28 flex-col gap-0.5 whitespace-normal">
+            <span className={cn("text-sm", !main && "text-muted-foreground")}>{main ?? t`No permissions`}</span>
+            {others.length > 0 && (
+              <span className="flex flex-wrap gap-x-1 text-xs text-muted-foreground">
+                {others.map((part, index) => (
+                  <span key={part}>{index < others.length - 1 ? `${part} ·` : part}</span>
+                ))}
+              </span>
+            )}
+          </div>
+        );
+      },
     },
     {
       id: "status",
       header: t`Status`,
-      cell: ({ row }) =>
-        row.original.user.emailVerified ? (
-          <StatusLabel tone="positive" className="text-sm font-normal whitespace-nowrap">{t`Active`}</StatusLabel>
-        ) : (
-          <StatusLabel tone="attention" shape="outline" className="text-sm font-normal whitespace-nowrap">{t`Invited`}</StatusLabel>
-        ),
+      cell: ({ row }) => {
+        const { twoFactorEnabled, user } = row.original;
+        if (!user.emailVerified) {
+          return <StatusLabel tone="attention" shape="outline" className="text-sm font-normal whitespace-nowrap">{t`Invited`}</StatusLabel>;
+        }
+
+        return (
+          <div className="flex flex-col gap-0.5">
+            <StatusLabel tone="positive" className="text-sm font-normal whitespace-nowrap">{t`Active`}</StatusLabel>
+            {twoFactorEnabled === null ? null : (
+              <span
+                className={cn(
+                  "text-xs whitespace-nowrap",
+                  !twoFactorEnabled && activeTeam?.requireTwoFactor ? "text-warning-foreground" : "text-muted-foreground"
+                )}
+              >
+                {twoFactorEnabled ? t`2FA on` : t`2FA off`}
+              </span>
+            )}
+          </div>
+        );
+      },
     },
     {
       id: "joined",
@@ -293,9 +380,31 @@ function TeamTab({
             header: "",
             cell: ({ row }) => {
               const isYou = row.original.user.id === currentUserId;
-              // The only member cannot leave: the team would have no one left
-              // to manage it. Deleting the team is the way out.
-              if (isYou && isOnlyMember) return null;
+              if (row.original.user.id === onlyManagerId) {
+                // Shown and switched off, with the reason, so the way out is clear: give someone else
+                // the permission, or delete the team
+                return (
+                  <div className="flex justify-end">
+                    <Tooltip>
+                      <TooltipTrigger render={<span onClick={(event) => event.stopPropagation()} tabIndex={0} />}>
+                        <Button variant="ghost-destructive" size="sm" disabled>
+                          {isYou ? t`Leave` : t`Remove`}
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent side="left" className="flex-col items-start gap-0.5 py-1.5">
+                        <span className="font-medium">
+                          {isYou ? t`You're the only team manager` : t`The only team manager`}
+                        </span>
+                        <span>
+                          {isYou
+                            ? t`A team always keeps a manager, so you can't leave yet. Open another member and give them Manage team first.`
+                            : t`A team always keeps a manager, so this member can't be removed yet. Give another member Manage team first.`}
+                        </span>
+                      </TooltipContent>
+                    </Tooltip>
+                  </div>
+                );
+              }
               return (
                 <div className="flex justify-end">
                   <ConfirmDialog
@@ -316,7 +425,7 @@ function TeamTab({
                 </div>
               );
             },
-          } satisfies ColumnDef<MinimalTeamMember>,
+          } satisfies ColumnDef<ListedMember>,
         ]
       : []),
   ];
@@ -332,42 +441,63 @@ function TeamTab({
     : "";
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <Card className="gap-0 p-0">
-        <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-4">
-          <div className="flex flex-col gap-1">
-            <h2 className="text-base font-title">{t`Members`}</h2>
-            <p className="text-sm text-muted-foreground">
-              {teamMembers.length === 1
-                ? t`1 person · permissions apply to every company in this team`
-                : t`${teamMembers.length} people · permissions apply to every company in this team`}
+    <div className={cn("grid items-start gap-4", canReadMembers ? "lg:grid-cols-[minmax(0,1fr)_22rem]" : "max-w-xl")}>
+      {canReadMembers && (
+        <Card className="@container/members gap-0 p-0">
+          <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-4">
+            <div className="flex flex-col gap-1">
+              <h2 className="text-base font-title">{t`Members`}</h2>
+              <p className="text-sm text-muted-foreground">
+                {teamMembers.length === 1
+                  ? t`1 person · roles and permissions apply to every company in this team`
+                  : t`${teamMembers.length} people · roles and permissions apply to every company in this team`}
+              </p>
+            </div>
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={t`Search members`}
+              aria-label={t`Search members`}
+              className="w-56"
+            />
+          </div>
+          {isLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Spinner className="size-6 text-muted-foreground" />
+            </div>
+          ) : (
+            // A narrow card leaves out the fourth column, when the member joined, to keep the actions in view
+            <div className="[&_tr>*:first-child]:pl-5 [&_tr>*:last-child]:pr-5 @max-2xl/members:[&_tr>*:nth-child(4)]:hidden">
+              <DataTable
+                columns={columns}
+                table={table}
+                arrangement="gutter"
+                // The row opens the member's page, where roles and permissions are changed. The email
+                // is the link to it, so the row itself is no second stop for the keyboard.
+                rowProps={
+                  canManageTeam
+                    ? (row) => ({
+                        className: "cursor-pointer",
+                        onClick: (event) => {
+                          if (isInteractiveTarget(event.target, event.currentTarget)) return;
+                          navigate(`/team/member/${row.original.user.id}`);
+                        },
+                        tabIndex: -1,
+                      })
+                    : undefined
+                }
+              />
+            </div>
+          )}
+          {pendingCount > 0 && (
+            <p className="px-5 py-4 text-xs text-muted-foreground">
+              {pendingCount === 1
+                ? t`1 invite is waiting to be accepted`
+                : t`${pendingCount} invites are waiting to be accepted`}
             </p>
-          </div>
-          <Input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={t`Search members`}
-            aria-label={t`Search members`}
-            className="w-56"
-          />
-        </div>
-        {isLoading ? (
-          <div className="flex items-center justify-center py-8">
-            <Spinner className="size-6 text-muted-foreground" />
-          </div>
-        ) : (
-          <div className="[&_tr>*:first-child]:pl-5 [&_tr>*:last-child]:pr-5">
-            <DataTable columns={columns} table={table} arrangement="gutter" />
-          </div>
-        )}
-        {pendingCount > 0 && (
-          <p className="px-5 py-4 text-xs text-muted-foreground">
-            {pendingCount === 1
-              ? t`1 invite is waiting to be accepted`
-              : t`${pendingCount} invites are waiting to be accepted`}
-          </p>
-        )}
-      </Card>
+          )}
+        </Card>
+      )}
 
       <div className="flex flex-col gap-4">
         <Section
@@ -407,6 +537,16 @@ function TeamTab({
           </DetailList>
         </Section>
 
+        {canManageTeam && activeTeam && (
+          <TwoFactorRequirement
+            lackingCount={
+              isLoading || !canReadMembers ? null : teamMembers.filter((member) => member.user.emailVerified && !member.twoFactorEnabled).length
+            }
+            onChanged={fetchTeams}
+            team={activeTeam}
+          />
+        )}
+
         {canManageTeam && (
           <div className="flex items-center justify-between gap-3 rounded-lg border bg-background px-4 py-3">
             <div className="flex flex-col gap-0.5">
@@ -431,7 +571,7 @@ function TeamTab({
         )}
       </div>
 
-      <InviteMemberDialog open={isInviteOpen} onOpenChange={onInviteOpenChange} onInvited={fetchTeamMembers} />
+      <InviteMemberDialog open={isInviteOpen} onOpenChange={onInviteOpenChange} onInvited={fetchTeamMembers} haveRolesFailed={haveRolesFailed} roles={roles} />
       {canManageTeam && <EditTeamDialog team={activeTeam} open={isEditOpen} onOpenChange={setIsEditOpen} />}
     </div>
   );
@@ -537,26 +677,34 @@ function InviteMemberDialog({
   open,
   onOpenChange,
   onInvited,
+  haveRolesFailed,
+  roles,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onInvited: () => void;
+  haveRolesFailed: boolean;
+  /** `null` until they are loaded. Whether the team has any decides what the member gets, so inviting waits for it. */
+  roles: Role[] | null;
 }) {
   const { t } = useTranslation();
   const activeTeam = useActiveTeam();
   const [email, setEmail] = useState("");
+  const [roleIds, setRoleIds] = useState<string[]>([]);
+  const permissionCount = new Set((roles ?? []).filter((role) => roleIds.includes(role.id)).flatMap((role) => role.permissionIds)).size;
 
   const handleInvite = async () => {
-    if (!activeTeam?.id || !email.trim()) return false;
+    if (!activeTeam?.id || !email.trim() || !roles) return false;
     const response = await client["auth"]["teams"][":teamId"]["members"].$post({
       param: { teamId: activeTeam.id },
-      json: { email: email.trim() },
+      // Without `roleIds` the member gets the default permissions, with an empty list none at all
+      json: { email: email.trim(), ...(roles.length > 0 ? { roleIds } : {}) },
     });
     const json = await response.json();
     if (!json.success) {
       throw new Error(t(stringifyActionFailure(json.errors)) || t`Failed to add team member`);
     }
-    toast.success(json.message ? t(json.message) : t`Team member added successfully`);
+    toast.success("message" in json && json.message ? t(json.message) : t`Team member added successfully`);
     onInvited();
   };
 
@@ -564,12 +712,19 @@ function InviteMemberDialog({
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      onClosed={() => setEmail("")}
+      onClosed={() => {
+        setEmail("");
+        setRoleIds([]);
+      }}
       size="sm"
       title={t`Invite member`}
-      description={t`Someone without an account gets an email to set a password. New members get every permission except managing the team; change them under Manage.`}
+      description={
+        roles?.length === 0
+          ? t`Someone without an account gets an email to set a password.`
+          : t`Someone without an account gets an email to set a password. They can do what the roles you choose allow; change that later on the member's page.`
+      }
       submitLabel={t`Invite`}
-      canSubmit={email.trim() !== ""}
+      canSubmit={email.trim() !== "" && roles !== null}
       onSubmit={handleInvite}
     >
       <FormField label={t`Email`} htmlFor="invite-email">
@@ -584,6 +739,33 @@ function InviteMemberDialog({
           placeholder="name@company.com"
         />
       </FormField>
+      <div className="flex flex-col gap-2">
+        <label className={fieldLabelClassName} htmlFor="invite-roles">
+          {t`Roles`}
+        </label>
+        {roles === null ? (
+          haveRolesFailed ? (
+            <p className="text-sm text-muted-foreground">{t`Failed to load the roles. Reload the page to invite someone.`}</p>
+          ) : (
+            <Spinner className="size-5 text-muted-foreground" />
+          )
+        ) : roles.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {t`This team has no roles, so the member starts with the default permissions, which don't include managing the team. Change them on the member's page.`}
+          </p>
+        ) : (
+          <>
+            <RolePicker id="invite-roles" onChange={setRoleIds} roles={roles} value={roleIds} />
+            <p className="text-xs text-muted-foreground">
+              {roleIds.length === 0
+                ? t`Without a role the member starts without permissions.`
+                : permissionCount === 1
+                  ? t`Starts with 1 permission. Managing the team is given separately, on the member's page.`
+                  : t`Starts with ${permissionCount} permissions. Managing the team is given separately, on the member's page.`}
+            </p>
+          </>
+        )}
+      </div>
     </FormDialog>
   );
 }

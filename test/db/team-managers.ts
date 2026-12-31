@@ -11,7 +11,7 @@ const { createSession } = await import("../../lib/session");
 
 const app = new Hono<AuthenticatedUserContext>();
 app.get("/login/:userId", async (c) => {
-  await createSession(c, { id: c.req.param("userId"), isAdmin: false });
+  await createSession(c, { id: c.req.param("userId"), isAdmin: false }, "password");
 
   return c.json({ ok: true });
 });

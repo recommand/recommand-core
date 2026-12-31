@@ -4,6 +4,7 @@ import { AuthHeading, AuthLayout } from "@core/components/auth-layout";
 import { ConnectAppAside } from "@core/components/oauth/connect-app-aside";
 import { ConsentPermissionList } from "@core/components/oauth/consent-permission-list";
 import { type ResourceScopeChoice, ResourceScopeChoiceField, useNotLimitedLabels } from "@core/components/permissions/resource-scope-choice";
+import { ChooseLogin, hasToChooseLogin, useHasToChooseLogin } from "@core/components/two-factor/choose-login";
 import { Alert, AlertDescription, AlertTitle } from "@core/components/ui/alert";
 import { Button } from "@core/components/ui/button";
 import { Checkbox } from "@core/components/ui/checkbox";
@@ -16,6 +17,7 @@ import {
   selectInitialPermissionIds,
   selectOfferedPermissionIds,
 } from "@core/lib/oauth/consent-selection";
+import { useUserStore } from "@core/lib/user-store";
 import { cn } from "@core/lib/utils";
 import { appIdentity } from "@recommand/lib/app-identity-client";
 import { rc } from "@recommand/lib/client";
@@ -41,7 +43,13 @@ type Consent = {
     scope: "global" | "team";
   }[];
   redirectHost: string;
-  teams: { id: string; name: string; permissionIds: string[]; resourceScopeTypes: { description?: string; id: string; name: string; notLimitedLabel?: string }[] }[];
+  teams: {
+    id: string;
+    lacksTwoFactor: boolean;
+    name: string;
+    permissionIds: string[];
+    resourceScopeTypes: { description?: string; id: string; name: string; notLimitedLabel?: string }[];
+  }[];
 };
 
 type Resource = { id: string; name: string };
@@ -104,6 +112,8 @@ const AuthorizePage: FunctionComponent = () => {
   const [resources, setResources] = useState<Record<string, Resource[] | "failed" | "loading">>({});
   const { t } = useTranslation();
   const labelNotLimited = useNotLimitedLabels();
+  const fetchUser = useUserStore((state) => state.fetchUser);
+  const isChoosingLogin = useHasToChooseLogin();
 
   const loadResources = async (teamId: string, resourceType: string) => {
     const key = limitKey(teamId, resourceType);
@@ -149,10 +159,20 @@ const AuthorizePage: FunctionComponent = () => {
   };
 
   useEffect(() => {
+    if (isChoosingLogin) {
+      return;
+    }
+
     const load = async () => {
       const response = await client.oauth.authorize.$get({ query: parameters });
       const data = await response.json();
       if (response.status === 401) {
+        // Refused too for someone who signed up and still has to choose how to log in: they do that here first
+        await fetchUser().catch(() => undefined);
+        if (hasToChooseLogin(useUserStore.getState())) {
+          return;
+        }
+
         // Only someone signed in to the dashboard can consent
         navigate(`/login?${new URLSearchParams({ returnTo: `${window.location.pathname}${window.location.search}` })}`);
 
@@ -180,7 +200,7 @@ const AuthorizePage: FunctionComponent = () => {
       }
     };
     load().catch(() => setError(t`An unexpected error occurred`));
-  }, [parameters]);
+  }, [parameters, isChoosingLogin]);
 
   const decide = async (approved: boolean) => {
     const response = await client.oauth.authorize.$post({
@@ -200,6 +220,10 @@ const AuthorizePage: FunctionComponent = () => {
 
     window.location.assign(data.redirectTo);
   };
+
+  if (isChoosingLogin) {
+    return <ChooseLogin />;
+  }
 
   if (error || errorRedirect) {
     return (
@@ -233,6 +257,8 @@ const AuthorizePage: FunctionComponent = () => {
   // Its own name, else the host that identifies it, else where it sends the user back to
   const appName = consent.client.name ?? consent.client.host ?? consent.redirectHost;
   const requestsTeamPermissions = consent.permissions.some((permission) => permission.scope === "team");
+  // Only the ones the user holds are listed, so this is what the app could reach beyond the teams
+  const requestsGlobalPermissions = consent.permissions.some((permission) => permission.scope === "global");
   const offeredPermissions = consent.permissions.filter((permission) => offered.has(permission.id));
   const requestedTeamCount = consent.permissions.filter((permission) => permission.scope === "team").length;
   // Limited to resources without any of them, the app would reach nothing there
@@ -247,7 +273,7 @@ const AuthorizePage: FunctionComponent = () => {
   return (
     <AuthLayout
       asideContent={
-        <ConnectAppAside appName={appName} connectsTo={consent.connectsTo} globalOnly={!requestsTeamPermissions} />
+        <ConnectAppAside appName={appName} connectsTo={consent.connectsTo} reachesAccount={!requestsTeamPermissions || requestsGlobalPermissions} />
       }
       width="medium"
     >
@@ -256,7 +282,11 @@ const AuthorizePage: FunctionComponent = () => {
           eyebrow={t`Authorize access`}
           title={
             <span className="break-words">
-              {requestsTeamPermissions ? t`${appName} wants access to your teams` : t`${appName} wants access to your account`}
+              {!requestsTeamPermissions
+                ? t`${appName} wants access to your account`
+                : requestsGlobalPermissions
+                  ? t`${appName} wants access to your account and teams`
+                  : t`${appName} wants access to your teams`}
             </span>
           }
         />
@@ -339,7 +369,9 @@ const AuthorizePage: FunctionComponent = () => {
                       </label>
 
                       <span className="shrink-0 text-right text-[13px] text-muted-foreground">
-                        {disabled
+                        {choice.lacksTwoFactor
+                          ? t`Requires two-factor authentication`
+                          : disabled
                           ? t`No matching permissions`
                           : held === requestedTeamCount
                             ? requestedTeamCount === 1
@@ -392,6 +424,12 @@ const AuthorizePage: FunctionComponent = () => {
           ) : (
             <p className="text-sm text-muted-foreground">{t`You're not a member of any team.`}</p>
           )}
+
+          {consent.teams.some((choice) => choice.lacksTwoFactor) ? (
+            <p className="text-[13px] text-muted-foreground">
+              {t`Set up two-factor authentication under Account to connect apps to a team that requires it.`}
+            </p>
+          ) : null}
         </Section>
       ) : null}
 

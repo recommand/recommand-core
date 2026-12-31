@@ -376,8 +376,9 @@ const _token = server.post(
     let grant: OAuthGrant;
     let permissionGrantsByTeam: Map<string, PermissionGrant[]>;
     let globalPermissionIds: string[];
+    let replacedGrantIds: string[];
     try {
-      ({ globalPermissionIds, grant, permissionGrantsByTeam } = await createGrant({
+      ({ globalPermissionIds, grant, permissionGrantsByTeam, replacedGrantIds } = await createGrant({
         client,
         permissionIds: authorization.permissionIds,
         resourceScopes: authorization.resourceScopes,
@@ -392,6 +393,19 @@ const _token = server.post(
 
       throw error;
     }
+    await Promise.all(
+      replacedGrantIds.map((grantId) =>
+        audit(c, {
+          action: "revoke_access",
+          actorUserId: authorization.userId,
+          metadata: { clientId: client.id, replacedByGrantId: grant.id },
+          objectId: grantId,
+          objectType: "core.oauth_grant",
+          reasonCode: "replaced_by_consent",
+          subsystem: "core.oauth",
+        })
+      )
+    );
     // The code was presented again while the grant was being made
     if (!(await recordAuthorizationCodeGrant(authorization, grant.id))) {
       await deleteReusedCodeGrant(c, grant.id);

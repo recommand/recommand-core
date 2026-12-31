@@ -19,6 +19,7 @@ registerPermission({ delegation: "all", id: "test.write", name: "Write", prerequ
 registerPermission({ delegation: "opt_in", id: "test.optional", name: "Optional", prerequisiteActorPermissionIds: [] });
 registerPermission({ id: "test.undelegated", name: "Undelegated", prerequisiteActorPermissionIds: [] });
 registerPermission({ delegation: "all", id: "test.global", name: "Global", prerequisiteActorPermissionIds: [], scope: "global" });
+registerPermission({ delegation: "never", id: "test.global_own", name: "Global own", prerequisiteActorPermissionIds: [], scope: "global" });
 // About the team's things, which a consent can limit it to; every team has the same two
 registerPermission({ delegation: "all", id: "test.things", name: "Things", prerequisiteActorPermissionIds: [], resourceScopeType: "test.thing" });
 registerResourceScopeType({
@@ -83,9 +84,9 @@ describe("creating a grant", () => {
     await expect(grantFor("member", ["one", "three"], ["test.read"])).rejects.toThrow("Nothing can be granted in these teams: three");
   });
 
-  test("refuses global, undelegated and unknown permissions, and ones the client may not get", async () => {
+  test("refuses undelegated and unknown permissions, and ones the client may not get", async () => {
     await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('member', 'one', 'test.undelegated')");
-    await expect(grantFor("member", ["one"], ["test.global"])).rejects.toThrow("can't be granted");
+    await expect(grantFor("member", ["one"], ["test.global_own"])).rejects.toThrow("can't be granted");
     await expect(grantFor("member", ["one"], ["test.undelegated"])).rejects.toThrow("can't be granted");
     await expect(grantFor("member", ["one"], ["test.unknown"])).rejects.toThrow("can't be granted");
     await expect(grantFor("member", ["one"], ["test.read", "test.write"], "dcr_read")).rejects.toThrow("test.write");
@@ -156,15 +157,28 @@ describe("using a grant", () => {
     expect((await pool.query("SELECT is_admin FROM users WHERE id = 'admin'")).rows).toEqual([{ is_admin: true }]);
   });
 
-  test("loses a global permission its client no longer allows, or once its client isn't first-party", async () => {
-    const { grant } = await grantFor("admin", [], ["test.global"], "first_party_cli");
-    const canGlobally = () => hasPrincipalGlobalPermission({ grantId: grant.id, type: "oauth_grant", userId: "admin" }, "test.global");
+  test("gives any client a global permission, unless it's kept to the user's own credentials", async () => {
+    await pool.query("INSERT INTO user_global_permissions (user_id, permission_id) VALUES ('admin', 'test.global_own')");
+    const { grant, globalPermissionIds } = await grantFor("admin", ["one"], ["test.read", "test.global"]);
+    expect(globalPermissionIds).toEqual(["test.global"]);
+    const canGlobally = (permissionId: string) =>
+      hasPrincipalGlobalPermission({ grantId: grant.id, type: "oauth_grant", userId: "admin" }, permissionId);
+    expect(await canGlobally("test.global")).toBe(true);
+    expect(await canGlobally("test.global_own")).toBe(false);
+    await expect(grantFor("admin", ["one"], ["test.read", "test.global_own"])).rejects.toThrow("test.global_own");
+  });
+
+  test("loses a global permission its client no longer allows, or one only a first-party client can have once it isn't", async () => {
+    await pool.query("INSERT INTO user_global_permissions (user_id, permission_id) VALUES ('admin', 'test.global_own')");
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = '{test.global_own}' WHERE id = 'first_party_cli'");
+    const { grant } = await grantFor("admin", [], ["test.global_own"], "first_party_cli");
+    const canGlobally = () => hasPrincipalGlobalPermission({ grantId: grant.id, type: "oauth_grant", userId: "admin" }, "test.global_own");
 
     await pool.query("UPDATE oauth_clients SET allowed_permissions = '{}' WHERE id = 'first_party_cli'");
     expect(await canGlobally()).toBe(false);
     expect(await listGrantGlobalPermissionIds(grant.id)).toEqual([]);
 
-    await pool.query("UPDATE oauth_clients SET allowed_permissions = '{test.global}', kind = 'dynamic' WHERE id = 'first_party_cli'");
+    await pool.query("UPDATE oauth_clients SET allowed_permissions = '{test.global_own}', kind = 'dynamic' WHERE id = 'first_party_cli'");
     expect(await canGlobally()).toBe(false);
     expect(await listGrantGlobalPermissionIds(grant.id)).toEqual([]);
 
@@ -211,7 +225,7 @@ describe("leaving or deleting a team", () => {
   });
 
   test("deletes a grant once its last team is gone", async () => {
-    const { grant: left } = await grantFor("member", ["two"], ["test.read"]);
+    const { grant: left } = await grantFor("member", ["two"], ["test.read"], "dcr_read");
     const { grant: deleted } = await grantFor("admin", ["one"], ["test.read"]);
     const { grant: both } = await grantFor("member", ["one", "two"], ["test.read"]);
     await removeTeamMember("two", "member");

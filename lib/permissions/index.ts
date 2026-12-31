@@ -76,6 +76,10 @@ export const resourceScopeContains = (outer: ResourceScope, inner: ResourceScope
  * ask for it, `opt_in` too but unticked on the consent screen, so the user grants
  * it deliberately. `never` keeps it to the user's own credentials, their browser
  * session and API keys: an app holding it could keep access after it's disconnected.
+ *
+ * A permission that doesn't state one is `never`, for a team and global, so a package decides
+ * for each of its permissions that apps can have it. An app is only offered a global
+ * permission its user was given explicitly.
  */
 export type PermissionDelegation = "all" | "opt_in" | "never";
 
@@ -97,6 +101,8 @@ export type Permission = {
   isAddedOnTeamCreation?: boolean;
   /** Granted to every user who joins a team, so a new member can do what members could before the permission existed. */
   isAddedOnTeamJoin?: boolean;
+  /** Given to one member at a time and never through a role, so changing a role can't take it from everyone who holds it. */
+  isIndividualOnly?: boolean;
 }
 
 /**
@@ -170,9 +176,9 @@ export function getRegisteredPermission(permissionId: string): Permission | null
   return registeredPermissions[permissionId] ?? null;
 }
 
-/** The team permissions OAuth clients can be granted. */
+/** The permissions any OAuth client can be granted, for a team or global. */
 export const getDelegablePermissions = (): Permission[] =>
-  getRegisteredPermissionsByScope("team").filter((permission) => permission.delegation !== "never");
+  getRegisteredPermissions().filter((permission) => permission.delegation !== "never");
 
 export const getDelegablePermission = (permissionId: string): Permission | null =>
   getDelegablePermissions().find((permission) => permission.id === permissionId) ?? null;
@@ -236,9 +242,9 @@ export const credentialResourceScopes = (permissionGrants: PermissionGrant[]): C
 };
 
 /**
- * Whether an OAuth client can be granted `permissionId`. Dynamic clients can
- * only be granted delegable team permissions; first-party clients can also be
- * granted global permissions that their `allowedPermissions` explicitly lists.
+ * Whether an OAuth client can be granted `permissionId`: any client can be granted
+ * the delegable ones. A first-party client can also be granted the global permissions
+ * its `allowedPermissions` explicitly lists, whatever their delegation.
  */
 export const getClientGrantablePermission = (
   permissionId: string,
@@ -253,12 +259,15 @@ export const getClientGrantablePermission = (
     return null;
   }
 
-  if (permission.scope === "global") {
-    return client.kind === "first_party" && client.allowedPermissions !== null ? permission : null;
-  }
-
-  return permission.delegation !== "never" ? permission : null;
+  return permission.delegation !== "never" || isListedGlobalPermission(permission, client) ? permission : null;
 };
+
+/**
+ * Whether the package that owns a first-party client listed this global permission for it.
+ * Only for a permission the client can be granted, so one its `allowedPermissions` doesn't leave out.
+ */
+const isListedGlobalPermission = (permission: Permission, client: OAuthPermissionClient) =>
+  permission.scope === "global" && client.kind === "first_party" && client.allowedPermissions !== null;
 
 /** The permissions an OAuth client can be granted when it omits `scope`. */
 export const getClientGrantablePermissions = (client: OAuthPermissionClient): Permission[] => {
@@ -275,13 +284,55 @@ export const getClientGrantablePermissions = (client: OAuthPermissionClient): Pe
 export function registerPermission(permission: Permission) {
   registeredPermissions[permission.id] = {
     scope: "team",
-    delegation: "never",
     hasAdminPrerequisite: permission.scope === "global",
     isAddedOnTeamCreation: false,
     isAddedOnTeamJoin: false,
+    isIndividualOnly: false,
     ...permission,
+    // Last, so an explicit `undefined` doesn't open it to apps either
+    delegation: permission.delegation ?? "never",
   };
 }
+
+/** The team permissions a role can hold. */
+export const getRolePermissions = (): Permission[] =>
+  getRegisteredPermissionsByScope("team").filter((permission) => !permission.isIndividualOnly);
+
+/**
+ * A role every new team starts with. The team gets its own copy, which it can change, rename and
+ * delete like any role it makes itself: nothing ties the copy back to this definition.
+ */
+export type StartingRole = {
+  /** In English, like the name. Both are translation keys: a team gets them in its own language. */
+  description: string;
+  /** Identifies the definition in code, so the name teams see can change without anything else changing. */
+  id: string;
+  /** The role the team's creator gets. What it doesn't cover of the creator's permissions is granted to them directly. */
+  isGivenToCreator?: boolean;
+  name: string;
+  /**
+   * What the role holds when a team gets it. A function is called at that moment, so it can choose
+   * from every registered permission, also those of packages that load after the one with the role.
+   */
+  permissionIds: string[] | (() => string[]);
+};
+
+const startingRoles: Record<string, StartingRole> = {};
+
+export function registerStartingRole(role: StartingRole) {
+  startingRoles[role.id] = role;
+}
+
+/** The starting roles with the permissions they hold now, left without any that a role can't hold. */
+export const getStartingRoles = (): (Omit<StartingRole, "permissionIds"> & { permissionIds: string[] })[] => {
+  const allowed = new Set(getRolePermissions().map((permission) => permission.id));
+
+  return Object.values(startingRoles).map((role) => {
+    const permissionIds = typeof role.permissionIds === "function" ? role.permissionIds() : role.permissionIds;
+
+    return { ...role, permissionIds: [...new Set(permissionIds)].filter((id) => allowed.has(id)) };
+  });
+};
 
 registerPermission({
   // An app could invite an account of its own and keep access after it's disconnected
@@ -290,6 +341,8 @@ registerPermission({
   hasAdminPrerequisite: false,
   id: "core.team.manage",
   isAddedOnTeamCreation: true,
+  // A team always keeps a member who holds it, which is only checked where it is granted directly
+  isIndividualOnly: true,
   name: "Manage team",
   prerequisiteActorPermissionIds: ["core.team.manage"],
   resource: "Team",

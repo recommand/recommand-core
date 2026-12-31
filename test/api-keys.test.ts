@@ -4,8 +4,16 @@ import { describe, expect, test } from 'bun:test';
 process.env.DATABASE_URL ??= 'postgres://unused@localhost/unused';
 process.env.JWT_SECRET ??= 'api-keys-test-only-signing-key';
 const { createApiKeyBodySchema } = await import('../api/api-keys');
+const { CLIENT_ASSERTION_KEY_NAME } = await import('../lib/oauth/client-assertion-key');
 
 describe('creating an API key', () => {
+  test('refuses the name of the keys issued for a signed assertion', () => {
+    for (const type of ['basic', 'jwt'] as const) {
+      expect(createApiKeyBodySchema.safeParse({ name: CLIENT_ASSERTION_KEY_NAME, type }).error?.issues).toMatchObject([{ path: ['name'] }]);
+      expect(createApiKeyBodySchema.safeParse({ name: `${CLIENT_ASSERTION_KEY_NAME} 2`, type }).success).toBe(true);
+    }
+  });
+
   test('needs the key type', () => {
     expect(createApiKeyBodySchema.safeParse({ name: 'Key' }).success).toBe(false);
   });

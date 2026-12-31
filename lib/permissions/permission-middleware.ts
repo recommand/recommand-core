@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
+import type { DescribeRouteOptions } from "hono-openapi";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import "zod-openapi/extend";
@@ -14,7 +15,7 @@ import { verifySession } from "../session";
 import { audit } from "@core/lib/audit";
 import { presentsBearerToken, setBearerChallenge } from "@core/lib/oauth/bearer";
 import type { ResourceScope, ScopedResource } from "@core/lib/permissions";
-import { credentialResourceScopes, getDelegablePermission, resourceScopeCovers } from "@core/lib/permissions";
+import { credentialResourceScopes, getDelegablePermission, getRegisteredPermission, getResourceScopeType, resourceScopeCovers } from "@core/lib/permissions";
 import { hasRequestGlobalPermission } from "@core/lib/permissions/request-global-permission";
 
 /**
@@ -108,6 +109,8 @@ export type RequirePermissionOptions =
        * out of its reach as well, so it can't tell a resource it may not see from one that isn't there.
        */
       notFound: (c: Context) => Promise<Response> | Response;
+      /** How the operation's OpenAPI description documents `notFound`'s answer, such as its `404`. */
+      notFoundResponse?: DescribeRouteOptions["responses"];
       /**
        * Names the resource the request acts on, and the request passes when the credential's resource
        * scope reaches it. `null` is for a resource that doesn't exist or that belongs to the whole team,
@@ -120,7 +123,7 @@ export type RequirePermissionOptions =
 /**
  * Lets the request through when its user, or the API key or OAuth grant it authenticated with, holds the team permission
  * for what the request acts on, and sets `c.var.resourceScope` to the resources it reaches with it.
- * The operation's OpenAPI description gains the 403, which names the permission, and lists the permission on
+ * The operation's OpenAPI description gains the 403, which names the permission, and `notFoundResponse`, and lists the permission on
  * its `httpBasic` and `jwt` security requirements, and on `oauth2` when an app can be granted it. A route that sets
  * its own `security` must do so before this middleware, since a later description replaces it.
  */
@@ -196,7 +199,22 @@ export function requirePermission(permissionId: string, options: RequirePermissi
     await next();
   });
   const documentation = describeRoute({
-    responses: describeErrorResponse(403, `The credential lacks the \`${permissionId}\` permission, or the team can't use this operation.`, insufficientPermissionBody),
+    // A getter, as `security` below: whether the permission can be held for some resources only is
+    // known once the package that registers it has
+    get responses() {
+      const resourceScopeType = getRegisteredPermission(permissionId)?.resourceScopeType;
+      const resources = resourceScopeType ? (getResourceScopeType(resourceScopeType)?.name.toLowerCase() ?? "resources") : null;
+      const limited = resources ? `, holds it for some ${resources} only and this request needs more than those` : "";
+
+      return {
+        ...describeErrorResponse(
+          403,
+          `The credential lacks the \`${permissionId}\` permission${limited}, or the team can't use this operation.`,
+          insufficientPermissionBody
+        ),
+        ...("notFound" in options ? options.notFoundResponse : undefined),
+      };
+    },
     // OpenAPI 3.1 lets a requirement on any scheme list the roles it needs, so an API
     // key, Basic or JWT, documents the permission the route checks. A getter, since a
     // package can register its permissions after the routes that check them, so
@@ -232,7 +250,7 @@ export const lastTeamManagerFailure = (message: string) => ({
   code: "last_team_manager" as const,
 });
 
-/** Lets the request through when its user, API key, or first-party OAuth grant holds the global permission. */
+/** Lets the request through when its user, API key, or OAuth grant holds the global permission. */
 export function requireGlobalPermission(permissionId: string) {
   const middleware = createMiddleware<AuthenticatedUserContext>(async (c, next) => {
     const session = await verifySession(c);
@@ -250,8 +268,8 @@ export function requireGlobalPermission(permissionId: string) {
     }
 
     const grant = c.get("grant");
-    // Only a first-party OAuth grant with global permissions can use a global route
-    if (grant && grant.globalPermissionIds.length === 0) {
+    // Without a global permission, an app can only use this route by asking its user for this one
+    if (grant && grant.globalPermissionIds.length === 0 && !getDelegablePermission(permissionId)) {
       return refuseOAuthToken(c);
     }
 
@@ -277,6 +295,11 @@ export function requireGlobalPermission(permissionId: string) {
         objectId: permissionId,
         reasonCode: "missing_permission",
       });
+      // Tells an OAuth client which permission to ask for, when it can be granted it (RFC 6750, section 3.1)
+      // https://www.rfc-editor.org/rfc/rfc6750#section-3.1
+      if (grant) {
+        setBearerChallenge(c, getDelegablePermission(permissionId) ? { error: "insufficient_scope", scope: permissionId } : {});
+      }
 
       return c.json(insufficientPermission(permissionId), 403);
     }

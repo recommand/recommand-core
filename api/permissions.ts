@@ -14,6 +14,7 @@ import {
   hasPermission,
   InvalidPermissionScopeError,
   LastTeamManagerError,
+  listRoleNamesGiving,
   PermissionNotRegisteredError,
   NotAuthorizedError,
   revokeGlobalPermission,
@@ -38,6 +39,7 @@ function serializePermissions(
     name: permission.name,
     description: permission.description,
     resource: permission.resource,
+    isIndividualOnly: permission.isIndividualOnly ?? false,
   }));
 }
 
@@ -230,6 +232,12 @@ const _revokePermission = server.delete(
 
       const wasRevoked = await revokePermission(userId, teamId, permissionId, actorUserId);
       if (!wasRevoked) {
+        // Not granted directly, but the member can still have it. Saying it isn't found would hide that
+        const roleNames = await listRoleNamesGiving(userId, teamId, permissionId);
+        if (roleNames.length > 0) {
+          return c.json(actionFailure(t`The member has this permission through a role: ${roleNames.join(", ")}. Change their roles to take it away.`), 404);
+        }
+
         return c.json(actionFailure(t`Permission not found`), 404);
       }
       await audit(c, {

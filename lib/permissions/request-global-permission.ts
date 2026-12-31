@@ -5,7 +5,7 @@ import type { Context } from "hono";
 
 /**
  * Whether the request's user, the API key it authenticated with, or its OAuth grant holds the global permission.
- * Only a grant of a first-party client can hold one, and only the ones its client allows.
+ * A grant holds the ones its user gave the app, while its client may still be granted them.
  */
 export const hasRequestGlobalPermission = async <E extends AuthenticatedUserContext>(c: Context<E>, permissionId: string) => {
   const apiKey = c.get("apiKey");
