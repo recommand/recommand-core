@@ -98,6 +98,7 @@ describe.skipIf(!testDatabaseUrl)("preferences per team", () => {
   });
   beforeEach(async () => {
     await pool.query("TRUNCATE notifications, notification_preferences, notification_team_preferences CASCADE");
+    await pool.query("TRUNCATE team_roles CASCADE");
     await revokeQuota();
     await pool.query("UPDATE users SET is_admin = false");
     sentEmails.length = 0;
@@ -164,6 +165,23 @@ describe.skipIf(!testDatabaseUrl)("preferences per team", () => {
     expect(rows).toEqual([
       { status: "skipped", last_error: "The user left the team or lost the permission this kind needs" },
     ]);
+  });
+
+  test("a permission a role gives counts in its team only, until the role is taken away", async () => {
+    await pool.query("INSERT INTO team_roles (id, team_id, name) VALUES ('role_quota', $1, 'Quota'), ('role_quota_other', $2, 'Quota')", [TEAM_ID, OTHER_TEAM_ID]);
+    await pool.query("INSERT INTO team_role_permissions (role_id, permission_id) VALUES ('role_quota', $1), ('role_quota_other', $1)", [QUOTA_PERMISSION]);
+    await pool.query("INSERT INTO team_member_roles (team_id, user_id, role_id) VALUES ($1, 'usr_anna', 'role_quota'), ($2, 'usr_bert', 'role_quota_other')", [TEAM_ID, OTHER_TEAM_ID]);
+    // Held twice, it still leads to one notification
+    await grantQuota("usr_anna");
+    await setTeamNotificationPreference("usr_anna", TEAM_ID, QUOTA_KIND, ["email"]);
+    await pool.query("INSERT INTO notification_team_preferences (user_id, team_id, kind, channels) VALUES ('usr_bert', $1, $2, $3)", [TEAM_ID, QUOTA_KIND, JSON.stringify(["email"])]);
+    expect(await send(QUOTA_KIND)).toEqual(["usr_anna"]);
+    await revokeQuota();
+    expect(await send(QUOTA_KIND, TEAM_ID, "100%")).toEqual(["usr_anna"]);
+    await processNotificationDeliveries();
+    expect(sentEmails).toHaveLength(2);
+    await pool.query("DELETE FROM team_member_roles");
+    expect(await send(QUOTA_KIND, TEAM_ID, "next month")).toEqual([]);
   });
 
   test("a kind that does not apply to a team is not shown, set or sent there", async () => {

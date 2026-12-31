@@ -16,7 +16,7 @@ import {
   type PermissionScope,
 } from "@core/lib/permissions";
 import { db } from "@recommand/db";
-import { and, asc, eq, inArray, isNotNull, or } from "drizzle-orm";
+import { and, asc, eq, exists, inArray, or, sql } from "drizzle-orm";
 
 export type UserPermission = typeof userPermissions.$inferSelect;
 export type UserGlobalPermission = typeof userGlobalPermissions.$inferSelect;
@@ -543,8 +543,8 @@ export async function hasPermission(
 
 /**
  * Which of `userIds` are members of the team and hold the team permission there,
- * as `hasPermission` decides it for one user: an admin holds every permission.
- * A permission that isn't registered is held by nobody.
+ * as `hasPermission` decides it for one user: granted directly, through a role, or
+ * because they are an admin. A permission that isn't registered is held by nobody.
  */
 export const listMembersWithPermission = async (
   teamId: string,
@@ -552,27 +552,47 @@ export const listMembersWithPermission = async (
   permissionId: string,
   reader: PermissionReader = db
 ): Promise<string[]> => {
-  if (userIds.length === 0 || getRegisteredPermission(permissionId)?.scope !== "team") {
+  const permission = getRegisteredPermission(permissionId);
+  if (userIds.length === 0 || permission?.scope !== "team") {
     return [];
   }
+
+  const isGrantedDirectly = exists(
+    reader
+      .select({ one: sql`1` })
+      .from(userPermissions)
+      .where(
+        and(
+          eq(userPermissions.teamId, teamMembers.teamId),
+          eq(userPermissions.userId, teamMembers.userId),
+          eq(userPermissions.permissionId, permissionId),
+        ),
+      ),
+  );
+  const isGivenByRole = exists(
+    reader
+      .select({ one: sql`1` })
+      .from(teamMemberRoles)
+      .innerJoin(teamRolePermissions, eq(teamRolePermissions.roleId, teamMemberRoles.roleId))
+      .where(
+        and(
+          eq(teamMemberRoles.teamId, teamMembers.teamId),
+          eq(teamMemberRoles.userId, teamMembers.userId),
+          eq(teamRolePermissions.permissionId, permissionId),
+        ),
+      ),
+  );
 
   const rows = await reader
     .select({ userId: users.id })
     .from(teamMembers)
     .innerJoin(users, eq(users.id, teamMembers.userId))
-    .leftJoin(
-      userPermissions,
-      and(
-        eq(userPermissions.teamId, teamMembers.teamId),
-        eq(userPermissions.userId, teamMembers.userId),
-        eq(userPermissions.permissionId, permissionId),
-      ),
-    )
     .where(
       and(
         eq(teamMembers.teamId, teamId),
         inArray(teamMembers.userId, userIds),
-        or(eq(users.isAdmin, true), isNotNull(userPermissions.userId)),
+        // A role can't give a permission that is only granted individually, whatever the rows say
+        or(eq(users.isAdmin, true), isGrantedDirectly, permission.isIndividualOnly ? undefined : isGivenByRole),
       ),
     );
 
