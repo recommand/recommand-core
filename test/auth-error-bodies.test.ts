@@ -42,4 +42,21 @@ describe("requirePermission", () => {
       properties: { code: { anyOf: [{ enum: ["insufficient_permission", "outside_resource_scope", "two_factor_required"] }, { type: "string" }] } },
     });
   });
+
+  it("documents each of the permissions it takes as enough", async () => {
+    const document = await generateSpecs(
+      new Hono().get("/notes", requireTeamAccess({ documentTeamHeader: true }), requirePermission(["notes.read", "notes.manage"]), (c) =>
+        c.json({ notes: [], success: true })
+      )
+    );
+    const operation = document.paths["/notes"]?.get;
+
+    expect(operation?.security).toEqual([
+      { httpBasic: ["notes.read"] },
+      { jwt: ["notes.read"] },
+      { httpBasic: ["notes.manage"] },
+      { jwt: ["notes.manage"] },
+    ]);
+    expect(operation?.responses?.[403]).toMatchObject({ description: expect.stringContaining("(`notes.read`, `notes.manage`)") });
+  });
 });

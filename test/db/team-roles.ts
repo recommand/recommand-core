@@ -140,10 +140,13 @@ test("whoever manages the team sees its members without Read members, also after
   expect(members.find((member) => member.userId === "owner")?.roles).toEqual([]);
 });
 
-test("without Read members or Manage team, the member list is refused and names Read members", async () => {
+test("without Read members or Manage team, the member list is refused and names both", async () => {
   const refused = await send("GET", "/auth/teams/one/members", "other");
   expect(refused.status).toBe(403);
-  expect(JSON.stringify(await refused.json())).toContain("core.members.read");
+  expect(await refused.json()).toMatchObject({
+    code: "insufficient_permission",
+    errors: { root: ["This operation needs the core.members.read or core.team.manage permission."] },
+  });
 
   await setRoles("other", [await createRole("Reads members", ["core.members.read"])]);
   expect((await send("GET", "/auth/teams/one/members", "other")).status).toBe(200);

@@ -33,7 +33,7 @@ const _getTeamMembers = server.get(
   "/auth/teams/:teamId/members",
   requireTeamAccess(),
   // Whoever manages the team changes what its members can do, so they see who those are
-  requirePermission("core.members.read", { includedIn: "core.team.manage" }),
+  requirePermission(["core.members.read", "core.team.manage"]),
   withTranslation(),
   zodValidator(
     "param",
