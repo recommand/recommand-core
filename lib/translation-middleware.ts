@@ -6,7 +6,7 @@ import {
 } from "./translations-server";
 import { createT, type TranslationFunction } from "./translations";
 
-type TranslationContext = {
+export type TranslationContext = {
   Variables: {
     t: TranslationFunction;
     language: string;

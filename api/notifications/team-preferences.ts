@@ -38,7 +38,6 @@ const _listNotifiedTeams = server.get(
     tags: [NOTIFICATIONS_TAG],
     responses: {
       ...describeSuccessResponse("The teams", notifiedTeamsResponse),
-      ...describeErrorResponse(401, "Not signed in"),
       ...describeErrorResponse(403, "Not a browser session"),
       ...describeErrorResponse(500, "Failed to load the preferences"),
     },
@@ -67,7 +66,6 @@ const _getTeamPreferences = server.get(
     tags: [NOTIFICATIONS_TAG],
     responses: {
       ...describeSuccessResponse("The preferences", preferencesResponse),
-      ...describeErrorResponse(401, "Not signed in, or no access to the team"),
       ...describeErrorResponse(403, "Not a browser session, or not a member of the team"),
       ...describeErrorResponse(500, "Failed to load the preferences"),
     },
@@ -102,7 +100,6 @@ const _setTeamPreference = server.put(
     responses: {
       ...describeSuccessResponse("The preference was saved"),
       ...describeValidationErrorResponse("Unknown channel or summary, a kind the user cannot set in this team, or one that cannot be in a summary"),
-      ...describeErrorResponse(401, "Not signed in, or no access to the team"),
       ...describeErrorResponse(403, "Not a browser session, or not a member of the team"),
       ...describeErrorResponse(500, "Failed to save the preference"),
     },

@@ -23,7 +23,7 @@ const { default: notificationsApi } = await import("../../api/notifications");
 
 const app = new Hono();
 app.get("/login/:userId", async (c) => {
-  await createSession(c, { id: c.req.param("userId"), isAdmin: false });
+  await createSession(c, { id: c.req.param("userId"), isAdmin: false }, "password");
   return c.json({ ok: true });
 });
 app.route("/", notificationsApi);

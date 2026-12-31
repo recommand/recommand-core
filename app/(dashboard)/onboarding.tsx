@@ -1,7 +1,7 @@
 import { toast } from "@core/components/ui/sonner";
 import { AuthHeading, AuthLayout } from "@core/components/auth-layout";
 import { useActiveTeam } from "@core/hooks/user";
-import { useIsSigningUp, useOnboardingSteps, type OnboardingStep } from "@core/lib/onboarding-store";
+import { useIsSigningUp, usePermittedOnboardingSteps, type OnboardingStep } from "@core/lib/onboarding-store";
 import { useUserStore } from "@core/lib/user-store";
 import { rc } from "@recommand/lib/client";
 import { stringifyActionFailure } from "@recommand/lib/utils";
@@ -20,7 +20,7 @@ export default function Onboarding({ step }: { step: OnboardingStep }) {
   const { t } = useTranslation();
   // The sign-up panel lists creating the account and confirming the email
   // before the onboarding steps.
-  const steps = useOnboardingSteps();
+  const steps = usePermittedOnboardingSteps();
   const signUpStep = 2 + Math.max(0, steps.findIndex((s) => s.id === step.id));
   const totalSteps = 2 + steps.length;
   // A team added later lists only the steps that set up a team, starting with its name.

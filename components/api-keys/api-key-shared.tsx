@@ -1,12 +1,14 @@
 import type { ApiKeys } from "@core/api/api-keys";
 import { CodeBlock } from "@core/components/code-block";
 import { type GroupedPermission, MANAGE_TEAM_PERMISSION } from "@core/components/permissions/permission-groups";
+import type { ResourceScopeChoice, ResourceScopeTypeOption } from "@core/components/permissions/resource-scope-choice";
 import { Button } from "@core/components/ui/button";
 import { toast } from "@core/components/ui/sonner";
 import type { ApiKeyWithPermissions } from "@core/data/api-keys";
 import type { Team } from "@core/data/teams";
 import { useTranslation } from "@core/hooks/use-translation";
 import type { ApiKeysUIConfig } from "@core/lib/api-keys-ui-config";
+import type { CredentialResourceScope } from "@core/lib/permissions";
 import { rc } from "@recommand/lib/client";
 import { Copy } from "lucide-react";
 import type { ReactNode } from "react";
@@ -14,8 +16,8 @@ import { useCallback, useEffect, useState } from "react";
 
 export const apiKeysClient = rc<ApiKeys>("core");
 
-/** A team or global permission that can be put on a key. */
-export type KeyPermission = GroupedPermission & { scope: "global" | "team" };
+/** A team or global permission that can be put on a key. With `resourceScopeType`, a key limited to some resources of that kind reaches only those with it. */
+export type KeyPermission = GroupedPermission & { resourceScopeType?: string; scope: "global" | "team" };
 
 export const EMPTY_API_KEYS_UI_CONFIG: ApiKeysUIConfig = {};
 
@@ -32,16 +34,18 @@ export type CreationPermissionState =
 
 export type AvailablePermissionsStatus = "failed" | "loaded" | "loading";
 
-type ApiKeyJson = Omit<ApiKeyWithPermissions, "createdAt" | "expiresAt" | "permissionIds" | "updatedAt"> & {
+type ApiKeyJson = Omit<ApiKeyWithPermissions, "createdAt" | "expiresAt" | "permissionIds" | "resourceScopes" | "updatedAt"> & {
   createdAt: string | Date;
   expiresAt: string | Date | null;
   permissionIds?: string[] | null;
+  resourceScopes?: CredentialResourceScope[] | null;
   updatedAt: string | Date;
 };
 
 export const toApiKey = (key: ApiKeyJson): ApiKeyWithPermissions => ({
   ...key,
   permissionIds: key.permissionIds ?? [],
+  resourceScopes: key.resourceScopes ?? [],
   createdAt: new Date(key.createdAt),
   updatedAt: new Date(key.updatedAt),
   expiresAt: key.expiresAt ? new Date(key.expiresAt) : null,
@@ -66,6 +70,38 @@ export const defaultKeyPermissionIds = (available: KeyPermission[]) =>
 /** A key's permissions that its creator can still give. A permission the creator lost isn't shown, and the key can't keep it. */
 export const heldKeyPermissionIds = (key: ApiKeyWithPermissions, available: KeyPermission[]) =>
   key.permissionIds.filter((id) => available.some((permission) => permission.id === id));
+
+/** The kinds of resource the permissions are about, which a key can be limited to. */
+export const resourceScopeTypeIds = (available: KeyPermission[]) => [
+  ...new Set(available.flatMap((permission) => (permission.resourceScopeType ? [permission.resourceScopeType] : []))),
+];
+
+/** Which resources of a kind a key reaches now. */
+export const savedResourceScopeChoice = (key: ApiKeyWithPermissions, resourceScopeTypeId: string): ResourceScopeChoice => {
+  const saved = key.resourceScopes.find((resourceScope) => resourceScope.resourceType === resourceScopeTypeId);
+
+  return saved?.access === "selected" ? { resourceIds: saved.resourceIds, access: "selected" } : { access: "all" };
+};
+
+export const sameResourceScopeChoice = (a: ResourceScopeChoice, b: ResourceScopeChoice) =>
+  a.access === "selected" && b.access === "selected" ? sameIds(a.resourceIds, b.resourceIds) : a.access === b.access;
+
+/**
+ * The selection as the API takes it: the permissions by id, and what the key reaches for each kind of
+ * resource one of them is about. Every kind is stated, as one left out of a change keeps the limit it had.
+ */
+export const toPermissionInput = (
+  selectedIds: string[],
+  available: KeyPermission[],
+  choices: Record<string, ResourceScopeChoice>
+): { permissionIds: string[]; resourceScopes: CredentialResourceScope[] } => ({
+  permissionIds: selectedIds,
+  resourceScopes: resourceScopeTypeIds(available.filter((permission) => selectedIds.includes(permission.id))).map((resourceType) => {
+    const choice = choices[resourceType];
+
+    return choice?.access === "selected" ? { resourceIds: choice.resourceIds, resourceType, access: "selected" } : { resourceType, access: "all" };
+  }),
+});
 
 /** The keys of a team the user can see. */
 export function useApiKeys(teamId: string | undefined) {
@@ -140,6 +176,41 @@ export function useAvailableKeyPermissions(teamId: string | undefined) {
   }, [refetch]);
 
   return { permissions, status, refetch };
+}
+
+/** The kinds of resource a key's permissions can be limited to, with the resources to choose from. */
+export function useResourceScopeTypes(teamId: string | undefined) {
+  const [resourceScopeTypes, setResourceScopeTypes] = useState<ResourceScopeTypeOption[]>([]);
+  const [status, setStatus] = useState<AvailablePermissionsStatus>("loading");
+
+  const refetch = useCallback(async () => {
+    setResourceScopeTypes([]);
+    if (!teamId) {
+      setStatus("failed");
+      return;
+    }
+
+    setStatus("loading");
+    try {
+      const response = await apiKeysClient[":teamId"]["api-keys"]["resource-scope-types"].$get({ param: { teamId } });
+      const json = await response.json();
+      if (!json.success) {
+        throw new Error("Failed to load the resource scope types");
+      }
+
+      setResourceScopeTypes(json.resourceScopeTypes);
+      setStatus("loaded");
+    } catch (error) {
+      console.error("Error fetching resource scope types:", error);
+      setStatus("failed");
+    }
+  }, [teamId]);
+
+  useEffect(() => {
+    refetch();
+  }, [refetch]);
+
+  return { refetch, resourceScopeTypes, status };
 }
 
 /** Whether the user can create a key in the team from the dashboard, and why not. */

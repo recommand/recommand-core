@@ -1,8 +1,8 @@
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
-import { PasswordInput } from "../../../components/form/password-input";
 import { type FormEvent, useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "../../../components/ui/sonner";
 import { cn } from "../../../lib/utils";
 import { useUserStore } from "../../../lib/user-store";
@@ -19,7 +19,6 @@ export default function SignupForm({
   ...props
 }: React.ComponentPropsWithoutRef<"div"> & { onSignupComplete?: () => void }) {
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [isSignupComplete, setIsSignupComplete] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const { signup } = useUserStore();
@@ -40,7 +39,7 @@ export default function SignupForm({
       return;
     }
     try {
-      const response = await signup(email, password);
+      const response = await signup(email);
       if (response?.success) {
         setIsSignupComplete(true);
         onSignupComplete?.();
@@ -63,12 +62,12 @@ export default function SignupForm({
   const loginLink = (
     <p className="text-center text-sm text-foreground/80">
       {t`Already have an account?`}{" "}
-      <a
-        href="/login"
+      <Link
+        to="/login"
         className="font-semibold text-foreground underline underline-offset-4"
       >
         {t`Log in`}
-      </a>
+      </Link>
     </p>
   );
 
@@ -109,7 +108,7 @@ export default function SignupForm({
     <div className={cn("flex flex-col gap-6", className)} {...props}>
       <AuthHeading
         title={t`Sign up`}
-        description={t`Enter your email below to create your account.`}
+        description={t`Enter your email address. We send you a link to confirm it, and you then choose a password or a passkey.`}
       />
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         <div className="grid gap-2">
@@ -125,19 +124,6 @@ export default function SignupForm({
             value={email}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
               setEmail(e.target.value)
-            }
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="password">{t`Password`}</Label>
-          <PasswordInput
-            name="password"
-            autoComplete="new-password"
-            required
-            className="h-11 border-input px-3"
-            value={password}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-              setPassword(e.target.value)
             }
           />
         </div>

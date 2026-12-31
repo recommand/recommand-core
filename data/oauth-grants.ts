@@ -1,9 +1,26 @@
 import { listExplicitGlobalPermissionIds, listMemberTeamPermissionIds } from "@core/data/permissions";
-import { oauthClients, oauthGrants, principalGlobalPermissions, principalPermissions, teamMembers, teams } from "@core/db/schema";
-import { getClientGrantablePermission, getDelegablePermissions, getRegisteredPermission } from "@core/lib/permissions";
+import {
+  oauthClients,
+  oauthGrants,
+  principalGlobalPermissions,
+  principalPermissionResourceScopes,
+  principalPermissions,
+  teamMembers,
+  teams,
+} from "@core/db/schema";
+import type { ConsentResourceScope, PermissionGrant, ResourceScope } from "@core/lib/permissions";
+import {
+  ALL_RESOURCE_SCOPE,
+  effectivePermissionGrants,
+  getClientGrantablePermission,
+  getDelegablePermissions,
+  getRegisteredPermission,
+  getResourceScopeType,
+} from "@core/lib/permissions";
 import { db } from "@recommand/db";
 import type { SQL } from "drizzle-orm";
-import { and, asc, desc, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, notExists, sql } from "drizzle-orm";
+import { parseClientIdUrl } from "@core/lib/oauth/client-metadata";
 import type { OAuthClient } from "./oauth-clients";
 
 export type OAuthGrant = typeof oauthGrants.$inferSelect;
@@ -23,19 +40,137 @@ const lockMemberships = (executor: Pick<typeof db, "select">, userId: string, te
 const LAST_USED_INTERVAL_MS = 10 * 60 * 1_000;
 
 /**
+ * Why a consent can't be limited to `resourceScopes`, or `null` when it can. Each names a team the
+ * consent grants something in and a kind of resource one of the permissions granted there can be
+ * limited to, once, with at least one of that team's resources. The user must be able to see those
+ * resources as a member of the team, so a consent can't be used to find out which ones exist.
+ */
+export const findInvalidConsentResourceScope = async (
+  userId: string,
+  permissionIdsByTeam: Map<string, string[]>,
+  resourceScopes: ConsentResourceScope[],
+  reader?: Parameters<typeof listMemberTeamPermissionIds>[2]
+): Promise<string | null> => {
+  const seen = new Set<string>();
+  for (const { resourceIds, resourceType, teamId } of resourceScopes) {
+    const type = getResourceScopeType(resourceType);
+    const granted = permissionIdsByTeam.get(teamId);
+    if (!type || !granted) {
+      return `Nothing granted can be limited to ${resourceType} in team ${teamId}`;
+    }
+
+    if (seen.has(`${teamId}\n${resourceType}`) || resourceIds.length === 0 || new Set(resourceIds).size < resourceIds.length) {
+      return `Team ${teamId} needs one list of ${resourceType}, with at least one, each once`;
+    }
+    seen.add(`${teamId}\n${resourceType}`);
+
+    if (!granted.some((permissionId) => getRegisteredPermission(permissionId)?.resourceScopeType === resourceType)) {
+      return `Nothing granted can be limited to ${resourceType} in team ${teamId}`;
+    }
+
+    if (!(await listMemberTeamPermissionIds(userId, teamId, reader)).includes(type.readPermissionId)) {
+      return `The user can't see the ${resourceType} of team ${teamId}`;
+    }
+
+    const existing = new Set((await type.listResources(teamId)).map((resource) => resource.id));
+    if (!resourceIds.every((resourceId) => existing.has(resourceId))) {
+      return `Team ${teamId} doesn't have every one of these ${resourceType}`;
+    }
+  }
+
+  return null;
+};
+
+/** The resources a permission granted in a team reaches, given what the consent was limited to. */
+const consentedResourceScope = (teamId: string, permissionId: string, resourceScopes: ConsentResourceScope[]): ResourceScope => {
+  const resourceType = getRegisteredPermission(permissionId)?.resourceScopeType;
+  const limit = resourceType
+    ? resourceScopes.find((resourceScope) => resourceScope.teamId === teamId && resourceScope.resourceType === resourceType)
+    : undefined;
+
+  return limit && resourceType ? { resourceIds: limit.resourceIds.toSorted(), resourceType, access: "selected" } : ALL_RESOURCE_SCOPE;
+};
+
+/**
+ * Whether a new consent replaces what the client was granted before. A registered client is one
+ * install of an app, so consenting to it again is a new choice for that install, which can also
+ * narrow it. A first-party client or a client named by its metadata document is the same client on
+ * every device it is installed on, each with a grant of its own, so those grants are all kept.
+ */
+const replacesEarlierGrants = (client: OAuthClient) => client.kind === "dynamic" && !parseClientIdUrl(client.id);
+
+/**
+ * Removes the consent's teams from the user's earlier grants to a client, and deletes a grant left
+ * without anything, so its tokens stop working. Returns the deleted grants' IDs.
+ */
+const replaceEarlierGrants = async (tx: Transaction, input: { clientId: string; grantId: string; teamIds: string[]; userId: string }) => {
+  const earlierGrantIds = tx
+    .select({ id: oauthGrants.id })
+    .from(oauthGrants)
+    .where(and(eq(oauthGrants.userId, input.userId), eq(oauthGrants.clientId, input.clientId), ne(oauthGrants.id, input.grantId)));
+  const removed = await tx
+    .delete(principalPermissions)
+    .where(
+      and(
+        eq(principalPermissions.principalType, "oauth_grant"),
+        inArray(principalPermissions.principalId, earlierGrantIds),
+        inArray(principalPermissions.teamId, input.teamIds)
+      )
+    )
+    .returning({ grantId: principalPermissions.principalId });
+  const grantIds = [...new Set(removed.map(({ grantId }) => grantId))];
+  if (grantIds.length === 0) {
+    return [];
+  }
+
+  const emptied = await tx
+    .delete(oauthGrants)
+    .where(
+      and(
+        inArray(oauthGrants.id, grantIds),
+        notExists(
+          tx
+            .select({ permissionId: principalPermissions.permissionId })
+            .from(principalPermissions)
+            .where(and(eq(principalPermissions.principalType, "oauth_grant"), eq(principalPermissions.principalId, oauthGrants.id)))
+        ),
+        notExists(
+          tx
+            .select({ permissionId: principalGlobalPermissions.permissionId })
+            .from(principalGlobalPermissions)
+            .where(and(eq(principalGlobalPermissions.principalType, "oauth_grant"), eq(principalGlobalPermissions.principalId, oauthGrants.id)))
+        )
+      )
+    )
+    .returning({ id: oauthGrants.id });
+
+  return emptied.map(({ id }) => id);
+};
+
+/**
  * Records a user's consent for a client: the requested permissions in each team
  * the user picked. Per team, the grant gets the permissions the user holds there
  * as a member, and of the global ones those the user was given explicitly, so an
  * admin's consent carries no admin access. A permission that isn't delegable or
  * that the client may not be granted, or a team the user can't grant anything
- * in, is refused rather than left out.
+ * in, is refused rather than left out. With `resourceScopes`, the permissions of
+ * a team that can be limited to a kind of resource reach only the ones listed.
+ * For a registered client, the consent replaces what the user granted it before
+ * in these teams (see `replacesEarlierGrants`); `replacedGrantIds` are the
+ * earlier grants that were left without anything and deleted.
  */
 export const createGrant = async (input: {
   client: OAuthClient;
   permissionIds: string[];
+  resourceScopes?: ConsentResourceScope[];
   teamIds: string[];
   userId: string;
-}): Promise<{ globalPermissionIds: string[]; grant: OAuthGrant; permissionIdsByTeam: Map<string, string[]> }> => {
+}): Promise<{
+  globalPermissionIds: string[];
+  grant: OAuthGrant;
+  permissionGrantsByTeam: Map<string, PermissionGrant[]>;
+  replacedGrantIds: string[];
+}> => {
   const permissionIds = [...new Set(input.permissionIds)];
   const teamIds = [...new Set(input.teamIds)];
   if (permissionIds.length === 0) {
@@ -73,6 +208,19 @@ export const createGrant = async (input: {
       }
     }
 
+    const resourceScopes = input.resourceScopes ?? [];
+    // Also refuses a resource that was deleted, or one the user can no longer see, since the consent
+    const invalidResourceScope = await findInvalidConsentResourceScope(input.userId, permissionIdsByTeam, resourceScopes, tx);
+    if (invalidResourceScope) {
+      throw new OAuthGrantError(invalidResourceScope);
+    }
+    const permissionGrantsByTeam = new Map(
+      [...permissionIdsByTeam].map(([teamId, granted]): [string, PermissionGrant[]] => [
+        teamId,
+        granted.map((permissionId) => ({ permissionId, resourceScope: consentedResourceScope(teamId, permissionId, resourceScopes) })),
+      ])
+    );
+
     let grantedGlobalPermissionIds: string[] = [];
     if (globalPermissionIds.length > 0) {
       const heldGlobal = new Set(await listExplicitGlobalPermissionIds(input.userId, tx));
@@ -94,17 +242,35 @@ export const createGrant = async (input: {
       .update(oauthClients)
       .set({ authorizedAt: new Date() })
       .where(and(eq(oauthClients.id, input.client.id), isNull(oauthClients.authorizedAt)));
-    const teamRows = [...permissionIdsByTeam].flatMap(([teamId, granted]) =>
-      granted.map((permissionId) => ({
+    const teamRows = [...permissionGrantsByTeam].flatMap(([teamId, granted]) =>
+      granted.map(({ permissionId, resourceScope }) => ({
         grantedByUserId: input.userId,
         permissionId,
         principalId: grant.id,
         principalType: "oauth_grant" as const,
+        resourceScopeAccess: resourceScope.access,
         teamId,
       }))
     );
     if (teamRows.length > 0) {
       await tx.insert(principalPermissions).values(teamRows);
+    }
+    const resourceRows = [...permissionGrantsByTeam].flatMap(([teamId, granted]) =>
+      granted.flatMap(({ permissionId, resourceScope }) =>
+        resourceScope.access === "selected"
+          ? resourceScope.resourceIds.map((resourceId) => ({
+              permissionId,
+              principalId: grant.id,
+              principalType: "oauth_grant" as const,
+              resourceId,
+              resourceType: resourceScope.resourceType,
+              teamId,
+            }))
+          : []
+      )
+    );
+    if (resourceRows.length > 0) {
+      await tx.insert(principalPermissionResourceScopes).values(resourceRows);
     }
     if (grantedGlobalPermissionIds.length > 0) {
       await tx.insert(principalGlobalPermissions).values(
@@ -117,7 +283,11 @@ export const createGrant = async (input: {
       );
     }
 
-    return { globalPermissionIds: grantedGlobalPermissionIds, grant, permissionIdsByTeam };
+    const replacedGrantIds = replacesEarlierGrants(input.client)
+      ? await replaceEarlierGrants(tx, { clientId: input.client.id, grantId: grant.id, teamIds, userId: input.userId })
+      : [];
+
+    return { globalPermissionIds: grantedGlobalPermissionIds, grant, permissionGrantsByTeam, replacedGrantIds };
   });
 };
 
@@ -185,38 +355,142 @@ export const findGrant = async (grantId: string): Promise<OAuthGrant | null> => 
   return grant ?? null;
 };
 
+type GrantResourceRow = { grantId: string; permissionId: string; resourceId: string; resourceType: string; teamId: string };
+
+// The resources stored for grants limited to resources, read only when there is such a grant
+const listGrantResourceRows = async (rows: { grantId: string; resourceScopeAccess: "all" | "selected" }[]): Promise<GrantResourceRow[]> => {
+  const grantIds = [...new Set(rows.filter((row) => row.resourceScopeAccess === "selected").map((row) => row.grantId))];
+  if (grantIds.length === 0) {
+    return [];
+  }
+
+  return db
+    .select({
+      grantId: principalPermissionResourceScopes.principalId,
+      permissionId: principalPermissionResourceScopes.permissionId,
+      resourceId: principalPermissionResourceScopes.resourceId,
+      resourceType: principalPermissionResourceScopes.resourceType,
+      teamId: principalPermissionResourceScopes.teamId,
+    })
+    .from(principalPermissionResourceScopes)
+    .where(
+      and(eq(principalPermissionResourceScopes.principalType, "oauth_grant"), inArray(principalPermissionResourceScopes.principalId, grantIds))
+    );
+};
+
+/**
+ * What a stored permission of a grant reaches, or `null` for one limited to resources whose
+ * permission can no longer be limited to any: it then reaches nothing.
+ */
+const storedResourceScope = (
+  row: { grantId: string; permissionId: string; resourceScopeAccess: "all" | "selected"; teamId: string },
+  resources: GrantResourceRow[]
+): ResourceScope | null => {
+  if (row.resourceScopeAccess === "all") {
+    return ALL_RESOURCE_SCOPE;
+  }
+
+  const resourceType = getRegisteredPermission(row.permissionId)?.resourceScopeType;
+  if (!resourceType) {
+    return null;
+  }
+
+  return {
+    resourceIds: resources
+      .filter(
+        (resource) =>
+          resource.grantId === row.grantId &&
+          resource.teamId === row.teamId &&
+          resource.permissionId === row.permissionId &&
+          resource.resourceType === resourceType
+      )
+      .map((resource) => resource.resourceId)
+      .toSorted(),
+    resourceType,
+    access: "selected",
+  };
+};
+
+/**
+ * What each stored permission of grants reaches, as `effectivePermissionGrants` gives it for a
+ * grant's permissions in one team. Takes every stored row of the grants, also of a permission
+ * their client may no longer be granted: what the grant was limited to with it still counts.
+ */
+const effectiveGrantRows = <Row extends { grantId: string; permissionId: string; resourceScopeAccess: "all" | "selected"; teamId: string }>(
+  rows: Row[],
+  resources: GrantResourceRow[]
+): (Row & { resourceScope: ResourceScope })[] => {
+  const stored = rows.flatMap((row) => {
+    const resourceScope = storedResourceScope(row, resources);
+
+    return resourceScope ? [{ ...row, resourceScope }] : [];
+  });
+
+  const effective = new Map(
+    [...Map.groupBy(stored, (row) => JSON.stringify([row.grantId, row.teamId])).values()].flatMap((grantRows) => {
+      const grants = effectivePermissionGrants(grantRows);
+
+      return grantRows.map((row, index) => [row, grants[index].resourceScope] as const);
+    })
+  );
+
+  // In the order the rows came in
+  return stored.map((row) => ({ ...row, resourceScope: effective.get(row) ?? row.resourceScope }));
+};
+
 /**
  * The team permissions a grant holds per team that its client may still be
- * granted, as `listGrantGlobalPermissionIds` decides for global permissions. A
- * JWT bearer grant has no client and keeps what any app can be granted.
+ * granted, each with the resources it reaches, as `listGrantGlobalPermissionIds`
+ * decides for global permissions. A JWT bearer grant has no client and keeps what
+ * any app can be granted. A team the grant holds nothing in is left out.
  */
-export const listGrantPermissionIds = async (grantId: string): Promise<Map<string, string[]>> => {
+export const listGrantPermissionGrants = async (grantId: string): Promise<Map<string, PermissionGrant[]>> => {
   const rows = await db
     .select({
       allowedPermissions: oauthClients.allowedPermissions,
+      grantId: principalPermissions.principalId,
       kind: oauthClients.kind,
       permissionId: principalPermissions.permissionId,
+      resourceScopeAccess: principalPermissions.resourceScopeAccess,
       teamId: principalPermissions.teamId,
     })
     .from(principalPermissions)
     .innerJoin(oauthGrants, eq(oauthGrants.id, principalPermissions.principalId))
     .leftJoin(oauthClients, eq(oauthClients.id, oauthGrants.clientId))
     .where(and(eq(principalPermissions.principalType, "oauth_grant"), eq(principalPermissions.principalId, grantId)));
-  const granted = rows.filter(
+  const permissionGrants = effectiveGrantRows(rows, await listGrantResourceRows(rows)).filter(
     (row) =>
       getClientGrantablePermission(row.permissionId, { allowedPermissions: row.allowedPermissions, kind: row.kind ?? "dynamic" })
         ?.scope === "team"
   );
 
   return new Map(
-    [...Map.groupBy(granted, (row) => row.teamId)].map(([teamId, teamRows]) => [teamId, teamRows.map((row) => row.permissionId)])
+    [...Map.groupBy(permissionGrants, (grant) => grant.teamId)].map(([teamId, teamGrants]) => [
+      teamId,
+      teamGrants.map(({ permissionId, resourceScope }) => ({ permissionId, resourceScope })),
+    ])
   );
+};
+
+/** What a grant's permissions reach together, as the grants an app was given show as one. */
+const mergeResourceScopes = (resourceScopes: ResourceScope[]): ResourceScope => {
+  const [first] = resourceScopes;
+  if (!first || first.access === "all" || resourceScopes.some((resourceScope) => resourceScope.access === "all")) {
+    return ALL_RESOURCE_SCOPE;
+  }
+
+  return {
+    resourceIds: [...new Set(resourceScopes.flatMap((resourceScope) => (resourceScope.access === "selected" ? resourceScope.resourceIds : [])))].toSorted(),
+    resourceType: first.resourceType,
+    access: "selected",
+  };
 };
 
 /**
  * The global permissions a grant holds that its client may still be granted: a
- * client that is no longer first-party, or no longer lists a permission in its
- * `allowedPermissions`, takes it from the grants it was already given.
+ * client that no longer lists a permission in its `allowedPermissions` takes it
+ * from the grants it was already given, and so does a permission that is no longer
+ * delegable, except for a first-party client that lists it.
  */
 export const listGrantGlobalPermissionIds = async (grantId: string): Promise<string[]> => {
   const rows = await db
@@ -240,13 +514,16 @@ export type ConnectedApp = {
   connectedAt: Date;
   globalPermissionIds: string[];
   lastUsedAt: Date | null;
-  teams: { id: string; name: string; permissionIds: string[] }[];
+  teams: { id: string; name: string; permissionGrants: PermissionGrant[] }[];
 };
 
 /**
- * The apps a user connected, most recently connected first. Connecting an app
- * again makes another grant; its grants show as one app, holding what they hold
- * together, connected when the first was made and last used when any was.
+ * The apps a user connected, most recently connected first. Connecting a
+ * first-party app, or an app named by its metadata document, again makes
+ * another grant, as each device it is installed on has its own; a registered
+ * app's new grant replaces its earlier ones in the same teams. An app's grants
+ * show as one app, holding what they hold together, connected when the first
+ * was made and last used when any was.
  */
 export const listConnectedApps = async (userId: string): Promise<ConnectedApp[]> => {
   const grants = await db
@@ -265,6 +542,7 @@ export const listConnectedApps = async (userId: string): Promise<ConnectedApp[]>
       .select({
         grantId: principalPermissions.principalId,
         permissionId: principalPermissions.permissionId,
+        resourceScopeAccess: principalPermissions.resourceScopeAccess,
         teamId: teams.id,
         teamName: teams.name,
       })
@@ -282,11 +560,14 @@ export const listConnectedApps = async (userId: string): Promise<ConnectedApp[]>
       .orderBy(principalGlobalPermissions.permissionId),
   ]);
 
+  // Per grant first, then the grants of a client are merged below
+  const effectiveRows = effectiveGrantRows(rows, await listGrantResourceRows(rows));
+
   return [...Map.groupBy(grants, (grant) => grant.client.id).values()].map((clientGrants) => {
     const grantIds = new Set(clientGrants.map((grant) => grant.id));
     const { client } = clientGrants[0];
-    // Only what the grants can still use, as `listGrantPermissionIds` and `listGrantGlobalPermissionIds` decide
-    const clientRows = rows.filter(
+    // Only what the grants can still use, as `listGrantPermissionGrants` and `listGrantGlobalPermissionIds` decide
+    const clientRows = effectiveRows.filter(
       (row) => grantIds.has(row.grantId) && getClientGrantablePermission(row.permissionId, client)?.scope === "team"
     );
     const clientGlobalRows = globalRows.filter(
@@ -301,7 +582,10 @@ export const listConnectedApps = async (userId: string): Promise<ConnectedApp[]>
       teams: [...Map.groupBy(clientRows, (row) => row.teamId)].map(([teamId, teamRows]) => ({
         id: teamId,
         name: teamRows[0].teamName,
-        permissionIds: [...new Set(teamRows.map((row) => row.permissionId))],
+        permissionGrants: [...Map.groupBy(teamRows, (row) => row.permissionId)].map(([permissionId, permissionRows]) => ({
+          permissionId,
+          resourceScope: mergeResourceScopes(permissionRows.map((row) => row.resourceScope)),
+        })),
       })),
     };
   });

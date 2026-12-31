@@ -1,15 +1,22 @@
+import { RequirePermission } from "@core/components/no-access";
 import {
   apiKeysClient,
   CopyButton,
   EMPTY_API_KEYS_UI_CONFIG,
   heldKeyPermissionIds,
   isExpired,
+  resourceScopeTypeIds,
   sameIds,
+  sameResourceScopeChoice,
+  savedResourceScopeChoice,
   TeamLabel,
+  toPermissionInput,
   TryItBlock,
   useApiKeys,
   useAvailableKeyPermissions,
+  useResourceScopeTypes,
 } from "@core/components/api-keys/api-key-shared";
+import { ResourceScopeChoiceField, useNotLimitedLabels, useResourceScopeChoiceSummary, type ResourceScopeChoice } from "@core/components/permissions/resource-scope-choice";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
 import { PageTemplate } from "@core/components/page-template";
 import {
@@ -25,7 +32,7 @@ import { StatusLabel } from "@core/components/ui/status-pixel";
 import { useDateFormat } from "@core/hooks/use-date-format";
 import { useTranslation } from "@core/hooks/use-translation";
 import { useUnsavedChanges } from "@core/hooks/use-unsaved-changes";
-import { useActiveTeam, useUser } from "@core/hooks/user";
+import { useActiveTeam, useHasPermission, useUser } from "@core/hooks/user";
 import { API_KEYS_UI_CONFIG, type ApiKeysUIConfig } from "@core/lib/api-keys-ui-config";
 import { useUIConfig } from "@core/lib/ui-config-store";
 import { stringifyActionFailure } from "@recommand/lib/utils";
@@ -34,9 +41,18 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
-export default function ApiKeyPage() {
+export default function Page() {
+  return (
+    <RequirePermission permission="core.api_keys.read">
+      <ApiKeyPage />
+    </RequirePermission>
+  );
+}
+
+function ApiKeyPage() {
   const { keyId } = useParams<{ keyId: string }>();
   const { t } = useTranslation();
+  const labelNotLimited = useNotLimitedLabels();
   const { format } = useDateFormat();
   const navigate = useNavigate();
   const activeTeam = useActiveTeam();
@@ -44,21 +60,44 @@ export default function ApiKeyPage() {
   const teamId = activeTeam?.id;
   const uiConfig = useUIConfig<ApiKeysUIConfig>(API_KEYS_UI_CONFIG, EMPTY_API_KEYS_UI_CONFIG);
   const { apiKeys, setApiKeys, isLoading } = useApiKeys(teamId);
-  const available = useAvailableKeyPermissions(teamId);
+  const canEdit = useHasPermission("core.api_keys.write");
+  const canRevoke = useHasPermission("core.api_keys.delete");
+  // What there is to put on a key is only told to who can do so
+  const available = useAvailableKeyPermissions(canEdit ? teamId : undefined);
+  const resourceScopeTypes = useResourceScopeTypes(canEdit ? teamId : undefined);
+  const summarizeChoice = useResourceScopeChoiceSummary();
   // What the page shows until it is saved; `null` while nothing changed
   const [draftIds, setDraftIds] = useState<string[] | null>(null);
+  // Per kind of resource, which ones the key is to reach; what is saved for a kind that isn't in here
+  const [draftChoices, setDraftChoices] = useState<Record<string, ResourceScopeChoice>>({});
   const [isSaving, setIsSaving] = useState(false);
 
   const apiKey = apiKeys.find((key) => key.id === keyId) ?? null;
   const savedIds = apiKey ? heldKeyPermissionIds(apiKey, available.permissions) : [];
   const selectedIds = draftIds ?? savedIds;
-  const isDirty = draftIds !== null && !sameIds(draftIds, savedIds);
+  const savedChoices: Record<string, ResourceScopeChoice> = Object.fromEntries(
+    resourceScopeTypeIds(available.permissions).map((typeId) => [
+      typeId,
+      apiKey ? savedResourceScopeChoice(apiKey, typeId) : { access: "all" },
+    ])
+  );
+  const choices = { ...savedChoices, ...draftChoices };
+  const changedTypeIds = Object.keys(savedChoices).filter((typeId) => !sameResourceScopeChoice(choices[typeId], savedChoices[typeId]));
+  // Only the kinds one of these permissions is about
+  const limitableTypes = resourceScopeTypes.resourceScopeTypes.filter((type) => type.id in savedChoices);
+  const hasEmptyResourceScope = Object.values(choices).some((choice) => choice.access === "selected" && choice.resourceIds.length === 0);
+  const isDirty = (draftIds !== null && !sameIds(draftIds, savedIds)) || changedTypeIds.length > 0;
   const { prompt, runUnguarded } = useUnsavedChanges(isDirty);
 
   const listedPermissions = available.permissions.filter((permission) => permission.id !== MANAGE_TEAM_PERMISSION);
   const canGiveManageTeam = listedPermissions.length < available.permissions.length;
   const listedSelectedIds = selectedIds.filter((id) => id !== MANAGE_TEAM_PERMISSION);
   const managesTeam = selectedIds.includes(MANAGE_TEAM_PERMISSION);
+  // Limited to some resources, the key still reaches the whole team with the permissions these mark
+  const notLimitedLabels = labelNotLimited(
+    listedPermissions,
+    limitableTypes.filter((type) => choices[type.id]?.access === "selected")
+  );
   const nameOf = (permissionId: string) => {
     const permission = available.permissions.find((p) => p.id === permissionId);
 
@@ -66,14 +105,18 @@ export default function ApiKeyPage() {
   };
 
   const save = async () => {
-    if (!teamId || !apiKey || draftIds === null) {
+    if (!teamId || !apiKey || !isDirty) {
+      return;
+    }
+    if (hasEmptyResourceScope) {
+      toast.error(t`Select at least one, or give the key access to all of them.`);
       return;
     }
 
     setIsSaving(true);
     try {
       const response = await apiKeysClient[":teamId"]["api-keys"][":apiKeyId"]["permissions"].$put({
-        json: { permissionIds: draftIds },
+        json: toPermissionInput(selectedIds, available.permissions, choices),
         param: { apiKeyId: apiKey.id, teamId },
       });
       const json = await response.json();
@@ -81,9 +124,10 @@ export default function ApiKeyPage() {
         throw new Error(stringifyActionFailure(json.errors));
       }
 
-      const permissionIds = json.apiKey.permissionIds ?? draftIds;
-      setApiKeys((keys) => keys.map((key) => (key.id === apiKey.id ? { ...key, permissionIds } : key)));
+      const { permissionIds, resourceScopes } = json.apiKey;
+      setApiKeys((keys) => keys.map((key) => (key.id === apiKey.id ? { ...key, permissionIds, resourceScopes } : key)));
       setDraftIds(null);
+      setDraftChoices({});
       toast.success(t`Permissions updated`);
     } catch (error) {
       toast.error(error instanceof Error ? t(error.message) : t`Failed to update permission`);
@@ -148,13 +192,15 @@ export default function ApiKeyPage() {
     <PageTemplate
       breadcrumbs={breadcrumbs}
       controls={
-        <ConfirmDialog
-          confirmButtonText={t`Revoke`}
-          description={t`Requests with "${apiKey.name}" stop working immediately. This cannot be undone.`}
-          onConfirm={revoke}
-          title={t`Revoke API key`}
-          trigger={<Button variant="destructive">{t`Revoke`}</Button>}
-        />
+        canRevoke ? (
+          <ConfirmDialog
+            confirmButtonText={t`Revoke`}
+            description={t`Requests with "${apiKey.name}" stop working immediately. This cannot be undone.`}
+            onConfirm={revoke}
+            title={t`Revoke API key`}
+            trigger={<Button variant="destructive">{t`Revoke`}</Button>}
+          />
+        ) : undefined
       }
       title={apiKey.name}
     >
@@ -191,53 +237,105 @@ export default function ApiKeyPage() {
         </KeyFact>
 
         <KeyFact label={t`Expires`}>{apiKey.expiresAt ? format(apiKey.expiresAt, "dateTime") : t`never`}</KeyFact>
+
+        {limitableTypes.map((type) => (
+          <KeyFact key={type.id} label={t(type.name)}>
+            {summarizeChoice(savedChoices[type.id], type)}
+          </KeyFact>
+        ))}
       </dl>
 
       <div className="grid items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <section aria-labelledby="key-permissions" className="flex flex-col gap-2.5">
-            <div className="flex flex-col gap-0.5">
-              <h2 className="text-base font-title" id="key-permissions">
-                {t`Permissions`}
-              </h2>
+        {canEdit ? (
+          <div className="flex min-w-0 flex-col gap-6">
+            <section aria-labelledby="key-permissions" className="flex flex-col gap-2.5">
+              <div className="flex flex-col gap-0.5">
+                <h2 className="text-base font-title" id="key-permissions">
+                  {t`Permissions`}
+                </h2>
 
-              <p className="text-sm text-muted-foreground">
-                {t`${listedSelectedIds.length} of ${listedPermissions.length}. This key can only receive permissions its creator has. Nothing changes until you save.`}
-              </p>
-            </div>
+                <p className="text-sm text-muted-foreground">
+                  {t`${listedSelectedIds.length} of ${listedPermissions.length}. This key can only receive permissions its creator has. Nothing changes until you save.`}
+                </p>
+              </div>
 
-            {available.status === "failed" ? (
-              <Alert variant="warning">
-                <AlertTriangle />
-                <AlertTitle>{t`Permissions could not be loaded`}</AlertTitle>
-                <AlertDescription className="flex flex-col items-start gap-3">
-                  <Button onClick={available.refetch} size="sm" variant="outline">
-                    {t`Retry`}
-                  </Button>
-                </AlertDescription>
-              </Alert>
-            ) : (
-              <PermissionGroups
-                disabled={isSaving}
-                idPrefix={`key-${apiKey.id}`}
-                initialIds={savedIds}
-                onChange={(ids) => setDraftIds(managesTeam ? [...ids, MANAGE_TEAM_PERMISSION] : ids)}
-                permissions={listedPermissions}
-                selectedIds={listedSelectedIds}
-              />
-            )}
-          </section>
+              {available.status === "failed" ? (
+                <Alert variant="warning">
+                  <AlertTriangle />
+                  <AlertTitle>{t`Permissions could not be loaded`}</AlertTitle>
+                  <AlertDescription className="flex flex-col items-start gap-3">
+                    <Button onClick={available.refetch} size="sm" variant="outline">
+                      {t`Retry`}
+                    </Button>
+                  </AlertDescription>
+                </Alert>
+              ) : (
+                <PermissionGroups
+                  disabled={isSaving}
+                  idPrefix={`key-${apiKey.id}`}
+                  initialIds={savedIds}
+                  notLimitedLabels={notLimitedLabels}
+                  onChange={(ids) => setDraftIds(managesTeam ? [...ids, MANAGE_TEAM_PERMISSION] : ids)}
+                  permissions={listedPermissions}
+                  selectedIds={listedSelectedIds}
+                />
+              )}
+            </section>
 
-          <PermissionSaveBar
-            added={selectedIds.filter((id) => !savedIds.includes(id)).map(nameOf)}
-            disabled={isSaving}
-            onDiscard={() => setDraftIds(null)}
-            onSave={save}
-            removed={savedIds.filter((id) => !selectedIds.includes(id)).map(nameOf)}
-          />
-        </div>
+            <PermissionSaveBar
+              added={selectedIds.filter((id) => !savedIds.includes(id)).map(nameOf)}
+              disabled={isSaving}
+              onDiscard={() => {
+                setDraftIds(null);
+                setDraftChoices({});
+              }}
+              onSave={save}
+              otherChanges={changedTypeIds.map((typeId) => {
+                const type = resourceScopeTypes.resourceScopeTypes.find((candidate) => candidate.id === typeId);
+
+                return `${type ? t(type.name) : typeId}: ${summarizeChoice(choices[typeId], type)}.`;
+              })}
+              removed={savedIds.filter((id) => !selectedIds.includes(id)).map(nameOf)}
+            />
+          </div>
+        ) : null}
 
         <div className="flex min-w-0 flex-col gap-8">
+          {limitableTypes.map((type) => (
+            <section aria-labelledby={`key-${type.id}`} className="flex flex-col gap-2.5" key={type.id}>
+              <div className="flex flex-col gap-0.5">
+                <h2 className="text-base font-title" id={`key-${type.id}`}>
+                  {t(type.name)}
+                  {changedTypeIds.includes(type.id) ? (
+                    <span className="text-sm font-normal text-warning-foreground"> · {t`changed`}</span>
+                  ) : null}
+                </h2>
+                {type.description ? <p className="text-sm text-muted-foreground">{t(type.description)}</p> : null}
+              </div>
+
+              <ResourceScopeChoiceField
+                choice={choices[type.id]}
+                disabled={isSaving}
+                idPrefix={`key-${apiKey.id}`}
+                onChange={(choice) => setDraftChoices((drafts) => ({ ...drafts, [type.id]: choice }))}
+                resourceScopeType={type}
+              />
+            </section>
+          ))}
+
+          {canEdit && resourceScopeTypes.status === "failed" && Object.keys(savedChoices).length > 0 ? (
+            <Alert variant="warning">
+              <AlertTriangle />
+              <AlertTitle>{t`The key's access could not be loaded`}</AlertTitle>
+              <AlertDescription className="flex flex-col items-start gap-3">
+                <span>{t`Saving keeps the access the key has now.`}</span>
+                <Button onClick={resourceScopeTypes.refetch} size="sm" variant="outline">
+                  {t`Retry`}
+                </Button>
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
           {canGiveManageTeam ? (
             <section aria-labelledby="key-manage-team" className="flex flex-col gap-2.5">
               <div className="flex flex-col gap-0.5">

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { useMemo } from "react";
+import { usePermissionChecker } from "@core/hooks/user";
 import { useUserStore } from "./user-store";
 
 export interface OnboardingStep {
@@ -14,6 +15,9 @@ export interface OnboardingStep {
   // order keep registration order, which across packages follows effect timing,
   // so a step that has to come before another package's steps pins itself.
   order?: number;
+  // All the permissions a team step needs. A member without one of them is not
+  // asked to do the step: it is left to those who can.
+  requiredPermissions?: string[];
   // How the step appears, once done, in the checklist on the overview that
   // follows sign-up. Without it the step shows there under its own title.
   checklist?: OnboardingChecklistEntry;
@@ -103,8 +107,28 @@ export const useOnboardingActions = (): {
   );
 };
 
+/** Whether a user who holds the permissions `hasPermission` answers for can do a step. */
+export const isStepPermitted = (
+  step: Pick<OnboardingStep, "requiredPermissions" | "scope">,
+  hasPermission: (permissionId: string) => boolean
+): boolean => step.scope !== "team" || (step.requiredPermissions ?? []).every(hasPermission);
+
+/** The onboarding steps the user has the permissions for in the active team. */
+export const usePermittedOnboardingSteps = (): OnboardingStep[] => {
+  const steps = useOnboardingSteps();
+  const activeTeam = useUserStore((state) => state.activeTeam);
+  const hasPermission = usePermissionChecker();
+
+  return useMemo(
+    () =>
+      // Without a team there are no permissions to tell by yet
+      activeTeam ? steps.filter((step) => isStepPermitted(step, hasPermission)) : steps,
+    [steps, activeTeam, hasPermission]
+  );
+};
+
 export const useUncompletedOnboardingSteps = (): OnboardingStep[] => {
-  const onboardingSteps = useOnboardingSteps();
+  const onboardingSteps = usePermittedOnboardingSteps();
   const {completedOnboardingSteps, activeTeam} = useUserStore();
 
   return useMemo(() => {

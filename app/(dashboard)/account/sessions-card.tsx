@@ -10,6 +10,7 @@ import { toast } from "@core/components/ui/sonner";
 import { useDateFormat } from "@core/hooks/use-date-format";
 import { useTranslation } from "@core/hooks/use-translation";
 import { describeUserAgent } from "@core/lib/user-agent";
+import { useUserStore } from "@core/lib/user-store";
 import { rc } from "@recommand/lib/client";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 
@@ -28,6 +29,7 @@ export const SessionsCard: FunctionComponent = () => {
   // Null until they've loaded, so the card doesn't claim there are none
   const [sessions, setSessions] = useState<Session[] | null>(null);
   const { t } = useTranslation();
+  const user = useUserStore((state) => state.user);
 
   const fetchSessions = async () => {
     try {
@@ -43,9 +45,10 @@ export const SessionsCard: FunctionComponent = () => {
     }
   };
 
+  // Again whenever the user is refreshed: a change to how they log in ends other sessions
   useEffect(() => {
     fetchSessions();
-  }, []);
+  }, [user]);
 
   const handleRevoke = async (sessionId: string) => {
     try {

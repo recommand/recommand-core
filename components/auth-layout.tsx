@@ -4,7 +4,7 @@ import { AppLogo } from '@core/components/app-logo';
 import { setPreferredLanguage, useTranslation } from '@core/hooks/use-translation';
 import { AUTH_ASIDE_UI_CONFIG, type AuthAsideUIConfig } from '@core/lib/auth-ui-config';
 import { useUIConfig } from '@core/lib/ui-config-store';
-import { useOnboardingSteps } from '@core/lib/onboarding-store';
+import { useOnboardingSteps, usePermittedOnboardingSteps } from '@core/lib/onboarding-store';
 import { cn } from '@core/lib/utils';
 import { appIdentity } from '@recommand/lib/app-identity-client';
 import { rc } from '@recommand/lib/client';
@@ -144,14 +144,15 @@ function AuthAside({
 function GettingStartedSteps({ activeStep, variant }: { activeStep: number; variant: StepsVariant }) {
   const { t } = useTranslation();
   const onboardingSteps = useOnboardingSteps();
-  const teamSteps = onboardingSteps
-    .filter((step) => variant === 'sign-up' || step.scope === 'team')
+  const permittedSteps = usePermittedOnboardingSteps();
+  // Whoever adds a team sets it up, so what they may do in the active team doesn't matter for its steps.
+  const teamSteps = (variant === 'sign-up' ? permittedSteps : onboardingSteps.filter((step) => step.scope === 'team'))
     .map((step) => ({ id: step.id, title: step.title, summary: step.summary }));
   // A team added later is set up by someone who already has an account.
   const steps =
     variant === 'sign-up'
       ? [
-          { id: 'core.account', title: t`Create your account`, summary: t`Email and password` },
+          { id: 'core.account', title: t`Create your account`, summary: t`With your email address` },
           { id: 'core.email', title: t`Confirm your email`, summary: t`We send a confirmation link` },
           ...teamSteps,
         ]

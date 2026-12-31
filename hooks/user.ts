@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import type { Team } from "@core/data/teams";
 import { useUserStore } from "@core/lib/user-store";
 
 export function useUser() {
@@ -12,6 +13,9 @@ export function useActiveTeam() {
 export function useTeams() {
   return useUserStore(x => x.teams);
 }
+
+/** Whether the user is a member of one of their teams: an admin's teams also hold everyone else's. */
+export const isOwnTeam = (team: Team & { isMember?: boolean }) => team.isMember !== false;
 
 export function useTeamPermissions() {
   return useUserStore(x => x.teamPermissions);

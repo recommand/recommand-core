@@ -1,3 +1,4 @@
+import { RequirePermission } from "@core/components/no-access";
 import { PageTemplate } from "@core/components/page-template";
 import { useEffect, useCallback, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -15,7 +16,7 @@ import { Button, ButtonLink } from "@core/components/ui/button";
 import { toast } from "@core/components/ui/sonner";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import type { ApiKeyWithPermissions } from "@core/data/api-keys";
-import { useActiveTeam, useUser } from "@core/hooks/user";
+import { useActiveTeam, useHasPermission, useUser } from "@core/hooks/user";
 import { Loader2, AlertCircle } from "lucide-react";
 import {
   apiKeysClient,
@@ -24,12 +25,16 @@ import {
   EMPTY_API_KEYS_UI_CONFIG,
   heldKeyPermissionIds,
   isExpired,
+  resourceScopeTypeIds,
+  savedResourceScopeChoice,
   TeamLabel,
   TryItBlock,
   useApiKeys,
   useAvailableKeyPermissions,
   useCreationPermission,
+  useResourceScopeTypes,
 } from "@core/components/api-keys/api-key-shared";
+import { useResourceScopeChoiceSummary, type ResourceScopeTypeOption } from "@core/components/permissions/resource-scope-choice";
 import {
   MANAGE_TEAM_PERMISSION,
   PermissionOverview,
@@ -69,6 +74,14 @@ const matchesNameOrId: FilterFn<ApiKeyWithPermissions> = (row, _columnId, value)
 };
 
 export default function Page() {
+  return (
+    <RequirePermission permission="core.api_keys.read">
+      <ApiKeysPage />
+    </RequirePermission>
+  );
+}
+
+function ApiKeysPage() {
   const [globalFilter, setGlobalFilter] = useState("");
   const { paginationState, onPaginationChange, sortingState, onSortingChange } = useDataTableState({
     tableId: "core-api-keys",
@@ -81,9 +94,14 @@ export default function Page() {
   const uiConfig = useUIConfig<ApiKeysUIConfig>(API_KEYS_UI_CONFIG, EMPTY_API_KEYS_UI_CONFIG);
   const { t } = useTranslation();
   const { apiKeys, isLoading, refetch: fetchApiKeys } = useApiKeys(activeTeam?.id);
-  const available = useAvailableKeyPermissions(activeTeam?.id);
+  const canEditKeys = useHasPermission("core.api_keys.write");
+  const canRevokeKeys = useHasPermission("core.api_keys.delete");
+  // What there is to put on a key is only told to who can do so
+  const available = useAvailableKeyPermissions(canEditKeys ? activeTeam?.id : undefined);
   const creationPermission = useCreationPermission(activeTeam?.id);
   const summarizePermissions = usePermissionSummary();
+  const { resourceScopeTypes } = useResourceScopeTypes(canEditKeys ? activeTeam?.id : undefined);
+  const summarizeChoice = useResourceScopeChoiceSummary();
   const panel = useEntityPanel({ param: "key", fullPageHref: (id) => `/api-keys/${id}` });
 
   // Links such as the onboarding's ask for the form to create a key, which has its own page
@@ -182,6 +200,8 @@ export default function Page() {
     },
     {
       id: "permissions",
+      // Without the names of the permissions, the column has nothing to show
+      enableHiding: false,
       header: t`Permissions`,
       enableSorting: false,
       cell: ({ row }) => {
@@ -200,6 +220,17 @@ export default function Page() {
               {heldIds.includes(MANAGE_TEAM_PERMISSION) ? (
                 <span className="text-warning-foreground"> · {t`manages the team`}</span>
               ) : null}
+              {/* Only said of a key that doesn't reach all of them, which is the exception */}
+              {resourceScopeTypes.map((type) => {
+                const choice = savedResourceScopeChoice(row.original, type.id);
+
+                return choice.access === "all" ? null : (
+                  <span key={type.id}>
+                    {" · "}
+                    {t(type.name)}: {summarizeChoice(choice, type)}
+                  </span>
+                );
+              })}
             </span>
           </div>
         );
@@ -245,8 +276,8 @@ export default function Page() {
     onSortingChange: onSortingChange,
     onPaginationChange: onPaginationChange,
     autoResetPageIndex: false,
-    initialState: { columnVisibility: { createdAt: false } },
     state: {
+      columnVisibility: { createdAt: false, permissions: canEditKeys },
       sorting: sortingState,
       pagination: paginationState,
       globalFilter,
@@ -260,8 +291,10 @@ export default function Page() {
       config={uiConfig}
       createdBy={user?.email}
       onClose={() => panel.close()}
-      onRevoke={() => handleRevoke(openKey.id)}
+      onRevoke={canRevokeKeys ? () => handleRevoke(openKey.id) : undefined}
+      canEdit={canEditKeys}
       availablePermissions={available.permissions}
+      resourceScopeTypes={resourceScopeTypes}
     />
   );
 
@@ -270,16 +303,18 @@ export default function Page() {
       breadcrumbs={[{ label: t`Developer` }, { label: t`API keys` }]}
       description={t`Basic auth with key ID and secret · each key holds only the permissions it is given`}
       controls={
-        <Button
-          onClick={() => navigate("/api-keys/new")}
-          disabled={!activeTeam?.id || creationPermission.status !== "permitted"}
-        >
-          {t`Create key`}
-        </Button>
+        canEditKeys ? (
+          <Button
+            onClick={() => navigate("/api-keys/new")}
+            disabled={!activeTeam?.id || creationPermission.status !== "permitted"}
+          >
+            {t`Create key`}
+          </Button>
+        ) : undefined
       }
       aside={<EntityPanel panel={panel}>{panelContent}</EntityPanel>}
     >
-      {creationPermission.status === "restricted" && creationPermission.reason === "client_assertion_enabled" ? (
+      {!canEditKeys ? null : creationPermission.status === "restricted" && creationPermission.reason === "client_assertion_enabled" ? (
         <Alert variant="default" className="max-w-2xl">
           <AlertCircle />
           <AlertTitle>{t`API key creation not available`}</AlertTitle>
@@ -374,18 +409,26 @@ function ApiKeyPanel({
   createdBy,
   onClose,
   onRevoke,
+  canEdit,
   availablePermissions,
+  resourceScopeTypes,
 }: {
   apiKey: ApiKeyWithPermissions;
   team?: Team;
   config: ApiKeysUIConfig;
   createdBy?: string;
   onClose: () => void;
-  onRevoke: () => Promise<void>;
+  /** Left out for who can't revoke it. */
+  onRevoke?: () => Promise<void>;
+  /** Whether the user can change what the key can do. */
+  canEdit: boolean;
   availablePermissions: KeyPermission[];
+  resourceScopeTypes: ResourceScopeTypeOption[];
 }) {
   const { t } = useTranslation();
   const { format } = useDateFormat();
+  const summarizeChoice = useResourceScopeChoiceSummary();
+  const limitableTypeIds = resourceScopeTypeIds(availablePermissions);
   const expired = isExpired(apiKey);
   const created = format(apiKey.createdAt, "date");
   const when = createdBy ? t`${created} by ${createdBy}` : created;
@@ -415,21 +458,23 @@ function ApiKeyPanel({
       onClose={onClose}
       footer={
         <ButtonLink render={<Link to={editLink} />} size="sm">
-          {t`Edit key`}
+          {canEdit ? t`Edit key` : t`Open key`}
         </ButtonLink>
       }
       footerEnd={
-        <ConfirmDialog
-          title={t`Revoke API key`}
-          description={t`Requests with "${apiKey.name}" stop working immediately. This cannot be undone.`}
-          confirmButtonText={t`Revoke`}
-          onConfirm={onRevoke}
-          trigger={
-            <Button variant="destructive" size="sm">
-              {t`Revoke`}
-            </Button>
-          }
-        />
+        onRevoke && (
+          <ConfirmDialog
+            title={t`Revoke API key`}
+            description={t`Requests with "${apiKey.name}" stop working immediately. This cannot be undone.`}
+            confirmButtonText={t`Revoke`}
+            onConfirm={onRevoke}
+            trigger={
+              <Button variant="destructive" size="sm">
+                {t`Revoke`}
+              </Button>
+            }
+          />
+        )
       }
     >
       <DetailSection title={t`Details`}>
@@ -447,28 +492,37 @@ function ApiKeyPanel({
           <DetailItem label={t`Expires`}>
             {apiKey.expiresAt ? format(apiKey.expiresAt, "dateTime") : t`never`}
           </DetailItem>
+          {resourceScopeTypes
+            .filter((type) => limitableTypeIds.includes(type.id))
+            .map((type) => (
+              <DetailItem key={type.id} label={t(type.name)}>
+                {summarizeChoice(savedResourceScopeChoice(apiKey, type.id), type)}
+              </DetailItem>
+            ))}
         </DetailList>
       </DetailSection>
       <DetailSection title={t`Try it`}>
         <TryItBlock type={apiKey.type} config={config} />
       </DetailSection>
-      <DetailSection
-        title={t`API key permissions`}
-        action={
-          <Link className="text-xs font-medium text-primary hover:underline" to={editLink}>
-            {t`Edit`}
-          </Link>
-        }
-      >
-        {availablePermissions.length > 0 ? (
-          <PermissionOverview
-            permissions={availablePermissions}
-            selectedIds={heldKeyPermissionIds(apiKey, availablePermissions)}
-          />
-        ) : (
-          <p className="text-sm text-muted-foreground">—</p>
-        )}
-      </DetailSection>
+      {canEdit && (
+        <DetailSection
+          title={t`API key permissions`}
+          action={
+            <Link className="text-xs font-medium text-primary hover:underline" to={editLink}>
+              {t`Edit`}
+            </Link>
+          }
+        >
+          {availablePermissions.length > 0 ? (
+            <PermissionOverview
+              permissions={availablePermissions}
+              selectedIds={heldKeyPermissionIds(apiKey, availablePermissions)}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">—</p>
+          )}
+        </DetailSection>
+      )}
     </SidePanel>
   );
 }

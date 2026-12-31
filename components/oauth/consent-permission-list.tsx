@@ -15,6 +15,11 @@ export type ConsentPermission = {
 };
 
 type Props = {
+  /**
+   * What marks the permissions a limit to some resources doesn't apply to, by permission id,
+   * while there is such a limit: it is clear from the list that they keep reaching the whole team.
+   */
+  notLimitedLabels?: Record<string, string>;
   onChange: (permissionIds: string[]) => void;
   permissions: ConsentPermission[];
   selectedIds: string[];
@@ -27,7 +32,7 @@ const FOLD_AFTER = 7;
  * opening the group chooses per permission. Permissions that start unticked are
  * marked, and their groups come first and are never folded away.
  */
-export const ConsentPermissionList: FunctionComponent<Props> = ({ onChange, permissions, selectedIds }) => {
+export const ConsentPermissionList: FunctionComponent<Props> = ({ notLimitedLabels = {}, onChange, permissions, selectedIds }) => {
   const { language, t } = useTranslation();
   const [openResources, setOpenResources] = useState<string[]>([]);
   const [showAll, setShowAll] = useState(false);
@@ -45,13 +50,16 @@ export const ConsentPermissionList: FunctionComponent<Props> = ({ onChange, perm
         const groupIds = group.permissions.map((permission) => permission.id);
         const selectedCount = groupIds.filter((id) => selectedIds.includes(id)).length;
         const allSelected = selectedCount === groupIds.length;
+        // Said on the group's row when it goes for all of the group
+        const notLimitedLabel = groupIds.every((id) => notLimitedLabels[id] === notLimitedLabels[groupIds[0]]) ? notLimitedLabels[groupIds[0]] : undefined;
         const isOpen = openResources.includes(group.resource);
         const isLast = index === visible.length - 1 && folded.length === 0;
         const rowId = `consent-group-${group.resource || "other"}`;
 
         return (
           <div className={cn(!isLast && "border-b border-border")} key={group.resource}>
-            <div className="flex items-center gap-3 px-4 py-3">
+            {/* The padding is the button's, so the whole row opens the group, not only its line of text */}
+            <div className="flex items-center pl-4">
               <Checkbox
                 aria-label={resourceName(group.resource)}
                 checked={allSelected}
@@ -62,7 +70,7 @@ export const ConsentPermissionList: FunctionComponent<Props> = ({ onChange, perm
               <button
                 aria-controls={rowId}
                 aria-expanded={isOpen}
-                className="flex min-w-0 grow items-center gap-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex min-w-0 grow items-center gap-3 py-3 pr-4 pl-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                 onClick={() =>
                   setOpenResources((open) => (isOpen ? open.filter((resource) => resource !== group.resource) : [...open, group.resource]))
                 }
@@ -74,6 +82,10 @@ export const ConsentPermissionList: FunctionComponent<Props> = ({ onChange, perm
 
                 <span className="min-w-0 grow basis-0 text-[13px] text-foreground/80">
                   {allSelected ? t`All ${groupIds.length}` : t`${selectedCount} of ${groupIds.length}`}
+                  {/* Stands out once the group gives something */}
+                  {notLimitedLabel ? (
+                    <span className={selectedCount > 0 ? "text-warning-foreground" : "text-muted-foreground"}>{` · ${notLimitedLabel}`}</span>
+                  ) : null}
                 </span>
 
                 <ChevronRight className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-90")} />
@@ -92,12 +104,18 @@ export const ConsentPermissionList: FunctionComponent<Props> = ({ onChange, perm
                         <Checkbox checked={checked} id={id} onCheckedChange={() => toggle([permission.id], !checked)} />
                       </span>
 
-                      <label className="flex grow basis-0 cursor-pointer flex-col gap-0.5" htmlFor={id}>
+                      <label className="flex grow basis-0 flex-col gap-0.5" htmlFor={id}>
                         <span className="text-[13px] leading-5 font-medium text-foreground">
                           {t(permission.name)}
 
                           {permission.delegation === "opt_in" ? (
                             <span className="font-normal text-warning-foreground">{` · ${t`Off by default`}`}</span>
+                          ) : null}
+
+                          {notLimitedLabels[permission.id] ? (
+                            <span className={cn("font-normal", checked ? "text-warning-foreground" : "text-muted-foreground")}>
+                              {` · ${notLimitedLabels[permission.id]}`}
+                            </span>
                           ) : null}
                         </span>
 

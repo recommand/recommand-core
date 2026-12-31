@@ -47,7 +47,6 @@ const _listSummaries = server.get(
     tags: [NOTIFICATIONS_TAG],
     responses: {
       ...describeSuccessResponse("The summaries", summariesResponse),
-      ...describeErrorResponse(401, "Not signed in, or no access to the team"),
       ...describeErrorResponse(403, "Not a browser session, or not a member of the team"),
       ...describeErrorResponse(500, "Failed to load the summaries"),
     },
@@ -81,7 +80,6 @@ const _addSummary = server.post(
     responses: {
       ...describeSuccessResponse("The summary was added", summaryResponse),
       ...describeValidationErrorResponse("Not a valid name or schedule, or the user has the maximum number of summaries in this team"),
-      ...describeErrorResponse(401, "Not signed in, or no access to the team"),
       ...describeErrorResponse(403, "Not a browser session, or not a member of the team"),
       ...describeErrorResponse(500, "Failed to add the summary"),
     },
@@ -121,7 +119,6 @@ const _changeSummary = server.put(
     responses: {
       ...describeSuccessResponse("The summary was saved", summaryResponse),
       ...describeValidationErrorResponse("Not a valid name or schedule"),
-      ...describeErrorResponse(401, "Not signed in, or no access to the team"),
       ...describeErrorResponse(403, "Not a browser session, or not a member of the team"),
       ...describeErrorResponse(404, "The user has no such summary in this team"),
       ...describeErrorResponse(500, "Failed to save the summary"),
@@ -161,7 +158,6 @@ const _removeSummary = server.delete(
     tags: [NOTIFICATIONS_TAG],
     responses: {
       ...describeSuccessResponse("The summary was removed"),
-      ...describeErrorResponse(401, "Not signed in, or no access to the team"),
       ...describeErrorResponse(403, "Not a browser session, or not a member of the team"),
       ...describeErrorResponse(404, "The user has no such summary in this team"),
       ...describeErrorResponse(500, "Failed to remove the summary"),
@@ -200,7 +196,6 @@ const _sendTest = server.post(
     tags: [NOTIFICATIONS_TAG],
     responses: withRateLimitHeaders(testLimits, {
       ...describeSuccessResponse("The test was sent"),
-      ...describeErrorResponse(401, "Not signed in, or no access to the team"),
       ...describeErrorResponse(403, "Not a browser session, or not a member of the team"),
       ...describeErrorResponse(404, "The user has no such summary in this team"),
       ...describeErrorResponse(429, "Too many tests"),

@@ -7,9 +7,11 @@ import { actionFailure } from "@recommand/lib/utils";
 import { z } from "zod";
 import "zod-openapi/extend";
 import { getTeam, isMember, type Team } from "@core/data/teams";
+import { lacksRequiredTwoFactor } from "@core/data/two-factor";
 import { describeErrorResponse, insufficientPermission, insufficientPermissionBody, openEnum } from "@core/lib/api-docs";
 import { audit } from "@core/lib/audit";
 import type { RequestGrant } from "@core/lib/oauth/bearer";
+import type { ResourceScope } from "@core/lib/permissions";
 import { presentsBearerToken, setBearerChallenge } from "@core/lib/oauth/bearer";
 import { hasRequestGlobalPermission } from "@core/lib/permissions/request-global-permission";
 
@@ -23,11 +25,15 @@ export type AuthenticatedUserContext = {
     teamId: string | null;
     apiKey: {
       id: string;
+      // Issued for a team's signed assertion, so it says nothing about its user beyond that team
+      isClientAssertion: boolean;
       teamId: string;
     } | null;
     authenticationMethod: AuthenticationMethod;
     // Set for an OAuth access token: the grant it was issued for
     grant: RequestGrant | null;
+    // Set by `requirePermission`: the resources the credential reaches with the permission the route required
+    resourceScope?: ResourceScope;
   };
 };
 
@@ -41,8 +47,9 @@ export type AuthenticatedTeamContext = {
  * Gives `middleware` an OpenAPI description, which every route it guards gains. `describeRoute()`
  * returns a middleware that carries its description as a symbol property, which `Object.assign`
  * copies onto `middleware`. A middleware carries one description, so `spec` has to hold all of it.
- * The descriptions of a route's handlers are merged in order, one response status at a time, so a
- * route that describes a response after the middleware has the last word.
+ * The descriptions of a route's handlers are merged one response status at a time. A route that
+ * describes a status the middleware describes too keeps both responses: their bodies become an
+ * `anyOf` when they differ, and their descriptions are joined as paragraphs.
  */
 export const describeMiddleware = <M extends object>(middleware: M, spec: DescribeRouteOptions): M =>
   Object.assign(middleware, describeRoute(spec));
@@ -53,6 +60,8 @@ export const unauthorizedResponse = describeErrorResponse(401, "Unauthorized");
 export type AuthOptions = {
   /** An OAuth access token passes too: for a route that only answers about the credential itself, or reads the same for every team, so needs neither a team nor a permission. */
   allowOAuthToken?: boolean;
+  /** The browser session of a user who still has to choose a password or passkey passes too: only for making that choice. */
+  allowBeforeLoginChoice?: boolean;
   /** Only a signed-in browser session passes, not an API key: for what a user manages about their own account. */
   browserSessionOnly?: boolean;
   extensions?: SessionVerificationExtension[];
@@ -73,7 +82,7 @@ export type OptionalUserContext = {
  */
 export function optionalAuth(options: AuthOptions & { cookieOnly?: boolean } = {}) {
   return createMiddleware<OptionalUserContext>(async (c, next) => {
-    await verifySession(c, options.extensions, options.cookieOnly ? ["cookie"] : undefined);
+    await verifySession(c, options.extensions, { allowedMethods: options.cookieOnly ? ["cookie"] : undefined });
     await next();
   });
 }
@@ -81,7 +90,7 @@ export function optionalAuth(options: AuthOptions & { cookieOnly?: boolean } = {
 export function requireAuth(options: AuthOptions = {}) {
   const middleware = createMiddleware<AuthenticatedUserContext>(async (c, next) => {
     // Verify user's session
-    const session = await verifySession(c, options.extensions);
+    const session = await verifySession(c, options.extensions, { allowBeforeLoginChoice: options.allowBeforeLoginChoice });
     // Fetch user data
     if (!session?.userId) {
       await audit(c, {
@@ -281,7 +290,11 @@ const teamHeaderDescription = {
   },
 } satisfies DescribeRouteOptions;
 
-export type TeamAccessDenialReason = "not_in_grant" | "not_team_member" | "team_id_mismatch" | "unauthenticated";
+/** Refuses a member without two-factor authentication in a team that requires it, with a code clients can act on. */
+export const refuseMissingTwoFactor = (c: Context) =>
+  c.json({ ...actionFailure("This team requires two-factor authentication. Set it up in your account first."), code: "two_factor_required" as const }, 403);
+
+export type TeamAccessDenialReason = "not_in_grant" | "not_team_member" | "team_id_mismatch" | "two_factor_required" | "unauthenticated";
 
 export type TeamAccess = { allowed: true } | { allowed: false; reason: TeamAccessDenialReason };
 
@@ -291,6 +304,10 @@ export type TeamAccess = { allowed: true } | { allowed: false; reason: TeamAcces
  * admin access. A credential bound to a team (an API key or an integration
  * token) reaches only that team, any other session only the teams its user is a
  * member of. Admins reach every team.
+ *
+ * In a team that requires two-factor authentication, a user needs it to act there
+ * themselves or through an app they connected, admins too. A team's own credentials,
+ * such as its API keys, don't: nobody signs in with them.
  */
 export const checkTeamAccess = async (c: Context, teamId: string): Promise<TeamAccess> => {
   const user: { id: string | null; isAdmin: boolean } | null = c.get("user");
@@ -301,43 +318,58 @@ export const checkTeamAccess = async (c: Context, teamId: string): Promise<TeamA
     }
 
     // A team is part of the grant when the grant holds a permission there
-    return (grant.permissionIdsByTeam.get(teamId) ?? []).length > 0 ? { allowed: true } : { allowed: false, reason: "not_in_grant" };
-  }
+    if ((grant.permissionGrantsByTeam.get(teamId) ?? []).length === 0) {
+      return { allowed: false, reason: "not_in_grant" };
+    }
 
-  if (user?.isAdmin) {
-    return { allowed: true };
+    // Without a client, the team's own key asked for the token, rather than a member who signed in
+    return grant.clientId && (await lacksRequiredTwoFactor(user.id, teamId))
+      ? { allowed: false, reason: "two_factor_required" }
+      : { allowed: true };
   }
 
   const credentialTeamId: string | null = c.get("teamId");
   if (credentialTeamId) {
-    return credentialTeamId === teamId ? { allowed: true } : { allowed: false, reason: "team_id_mismatch" };
+    return user?.isAdmin || credentialTeamId === teamId ? { allowed: true } : { allowed: false, reason: "team_id_mismatch" };
   }
 
   if (!user?.id) {
     return { allowed: false, reason: "unauthenticated" };
   }
 
-  return (await isMember(user.id, teamId)) ? { allowed: true } : { allowed: false, reason: "not_team_member" };
+  if (!user.isAdmin && !(await isMember(user.id, teamId))) {
+    return { allowed: false, reason: "not_team_member" };
+  }
+
+  return (await lacksRequiredTwoFactor(user.id, teamId)) ? { allowed: false, reason: "two_factor_required" } : { allowed: true };
 };
 
 /**
- * The teams a credential bound to teams reaches, as `checkTeamAccess` decides:
- * the teams of an OAuth grant, or the team of an API key or integration token.
- * Empty for a session that reaches teams through its user's memberships.
+ * The teams of a credential bound to teams, each with whether it may act there, as
+ * `checkTeamAccess` decides: the teams of an OAuth grant, or the team of an API key
+ * or integration token. Empty for a session that reaches teams through its user's
+ * memberships.
  */
-export const listReachableTeamIds = async (c: Context): Promise<string[]> => {
+export const listCredentialTeamAccess = async (c: Context): Promise<{ access: TeamAccess; teamId: string }[]> => {
   const grant: RequestGrant | null = c.get("grant") ?? null;
   if (grant) {
-    const teamIds = [...grant.permissionIdsByTeam.keys()];
-    const access = await Promise.all(teamIds.map((teamId) => checkTeamAccess(c, teamId)));
-
-    return teamIds.filter((_, index) => access[index]!.allowed);
+    return Promise.all([...grant.permissionGrantsByTeam.keys()].map(async (teamId) => ({ access: await checkTeamAccess(c, teamId), teamId })));
   }
 
   const credentialTeamId: string | null = c.get("teamId");
 
-  return credentialTeamId ? [credentialTeamId] : [];
+  return credentialTeamId ? [{ access: { allowed: true }, teamId: credentialTeamId }] : [];
 };
+
+/** The teams a credential bound to teams reaches, as `listCredentialTeamAccess` decides. */
+export const listReachableTeamIds = async (c: Context): Promise<string[]> =>
+  (await listCredentialTeamAccess(c)).filter(({ access }) => access.allowed).map(({ teamId }) => teamId);
+
+const teamAccessForbiddenResponse = describeErrorResponse(
+  403,
+  "The team requires two-factor authentication, which the user hasn't set up, or the team isn't part of the OAuth access token's grant.",
+  insufficientPermissionBody
+);
 
 export function requireTeamAccess(options: TeamAccessOptions = {}) {
   const middleware = createMiddleware<AuthenticatedUserContext & AuthenticatedTeamContext>(
@@ -364,7 +396,7 @@ export function requireTeamAccess(options: TeamAccessOptions = {}) {
       const teamIdFromRequest: string | undefined = options.getTeamId ? options.getTeamId(c) : c.req.param(options.param ?? "teamId");
       const credentialTeamId: string | null = c.get("teamId");
       const grant: RequestGrant | null = c.get("grant") ?? null;
-      const grantTeamIds = grant ? [...grant.permissionIdsByTeam.keys()] : [];
+      const grantTeamIds = grant ? [...grant.permissionGrantsByTeam.keys()] : [];
       const headerTeamId = getTeamHeader(c);
       const namedTeamId = teamIdFromRequest || (grant && !credentialTeamId ? await options.findTeamId?.(c) : null) || null;
       // A credential bound to a team doesn't reveal whether another team exists
@@ -403,6 +435,10 @@ export function requireTeamAccess(options: TeamAccessOptions = {}) {
           ...(access.reason !== "unauthenticated" && !grant ? { teamId: credentialTeamId ?? teamId } : {}),
           reasonCode: access.reason,
         });
+        if (access.reason === "two_factor_required") {
+          return refuseMissingTwoFactor(c);
+        }
+
         // A team the header names outside the grant answers as one that doesn't exist
         if (grant && teamId === headerTeamId && !namedTeamId) {
           return c.json(actionFailure("Team not found"), 404);
@@ -442,11 +478,11 @@ export function requireTeamAccess(options: TeamAccessOptions = {}) {
     }
   );
 
-  // A middleware carries one description, so the `401` joins the `Recommand-Team` header's
+  // A middleware carries one description, so the `401` and `403` join the `Recommand-Team` header's
+  const responses = { ...unauthorizedResponse, ...teamAccessForbiddenResponse };
+
   return describeMiddleware(
     middleware,
-    options.documentTeamHeader
-      ? { ...teamHeaderDescription, responses: { ...teamHeaderDescription.responses, ...unauthorizedResponse } }
-      : { responses: unauthorizedResponse }
+    options.documentTeamHeader ? { ...teamHeaderDescription, responses: { ...teamHeaderDescription.responses, ...responses } } : { responses }
   );
 }

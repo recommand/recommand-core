@@ -1,13 +1,19 @@
 import { zodValidator } from "@recommand/lib/zod-validator";
 import { z } from "zod";
-import { checkBasicAuth, createUser, getCurrentUser, getUsers, type UserWithoutPassword } from "@core/data/users";
+import { checkBasicAuth, createUser, getCurrentUser, getUsers, hasPassword, type UserWithoutPassword } from "@core/data/users";
+import { AUTH_CHALLENGE_LIFETIMES, createAuthChallenge } from "@core/data/auth-challenges";
+import { listPasskeyCredentials } from "@core/data/passkeys";
+import { hasChosenLogin, hasTwoFactor, listSecondFactorMethods } from "@core/data/two-factor";
+import { createAuthenticationOptions, passkeyRequestOptionsSchema } from "@core/lib/passkeys";
 import { createSession, deleteSession, revokeUserSessions } from "@core/lib/session";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { Server } from "@recommand/lib/api";
 import { db } from "@recommand/db";
-import { users, userGlobalPermissions, userPermissions } from "@core/db/schema";
-import { eq, inArray, and, sql } from "drizzle-orm";
+import { teamMemberRoles, teamRolePermissions, teamRoles, users, userGlobalPermissions, userPermissions } from "@core/db/schema";
+import { getRegisteredPermission } from "@core/lib/permissions";
+import { eq, inArray, isNull, and, sql } from "drizzle-orm";
 import bcrypt from "bcrypt";
+import { byRoleName } from "@core/data/roles";
 import { createTeam, getUserTeams, updateTeam, deleteTeam, resolveTeamLogoUrl } from "@core/data/teams";
 import { isS3Enabled, isTeamLogoEnabled } from "@core/lib/s3";
 import { requireAdmin, requireAuth, requireTeamAccess } from "@core/lib/auth-middleware";
@@ -19,10 +25,12 @@ import { sendEmail } from "@core/lib/email";
 import { getEmailTemplate } from "@core/emails";
 import { randomBytes } from "crypto";
 import { describeRoute } from "hono-openapi";
-import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
+import { describeErrorResponse, describeSuccessResponse, openEnum, resourceScopeSchema } from "@core/lib/api-docs";
 import { createServerT, resolveSupportedLanguage, toSupportedLanguage } from "@core/lib/translations-server";
 import { audit, hashAuditIdentifier } from "@core/lib/audit";
 import { isPublicSignupEnabled } from "@core/lib/signup";
+import { limitPasswordAttempts } from "@core/lib/password-attempts";
+import { sendTwoFactorRequirementOffEmails } from "@core/lib/two-factor-email";
 import { rateLimit } from "@core/lib/rate-limit";
 import type { Context } from "hono";
 
@@ -33,9 +41,42 @@ function generateSecureToken(): string {
   return randomBytes(32).toString("hex"); // 64 character hex string
 }
 
+const secondFactorRequiredBody = z
+  .object({
+    code: z.literal("second_factor_required").optional().openapi({ description: "The password is right, and the user has to finish signing in with a second factor." }),
+    twoFactor: z
+      .object({
+        challenge: z.string().openapi({ description: "Identifies this sign-in to the routes that finish it." }),
+        methods: z.array(openEnum(z.enum(["passkey", "recovery_code", "totp"]))).openapi({ description: "The second factors the user can finish signing in with." }),
+        passkeyOptions: passkeyRequestOptionsSchema
+          .nullable()
+          .openapi({ description: "The options for `navigator.credentials.get()`, when the user has a passkey." }),
+      })
+      .optional()
+      .openapi({ ref: "LoginSecondFactorStep" }),
+  })
+  .openapi({ ref: "LoginSecondFactorErrorResponse" });
+
 const login = server.post(
   "/auth/login",
-  describeRoute({ hide: true, security: [] }),
+  describeRoute({
+    description:
+      "Sign in with an email address and a password. A user with two-factor authentication gets a `401` with `second_factor_required` instead, and finishes signing in with a second factor.",
+    hide: true,
+    operationId: "loginWithPassword",
+    responses: {
+      ...describeSuccessResponse("The user is signed in"),
+      ...describeErrorResponse(
+        401,
+        "The email address or password is wrong, the email address isn't confirmed yet, or the user has to finish signing in with a second factor",
+        secondFactorRequiredBody
+      ),
+      ...describeErrorResponse(429, "Too many attempts for this account or from this address"),
+    },
+    security: [],
+    summary: "Log In with a Password",
+    tags: ["Account"],
+  }),
   withTranslation(),
   zodValidator(
     "json",
@@ -49,6 +90,11 @@ const login = server.post(
     try {
       const data = c.req.valid("json");
 
+      const attempt = await limitPasswordAttempts(c, data.email, t);
+      if (attempt.refusal) {
+        return attempt.refusal as never;
+      }
+
       // Check if user exists and password is correct
       const userInfo = await checkBasicAuth(data.email, data.password);
       if (!userInfo.passwordMatch) {
@@ -60,8 +106,9 @@ const login = server.post(
           reasonCode: "invalid_credentials",
           metadata: { emailHash: hashAuditIdentifier(data.email) },
         });
-        return c.json(actionFailure(t`Incorrect password`), 401);
+        return c.json(actionFailure(t`Incorrect password. If you just signed up, first open the link in the email we sent you.`), 401);
       }
+      await attempt.forgive();
       if (!userInfo.emailVerified) {
         await audit(c, {
           action: "authenticate",
@@ -87,14 +134,47 @@ const login = server.post(
 
       const user = userInfo.user;
 
+      // The password alone isn't enough: the session is created once the second factor is given
+      const secondFactorMethods = await listSecondFactorMethods(user.id);
+      if (secondFactorMethods.length > 0) {
+        const challenge = await createAuthChallenge({ type: "login", userId: user.id });
+        const passkeys = secondFactorMethods.includes("passkey") ? await listPasskeyCredentials(user.id) : [];
+        await audit(c, {
+          action: "authenticate",
+          subsystem: "core.auth",
+          outcome: "denied",
+          objectType: "core.user",
+          objectId: user.id,
+          reasonCode: "second_factor_required",
+        });
+
+        // A failure, so a client that doesn't know this step, such as a page from before it existed, doesn't take it for a sign-in
+        return c.json(
+          {
+            ...actionFailure(t`This account needs a second factor to log in. Reload the page if it doesn't ask for one.`),
+            code: "second_factor_required" as const,
+            twoFactor: {
+              challenge,
+              methods: secondFactorMethods,
+              passkeyOptions:
+                passkeys.length > 0
+                  ? await createAuthenticationOptions({ allowed: passkeys, challenge, timeout: AUTH_CHALLENGE_LIFETIMES.login })
+                  : null,
+            },
+          },
+          401
+        );
+      }
+
       // Create session
-      await createSession(c, user);
+      await createSession(c, user, "password");
       await audit(c, {
         action: "authenticate",
         subsystem: "core.auth",
         actorUserId: user.id,
         objectType: "core.user",
         objectId: user.id,
+        metadata: { authMethod: "password" },
       });
 
       return c.json(actionSuccess());
@@ -111,12 +191,9 @@ const signup = server.post(
   withTranslation(),
   zodValidator(
     "json",
-    z.object({
-      email: z.string().email(),
-      password: z
-        .string()
-        .min(8, { message: "Password must be at least 8 characters" }),
-    })
+    // No password: whoever signs up may not own the address, so the owner chooses how to log in once it's
+    // confirmed. One sent along, such as by a page from before this, is ignored.
+    z.object({ email: z.string().email() })
   ),
   async (c) => {
     const t = c.get("t");
@@ -133,7 +210,7 @@ const signup = server.post(
       // Accept-Language can name a language we ship no translations for; storing
       // it would leave the account stuck on an option the picker cannot show.
       const language = await resolveSupportedLanguage(c.get("language"));
-      const user = await createUser({ ...data, language });
+      const user = await createUser({ email: data.email, language });
       await audit(c, {
         action: "create",
         subsystem: "core.auth",
@@ -209,7 +286,7 @@ const logout = server.post(
 const me = server.get(
   "/auth/me",
   describeRoute({ hide: true }),
-  requireAuth(),
+  requireAuth({ allowBeforeLoginChoice: true }),
   withTranslation(),
   async (c) => {
     const t = c.get("t");
@@ -218,7 +295,12 @@ const me = server.get(
       if (!user) {
         return c.json(actionFailure(t`User not found`), 404);
       }
-      const completedOnboardingSteps = await getCompletedOnboardingSteps(user.id);
+      // A key issued for a team's signed assertion says nothing about its user beyond that team
+      const apiKey = c.get("apiKey");
+      const onlyTeamId = apiKey?.isClientAssertion ? apiKey.teamId : null;
+      const completedOnboardingSteps = (await getCompletedOnboardingSteps(user.id)).filter(
+        ({ teamId }) => !onlyTeamId || teamId === onlyTeamId
+      );
 
       // Fetch all scoped permissions for the authenticated user
       const teamIds = user.teams?.filter(tm => tm.isMember).map(tm => tm.id) ?? [];
@@ -226,26 +308,58 @@ const me = server.get(
       let globalPermissions: string[] = [];
 
       if (teamIds.length > 0) {
-        const permissions = await db
-          .select({
-            teamId: userPermissions.teamId,
-            permissionId: userPermissions.permissionId,
-          })
-          .from(userPermissions)
-          .where(
-            and(
-              eq(userPermissions.userId, user.id),
-              inArray(userPermissions.teamId, teamIds),
-            )
-          );
+        const permissions = [
+          ...await db
+            .select({
+              teamId: userPermissions.teamId,
+              permissionId: userPermissions.permissionId,
+            })
+            .from(userPermissions)
+            .where(
+              and(
+                eq(userPermissions.userId, user.id),
+                inArray(userPermissions.teamId, teamIds),
+              )
+            ),
+          // What the user's roles give counts the same as what is granted to them directly
+          ...(await db
+            .select({
+              teamId: teamMemberRoles.teamId,
+              permissionId: teamRolePermissions.permissionId,
+            })
+            .from(teamMemberRoles)
+            .innerJoin(teamRolePermissions, eq(teamRolePermissions.roleId, teamMemberRoles.roleId))
+            .where(
+              and(
+                eq(teamMemberRoles.userId, user.id),
+                inArray(teamMemberRoles.teamId, teamIds),
+              )
+            )).filter((row) => !getRegisteredPermission(row.permissionId)?.isIndividualOnly),
+        ];
 
         // Group permissions by team
         for (const perm of permissions) {
           if (!teamPermissions[perm.teamId]) {
             teamPermissions[perm.teamId] = [];
           }
-          teamPermissions[perm.teamId].push(perm.permissionId);
+          if (!teamPermissions[perm.teamId].includes(perm.permissionId)) {
+            teamPermissions[perm.teamId].push(perm.permissionId);
+          }
         }
+      }
+
+      // The names of the roles the user holds in each team, for showing them their own access
+      const teamRoleNames: Record<string, string[]> = {};
+      if (teamIds.length > 0) {
+        const held = await db
+          .select({ name: teamRoles.name, teamId: teamMemberRoles.teamId })
+          .from(teamMemberRoles)
+          .innerJoin(teamRoles, eq(teamRoles.id, teamMemberRoles.roleId))
+          .where(and(eq(teamMemberRoles.userId, user.id), inArray(teamMemberRoles.teamId, teamIds)))
+          .orderBy(byRoleName);
+        held.forEach((role) => {
+          teamRoleNames[role.teamId] = [...(teamRoleNames[role.teamId] ?? []), role.name];
+        });
       }
 
       const globalPermissionRows = await db
@@ -253,7 +367,7 @@ const me = server.get(
         .from(userGlobalPermissions)
         .where(eq(userGlobalPermissions.userId, user.id));
 
-      globalPermissions = globalPermissionRows.map((permission) => permission.permissionId);
+      globalPermissions = onlyTeamId ? [] : globalPermissionRows.map((permission) => permission.permissionId);
 
       return c.json(
         actionSuccess({
@@ -262,7 +376,11 @@ const me = server.get(
             teams: user.teams?.map(resolveTeamLogoUrl),
             completedOnboardingSteps,
             teamPermissions,
+            teamRoleNames,
             globalPermissions,
+            hasPasskey: (await listPasskeyCredentials(user.id)).length > 0,
+            hasPassword: await hasPassword(user.id),
+            twoFactorEnabled: await hasTwoFactor(user.id),
             features: {
               s3Enabled: isS3Enabled(),
               teamLogoEnabled: isTeamLogoEnabled(),
@@ -289,7 +407,8 @@ const teams = server.get(
       if (!userId) {
         return c.json(actionFailure(t`Unauthorized`), 401);
       }
-      const userTeams = await getUserTeams(userId);
+      const apiKey = c.get("apiKey");
+      const userTeams = (await getUserTeams(userId)).filter(({ id }) => !apiKey?.isClientAssertion || id === apiKey.teamId);
       return c.json(actionSuccess({ data: userTeams.map(resolveTeamLogoUrl) }));
     } catch (e) {
       console.error(e);
@@ -470,15 +589,25 @@ const confirmEmail = server.post(
         return c.json(actionFailure(t`Email already verified`), 400);
       }
 
-      // Mark email as verified and clear verification token
-      await db
+      // Whoever opens the link owns the address, but someone else may have signed up with it: a password
+      // from back when signing up asked for one is cleared, and the owner chooses how to log in. Only
+      // while the link is still open, so opening it twice at once can't clear a password chosen in between.
+      const confirmed = await db
         .update(users)
         .set({
           emailVerified: true,
           emailVerificationToken: null,
           emailVerificationExpires: null,
+          passwordHash: null,
         })
-        .where(eq(users.id, user.id));
+        .where(and(eq(users.id, user.id), eq(users.emailVerificationToken, token), eq(users.emailVerified, false)))
+        .returning({ id: users.id });
+      if (confirmed.length === 0) {
+        return c.json(
+          actionFailure(t`Invalid or expired confirmation token`),
+          400
+        );
+      }
       await audit(c, {
         action: "update",
         subsystem: "core.auth",
@@ -486,7 +615,7 @@ const confirmEmail = server.post(
         objectId: user.id,
         before: { emailVerified: false },
         after: { emailVerified: true, emailVerificationToken: "cleared" },
-        metadata: { changedFields: ["emailVerified", "emailVerificationToken", "emailVerificationExpires"] },
+        metadata: { changedFields: ["emailVerified", "emailVerificationToken", "emailVerificationExpires", "passwordHash"] },
       });
 
       // Create default team after email verification. The user names it in
@@ -498,14 +627,14 @@ const confirmEmail = server.post(
       );
 
       // Create session for the user
-      await createSession(c, { id: user.id, isAdmin: false });
+      await createSession(c, { id: user.id, isAdmin: false }, "email_confirmation");
       await audit(c, {
         action: "authenticate",
         subsystem: "core.auth",
         actorUserId: user.id,
         objectType: "core.user",
         objectId: user.id,
-        metadata: { reason: "email_confirmation" },
+        metadata: { authMethod: "email_confirmation", reason: "email_confirmation" },
       });
 
       return c.json(
@@ -608,6 +737,27 @@ const resendConfirmationEmail = server.post(
   }
 );
 
+const isValidResetToken = (token: string) => sql`${users.resetToken} = ${token} AND ${users.resetTokenExpires} > CURRENT_TIMESTAMP`;
+
+// The user a link from a password reset or an invitation belongs to, while it's valid
+const findResetTokenUser = async (token: string) => {
+  const [user] = await db
+    .select({ emailVerified: users.emailVerified, id: users.id, isAdmin: users.isAdmin, language: users.language })
+    .from(users)
+    .where(isValidResetToken(token))
+    .limit(1);
+
+  return user ?? null;
+};
+
+// Someone who signed up gets a team once their email address is confirmed. The link of a password reset
+// confirms it too, for whoever never used the first link. An invited user is already in a team.
+const createFirstTeam = async (user: { emailVerified: boolean; id: string }) => {
+  if (!user.emailVerified && (await getUserTeams(user.id)).length === 0) {
+    await createTeam(user.id, { name: "My Team" }, { askForName: true });
+  }
+};
+
 const resetPassword = server.post(
   "/auth/reset-password",
   describeRoute({ hide: true, security: [] }),
@@ -626,17 +776,7 @@ const resetPassword = server.post(
     try {
       const { token, password } = c.req.valid("json");
 
-      // Find user with valid reset token
-      const matchingUsers = await db
-        .select({
-          id: users.id,
-        })
-        .from(users)
-        .where(
-          sql`${users.resetToken} = ${token} AND ${users.resetTokenExpires} > CURRENT_TIMESTAMP`
-        );
-
-      const user = matchingUsers[0];
+      const user = await findResetTokenUser(token);
       if (!user) {
         return c.json(actionFailure(t`Invalid or expired reset token`), 400);
       }
@@ -645,8 +785,9 @@ const resetPassword = server.post(
       const passwordHash = await bcrypt.hash(password, 10);
 
       // Update password and clear reset token, also set emailVerified to true and clear emailVerificationToken and emailVerificationExpires
-      await db.transaction(async (tx) => {
-        await tx
+      const isReset = await db.transaction(async (tx) => {
+        // The token is checked again, since it may have been used or ended while the password was hashed
+        const updated = await tx
           .update(users)
           .set({
             passwordHash,
@@ -656,12 +797,23 @@ const resetPassword = server.post(
             emailVerificationToken: null,
             emailVerificationExpires: null,
           })
-          .where(eq(users.id, user.id));
+          .where(and(eq(users.id, user.id), isValidResetToken(token)))
+          .returning({ id: users.id });
+        if (updated.length === 0) {
+          return false;
+        }
+
         // Whoever reset the password may not be whoever was signed in, so every
         // session ends, and so does every app's access
         await revokeUserSessions(user.id, { executor: tx });
         await deleteUserGrants(user.id, tx);
+
+        return true;
       });
+      if (!isReset) {
+        return c.json(actionFailure(t`Invalid or expired reset token`), 400);
+      }
+
       await audit(c, {
         action: "update",
         subsystem: "core.auth",
@@ -670,6 +822,135 @@ const resetPassword = server.post(
         before: { passwordHash: "changed", resetToken: "present" },
         after: { passwordHash: "changed", resetToken: "cleared", emailVerified: true },
         metadata: { changedFields: ["passwordHash", "resetToken", "resetTokenExpires", "emailVerified", "emailVerificationToken", "emailVerificationExpires"] },
+      });
+      await createFirstTeam(user);
+
+      return c.json(actionSuccess());
+    } catch (e) {
+      console.error(e);
+      return c.json(actionFailure(t`Internal server error`), 500);
+    }
+  }
+);
+
+const getResetLink = server.post(
+  "/auth/reset-password/link",
+  describeRoute({
+    description: "Tell whether the link of an invitation or a password reset belongs to an account that still has to choose how to log in. A link that doesn't work anymore answers `false`.",
+    hide: true,
+    operationId: "getPasswordResetLink",
+    responses: {
+      ...describeSuccessResponse("What the link is for", z.object({
+        isNewAccount: z.boolean().openapi({ description: "Whether the user can choose a passkey instead of a password." }),
+      })),
+    },
+    security: [],
+    summary: "Get Password Reset Link",
+    tags: ["Account"],
+  }),
+  withTranslation(),
+  zodValidator("json", z.object({ token: z.string() })),
+  async (c) => {
+    const t = c.get("t");
+    try {
+      const user = await findResetTokenUser(c.req.valid("json").token);
+
+      return c.json(
+        actionSuccess({
+          // An invited user, or one who signed up and never chose how to log in, can choose a passkey instead
+          isNewAccount: !!user && !(await hasChosenLogin(user.id)),
+        })
+      );
+    } catch (e) {
+      console.error(e);
+      return c.json(actionFailure(t`Internal server error`), 500);
+    }
+  }
+);
+
+/**
+ * Signs in with the link of an invitation or a password reset, without setting a password first: only for
+ * an account with no password and no second factor, whose owner still has to choose how to log in.
+ */
+const loginWithResetLink = server.post(
+  "/auth/reset-password/log-in",
+  describeRoute({
+    description: "Sign in with the link of an invitation or a password reset, for an account that still has to choose how to log in. The link works once.",
+    hide: true,
+    operationId: "loginWithPasswordResetLink",
+    responses: {
+      ...describeSuccessResponse("The user is signed in"),
+      ...describeErrorResponse(400, "The link is wrong, expired or was used before"),
+      ...describeErrorResponse(409, "The account already has a way to log in"),
+    },
+    security: [],
+    summary: "Log In with a Password Reset Link",
+    tags: ["Account"],
+  }),
+  withTranslation(),
+  zodValidator("json", z.object({ token: z.string() })),
+  async (c) => {
+    const t = c.get("t");
+    try {
+      const { token } = c.req.valid("json");
+      const user = await findResetTokenUser(token);
+      if (!user) {
+        return c.json(actionFailure(t`Invalid or expired reset token`), 400);
+      }
+
+      if (await hasChosenLogin(user.id)) {
+        return c.json(actionFailure(t`This account already has a way to log in. Set a new password instead.`), 409);
+      }
+
+      const isUsed = await db.transaction(async (tx) => {
+        // Checked again behind the lock, so the link works once and can't get around a password or passkey added in the meantime
+        const [unchosen] = await tx
+          .select({ id: users.id })
+          .from(users)
+          .where(and(eq(users.id, user.id), eq(users.resetToken, token), isNull(users.passwordHash)))
+          .for("update");
+        if (!unchosen || (await hasTwoFactor(user.id, tx))) {
+          return false;
+        }
+
+        await tx
+          .update(users)
+          .set({
+            resetToken: null,
+            resetTokenExpires: null,
+            emailVerified: true,
+            emailVerificationToken: null,
+            emailVerificationExpires: null,
+          })
+          .where(eq(users.id, user.id));
+        await revokeUserSessions(user.id, { executor: tx });
+        await deleteUserGrants(user.id, tx);
+
+        return true;
+      });
+      if (!isUsed) {
+        return c.json(actionFailure(t`Invalid or expired reset token`), 400);
+      }
+
+      await audit(c, {
+        action: "update",
+        subsystem: "core.auth",
+        objectType: "core.user",
+        objectId: user.id,
+        before: { emailVerified: user.emailVerified, resetToken: "present" },
+        after: { emailVerified: true, resetToken: "cleared" },
+        metadata: { changedFields: ["resetToken", "resetTokenExpires", "emailVerified", "emailVerificationToken", "emailVerificationExpires"] },
+      });
+
+      await createFirstTeam(user);
+      await createSession(c, user, "email_confirmation");
+      await audit(c, {
+        action: "authenticate",
+        subsystem: "core.auth",
+        actorUserId: user.id,
+        objectType: "core.user",
+        objectId: user.id,
+        metadata: { authMethod: "email_confirmation", reason: "reset_link" },
       });
 
       return c.json(actionSuccess());
@@ -691,6 +972,7 @@ const updateTeamEndpoint = server.put(
       name: z.string().min(1, { message: "Team name is required" }).optional(),
       teamDescription: z.string().optional(),
       language: z.string().min(1).max(10).optional(),
+      requireTwoFactor: z.boolean().optional(),
     })
   ),
   async (c) => {
@@ -698,6 +980,18 @@ const updateTeamEndpoint = server.put(
     try {
       const data = c.req.valid("json");
       const team = c.get("team");
+
+      const changesTwoFactorRequirement = data.requireTwoFactor !== undefined && data.requireTwoFactor !== team.requireTwoFactor;
+      // The requirement doesn't apply to API keys and other credentials nobody signs in with, so they can't change it either
+      if (changesTwoFactorRequirement && c.get("authenticationMethod") !== "cookie") {
+        return c.json(actionFailure(t`Only a signed-in browser session can change whether the team requires two-factor authentication.`), 403);
+      }
+
+      // Whoever turns it on would otherwise lock themselves out of the team. A session that turns it off
+      // already has it, since acting in such a team needs it.
+      if (changesTwoFactorRequirement && !(await hasTwoFactor(c.get("user").id))) {
+        return c.json(actionFailure(t`Set up two-factor authentication for your own account first.`), 400);
+      }
 
       // updateTeam() re-checks this, but throws; catching it here keeps the
       // response a clean 400 with a translated message.
@@ -719,13 +1013,18 @@ const updateTeamEndpoint = server.put(
           name: team.name,
           teamDescription: team.teamDescription,
           language: team.language,
+          requireTwoFactor: team.requireTwoFactor,
         },
         after: {
           name: updatedTeam.name,
           teamDescription: updatedTeam.teamDescription,
           language: updatedTeam.language,
+          requireTwoFactor: updatedTeam.requireTwoFactor,
         },
       });
+      if (team.requireTwoFactor && !updatedTeam.requireTwoFactor) {
+        await sendTwoFactorRequirementOffEmails(updatedTeam, c.get("user").id);
+      }
 
       return c.json(actionSuccess({ data: resolveTeamLogoUrl(updatedTeam) }));
     } catch (e) {
@@ -784,7 +1083,11 @@ const credentialTeamSchema = z
     }),
     permissions: z.array(z.string()).openapi({
       description:
-        "The ids of the team permissions the credential holds in this team, such as `core.api_keys.read`, sorted. A permission put on an API key, or granted to an OAuth client, counts only while the key's owner or the user who granted it holds it as well, as operations that require a permission check both.",
+        "The ids of the team permissions the credential holds in this team, such as `core.api_keys.read`, sorted. `resourceScopes` says which of the team's resources it reaches with them. A permission put on an API key, or granted to an OAuth client, counts only while the key's owner or the user who granted it holds it as well, as operations that require a permission check both.",
+    }),
+    resourceScopes: z.array(resourceScopeSchema).openapi({
+      description:
+        "Which of this team's resources the credential reaches, with one entry for each kind of resource its permissions are about, sorted by kind. An API key or an OAuth client can be limited to some of them. An entry with `access` `all` says outright that it isn't limited for that kind.",
     }),
   })
   .openapi({ ref: "CredentialTeam" });
@@ -838,6 +1141,8 @@ export type Auth =
   | typeof deleteTeamEndpoint
   | typeof requestPasswordReset
   | typeof resetPassword
+  | typeof getResetLink
+  | typeof loginWithResetLink
   | typeof confirmEmail
   | typeof resendConfirmationEmail
   | typeof verify;

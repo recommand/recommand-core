@@ -1,4 +1,5 @@
 import { oauthAuthorizationCodes } from "@core/db/schema";
+import type { ConsentResourceScope } from "@core/lib/permissions";
 import { db } from "@recommand/db";
 import { and, eq, isNull, lt } from "drizzle-orm";
 import { createHash, randomBytes } from "node:crypto";
@@ -23,6 +24,7 @@ export const createAuthorizationCode = async (input: {
   permissionIds: string[];
   redirectUri: string;
   resources: string[];
+  resourceScopes?: ConsentResourceScope[];
   teamIds: string[];
   userId: string;
 }): Promise<string> => {
