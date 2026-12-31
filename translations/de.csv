@@ -214,7 +214,7 @@ Your confirmation link may have expired or been used already.,Ihr Bestätigungsl
 Your personal information,Ihre persönlichen Daten
 Unsupported language,Nicht unterstützte Sprache
 Notification language,Benachrichtigungssprache
-Used for emails to addresses configured on this team\, such as billing and document notifications. Emails addressed to a team member use their own language instead.,Wird für E-Mails an Adressen verwendet\, die für dieses Team konfiguriert sind\, etwa Benachrichtigungen zu Abrechnung und Dokumenten. E-Mails an ein Teammitglied verwenden dessen eigene Sprache.
+The team's default language\, used for emails to addresses configured on this team and for other content when no language is chosen. Emails addressed to a team member use their own language instead.,Die Standardsprache des Teams\, verwendet für E-Mails an die für dieses Team konfigurierten Adressen und für andere Inhalte\, wenn keine Sprache gewählt ist. E-Mails an ein Teammitglied verwenden stattdessen dessen Sprache.
 Signup by invitation only,Registrierung nur auf Einladung
 Public signup is disabled. Ask an existing user to invite you to their team.,Die öffentliche Registrierung ist deaktiviert. Bitten Sie einen bestehenden Benutzer\, Sie in sein Team einzuladen.
 Public signup is disabled. Ask an existing user to invite you.,Die öffentliche Registrierung ist deaktiviert. Bitten Sie einen bestehenden Benutzer\, Sie einzuladen.

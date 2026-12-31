@@ -214,7 +214,7 @@ Français,Français
 Deutsch,Allemand
 Unsupported language,Langue non prise en charge
 Notification language,Langue des notifications
-Used for emails to addresses configured on this team\, such as billing and document notifications. Emails addressed to a team member use their own language instead.,Utilisée pour les e-mails envoyés aux adresses configurées sur cette équipe\, comme les notifications de facturation et de documents. Les e-mails adressés à un membre de l'équipe utilisent sa propre langue.
+The team's default language\, used for emails to addresses configured on this team and for other content when no language is chosen. Emails addressed to a team member use their own language instead.,La langue par défaut de l'équipe\, utilisée pour les e-mails aux adresses configurées sur cette équipe et pour les autres contenus lorsqu'aucune langue n'est choisie. Les e-mails adressés à un membre de l'équipe utilisent sa propre langue.
 Signup by invitation only,Inscription sur invitation uniquement
 Public signup is disabled. Ask an existing user to invite you to their team.,L'inscription publique est désactivée. Demandez à un utilisateur existant de vous inviter dans son équipe.
 Public signup is disabled. Ask an existing user to invite you.,L'inscription publique est désactivée. Demandez à un utilisateur existant de vous inviter.
