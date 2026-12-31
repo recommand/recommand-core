@@ -886,6 +886,7 @@ A reason is required,Une raison est obligatoire
 Unknown notification kind,Type de notification inconnu
 Could not load notification preferences,Les préférences de notification n'ont pas pu être chargées
 Could not save the notification preference,La préférence de notification n'a pas pu être enregistrée
+You are not a member of this team,Vous n'êtes pas membre de cette équipe
 Your choice is recorded. You can close this page.,Votre choix est enregistré. Vous pouvez fermer cette page.
 Already handled,Déjà traité
 This request was handled already\, or it is no longer needed. Nothing changed.,Cette demande a déjà été traitée ou n'est plus nécessaire. Rien n'a changé.
@@ -904,3 +905,74 @@ Comment\, optional,Commentaire\, facultatif
 Signing as {0},Vous signez en tant que {0}
 Notifications,Notifications
 Choose how you hear about what needs your attention.,Choisissez comment vous êtes informé de ce qui demande votre attention.
+{0} · your own notifications in this team,{0} · vos propres notifications dans cette équipe
+Your notifications,Vos notifications
+There is nothing you can turn on in this team. Notifications can need a permission you do not have here.,Vous ne pouvez rien activer dans cette équipe. Les notifications peuvent nécessiter une autorisation que vous n'avez pas ici.
+You are not a member of this team\, so you have no notifications in it.,Vous n'êtes pas membre de cette équipe et n'y avez donc pas de notifications.
+You are not a member of the team in this link,Vous n'êtes pas membre de l'équipe indiquée dans ce lien
+Your notifications could not be loaded,Vos notifications n'ont pas pu être chargées
+Reload the page to try again.,Rechargez la page pour réessayer.
+Notifications on,Notifications activées
+Notifications off,Notifications désactivées
+Could not load your summaries,Vos résumés n'ont pas pu être chargés
+You sent several tests already. Try again in a few minutes.,Vous avez déjà envoyé plusieurs tests. Réessayez dans quelques minutes.
+The test could not be sent. Try again.,Le test n'a pas pu être envoyé. Réessayez.
+This notification can't be in a summary,Cette notification ne peut pas figurer dans un résumé
+Your notifications arrive at this address,Vos notifications arrivent à cette adresse
+1 notification last week in {0},1 notification la semaine dernière dans {0}
+1 new notification in {0},1 nouvelle notification dans {0}
+{0} notifications last week in {1},{0} notifications la semaine dernière dans {1}
+{0} new notifications in {1},{0} nouvelles notifications dans {1}
+Weekly,Hebdomadaire
+Daily,Quotidien
+You get this email because you asked for a test.,Vous recevez cet e-mail parce que vous avez demandé un test.
+You get this every {0} about {1}.,Vous recevez cet e-mail chaque {0} à propos de {1}.
+You get this every weekday about {0}.,Vous recevez cet e-mail chaque jour ouvré à propos de {0}.
+Change your notifications,Modifier vos notifications
+Test,Test
+Test: {0},Test : {0}
+This is a test. Nothing is waiting for this summary now\, and it is not sent when there is nothing to report.,Ceci est un test. Rien n'est en attente pour ce résumé\, et il n'est pas envoyé lorsqu'il n'y a rien à signaler.
+Open {0},Ouvrir {0}
+{0}: right away\, {1},{0} : immédiatement\, {1}
+{0}: right away,{0} : immédiatement
+{0}: in your summary,{0} : dans votre résumé
+{0} can't be in a summary,{0} ne peut pas figurer dans un résumé
+Right away,Immédiat
+As soon as it happens,Dès que cela se produit
+Summary,Résumé
+Test sent to {0},Test envoyé à {0}
+Send me a test,M'envoyer un test
+Your summaries,Vos résumés
+A regular email that bundles the topics you choose.,Un e-mail régulier qui regroupe les sujets que vous choisissez.
+How often,Fréquence
+Every weekday,Chaque jour ouvré
+Every week,Chaque semaine
+Every {0},Chaque {0}
+Day of the week,Jour de la semaine
+On {0},Le {0}
+Send at,Envoyer à
+Time zone,Fuseau horaire
+Next one: {0}\, in {1}. Skipped when there is nothing to report.,Prochain envoi : {0}\, en {1}. Il n'est pas envoyé lorsqu'il n'y a rien à signaler.
+Sent to {0} as soon as something happens. Add a summary to also get a regular overview.,Envoyées à {0} dès que quelque chose se produit. Ajoutez un résumé pour recevoir aussi un aperçu régulier.
+Sent to {0}\, right away\, in a summary\, or both.,Envoyées à {0}\, immédiatement\, dans un résumé\, ou les deux.
+You don't hear about a topic with nothing chosen. Several problems at once arrive as one email per topic\, at most every 15 minutes.,Vous n'êtes pas informé d'un sujet pour lequel rien n'est choisi. Plusieurs problèmes simultanés arrivent en un seul e-mail par sujet\, au plus toutes les 15 minutes.
+None yet,Aucun
+Add a summary,Ajouter un résumé
+Once it is added\, choose its topics in the list of notifications.,Une fois le résumé ajouté\, choisissez ses sujets dans la liste des notifications.
+Edit summary,Modifier le résumé
+Actions for {0},Actions pour {0}
+On your schedule,Selon votre fréquence
+Every {0} at {1},Chaque {0} à {1}
+Every weekday at {0},Chaque jour ouvré à {0}
+{0}\, in summaries: {1},{0}\, dans les résumés : {1}
+None,Aucun
+Summary {0},Résumé {0}
+Edit {0},Modifier {0}
+You can have up to {0} summaries in a team.,Vous pouvez avoir jusqu'à {0} résumés dans une équipe.
+You no longer get this summary. Notifications you get right away stay as they are.,Vous ne recevez plus ce résumé. Les notifications immédiates restent inchangées.
+Could not add the summary,Impossible d'ajouter le résumé
+Could not save the summary,Impossible d'enregistrer le résumé
+Could not remove the summary,Le résumé n'a pas pu être supprimé
+This summary no longer exists,Ce résumé n'existe plus
+You have the maximum number of summaries in this team,Vous avez atteint le nombre maximal de résumés dans cette équipe
+Unknown summary,Résumé inconnu

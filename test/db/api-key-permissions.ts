@@ -1242,6 +1242,12 @@ const TEAM_ROUTE_PERMISSIONS: Record<string, string> = {
   "PUT /auth/teams/:teamId/roles/:roleId": "core.team.manage",
 };
 
+// Team routes about the member's own settings: they need no permission, but only a browser session
+const BROWSER_SESSION_TEAM_ROUTES = [
+  "GET /account/teams/:teamId/notification-preferences",
+  "PUT /account/teams/:teamId/notification-preferences/:kind",
+];
+
 describe("Core team routes", () => {
   beforeEach(async () => {
     await pool.query("TRUNCATE users, teams, principal_global_permissions, principal_permissions CASCADE");
@@ -1260,7 +1266,22 @@ describe("Core team routes", () => {
   });
   test("the table lists every team route Core mounts", () => {
     const mounted = new Set(core.routes.filter((route) => route.method !== "ALL" && route.path.includes(":teamId")).map((route) => `${route.method} ${route.path}`));
-    expect([...mounted].toSorted()).toEqual(Object.keys(TEAM_ROUTE_PERMISSIONS).toSorted());
+    expect([...mounted].toSorted()).toEqual([...Object.keys(TEAM_ROUTE_PERMISSIONS), ...BROWSER_SESSION_TEAM_ROUTES].toSorted());
+  });
+  test("a key can't use the routes for a member's own settings", async () => {
+    const { body } = await create("basic");
+    const headers = { ...credentials(body.apiKey), "Content-Type": "application/json" };
+    const statuses = await Promise.all(BROWSER_SESSION_TEAM_ROUTES.map(async (route) => {
+      const [method, path] = route.split(" ") as [string, string];
+      const response = await core.request(path.replace(":teamId", "one").replace(/:\w+/g, "unknown"), {
+        body: method === "GET" ? undefined : JSON.stringify({ channels: [] }),
+        headers,
+        method,
+      });
+
+      return response.status;
+    }));
+    expect(statuses).toEqual([403, 403]);
   });
   test("each team route refuses a key without its permission, naming it", async () => {
     const { body } = await create("basic", []);

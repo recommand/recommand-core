@@ -31,6 +31,11 @@ function createLanguageNames(language: string): Intl.DisplayNames {
   }
 }
 
+/** The name of a language as it reads within a sentence in the UI language, such as "français". */
+export function languageName(code: string, uiLanguage: string): string {
+  return createLanguageNames(uiLanguage).of(code) ?? code;
+}
+
 /**
  * Label a language as "Native - Localized", e.g. "Nederlands - Dutch".
  * When both names match, only the native name is shown.

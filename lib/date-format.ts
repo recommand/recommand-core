@@ -8,13 +8,14 @@ import { toIntlLocale } from '@core/lib/intl-locale';
  * - `dateTime`: Dec 10, 2026, 11:45, for moments;
  * - `dateTimeFull`: Dec 10, 2026, 11:45:07, for the tooltip of a shorter format;
  * - `compact`: 11:45 today, Dec 10 this year, Dec 10, 2025 before, for lists;
- * - `eventTime`: 11:45:07 today, Dec 10, 11:45 before, for timelines.
+ * - `eventTime`: 11:45:07 today, Dec 10, 11:45 before, for timelines;
+ * - `upcoming`: Thursday, Dec 10 at 11:45, for something planned in the coming days.
  *
  * Times use the 24-hour clock in every language. Without a `timeZone`, the
  * browser's time zone applies.
  */
 
-export type DateFormat = 'date' | 'dateTime' | 'dateTimeFull' | 'compact' | 'eventTime';
+export type DateFormat = 'date' | 'dateTime' | 'dateTimeFull' | 'compact' | 'eventTime' | 'upcoming';
 
 export type DateInput = Date | string | number;
 
@@ -40,6 +41,7 @@ const DATE_TIME_FULL: Intl.DateTimeFormatOptions = {
 const TIME: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
 const TIME_SECONDS: Intl.DateTimeFormatOptions = { ...TIME, second: '2-digit' };
 const DAY_MONTH_TIME: Intl.DateTimeFormatOptions = { ...DAY_MONTH, ...TIME };
+const UPCOMING: Intl.DateTimeFormatOptions = { ...DAY_MONTH_TIME, weekday: 'long' };
 const CALENDAR_DAY: Intl.DateTimeFormatOptions = {
   year: 'numeric',
   month: '2-digit',
@@ -91,6 +93,8 @@ function optionsFor(date: Date, format: DateFormat, timeZone: string | undefined
       return calendarDay(date, timeZone) === calendarDay(now, timeZone)
         ? TIME_SECONDS
         : DAY_MONTH_TIME;
+    case 'upcoming':
+      return UPCOMING;
   }
 }
 
@@ -131,4 +135,11 @@ export function formatDateRange(
     return `${formatter.format(from)} – ${formatter.format(to)}`;
   }
   return formatter.formatRange(from, to);
+}
+
+/** The name of a day of the week, where 1 is Monday and 7 is Sunday: Monday. */
+export function formatWeekday(weekday: number, language: string): string {
+  // January 1, 2024 was a Monday
+  const day = Date.UTC(2024, 0, weekday);
+  return getFormatter(toIntlLocale(language), { weekday: 'long' }, 'UTC').format(day);
 }

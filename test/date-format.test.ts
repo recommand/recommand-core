@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { formatDate, formatDateRange, toDate } from '../lib/date-format';
+import { formatDate, formatDateRange, formatWeekday, toDate } from '../lib/date-format';
 import { toIntlLocale } from '../lib/intl-locale';
 
 // The exact text differs between ICU versions ("Dec" or "Dec.", narrow or
@@ -103,6 +103,22 @@ describe('formatDate', () => {
         timeZone,
       }).format(earlierThisYear),
     );
+  });
+});
+
+describe('upcoming moments', () => {
+  test('name the day of the week and the time, without the year', () => {
+    for (const language of languages) {
+      const text = formatDate('2027-01-04T07:00:00Z', 'upcoming', language, { timeZone: 'Europe/Brussels' });
+      expect(text).toContain(formatWeekday(1, language));
+      expect(text).toContain('08:00');
+      expect(text).not.toContain('2027');
+    }
+  });
+
+  test('weekdays count from Monday', () => {
+    expect([1, 5, 7].map((weekday) => formatWeekday(weekday, 'en'))).toEqual(['Monday', 'Friday', 'Sunday']);
+    expect(formatWeekday(1, 'nl')).toBe('maandag');
   });
 });
 

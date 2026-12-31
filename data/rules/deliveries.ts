@@ -1,12 +1,13 @@
 import crypto from "node:crypto";
 import { getEmailTemplate } from "@core/emails";
 import { sendEmail } from "@core/lib/email";
-import { eq } from "drizzle-orm";
+import { and, desc, eq, lt, sql } from "drizzle-orm";
 import { db } from "@recommand/db";
 import { ruleActionDeliveries } from "../../db/schema";
 import { getEventTypeDefinition } from "./events";
 import { getReadyDeliveries, getRulesByIds, parseRuleAction } from "./rules";
-import { eventEnvelopeSchema, type EventEnvelope } from "../../lib/rules/types";
+import { CORE_BACKEND_EVENTS, emitBackendEvent, type RuleActionGivenUpEvent } from "../../lib/backend-events";
+import { eventEnvelopeSchema, type EventEnvelope, type Rule } from "../../lib/rules/types";
 import { getTeamLanguage } from "../teams";
 import { createServerT } from "../../lib/translations-server";
 import { fallbackT } from "../../lib/translations";
@@ -175,6 +176,45 @@ async function handleEmailV1(
   };
 }
 
+/**
+ * Tells the listeners that a delivery is not retried anymore. It never throws:
+ * the delivery is already recorded, and the others in the batch have to go on.
+ */
+async function reportGivenUp(
+  { actionIndex, id, teamId }: Pick<typeof ruleActionDeliveries.$inferSelect, "actionIndex" | "id" | "teamId">,
+  rule: Rule,
+  { error, responseStatus }: Pick<RuleActionGivenUpEvent, "error" | "responseStatus">
+) {
+  try {
+    const [lastSuccess] = await db
+      .select({ id: ruleActionDeliveries.id })
+      .from(ruleActionDeliveries)
+      .where(
+        and(
+          eq(ruleActionDeliveries.ruleId, rule.id),
+          eq(ruleActionDeliveries.actionIndex, actionIndex),
+          eq(ruleActionDeliveries.status, "succeeded"),
+          lt(
+            ruleActionDeliveries.createdAt,
+            sql`(select given_up.created_at from rule_action_deliveries given_up where given_up.id = ${id})`
+          )
+        )
+      )
+      .orderBy(desc(ruleActionDeliveries.createdAt))
+      .limit(1);
+    await emitBackendEvent<RuleActionGivenUpEvent>(CORE_BACKEND_EVENTS.RULE_ACTION_GIVEN_UP, {
+      actionIndex,
+      error,
+      lastSucceededId: lastSuccess?.id ?? null,
+      responseStatus,
+      rule,
+      teamId,
+    });
+  } catch (error) {
+    console.error(`Failed to report that delivery ${id} was given up:`, error);
+  }
+}
+
 export async function processRuleDeliveries(limit = 50) {
   const deliveries = await getReadyDeliveries(limit);
   if (deliveries.length === 0) {
@@ -231,6 +271,9 @@ export async function processRuleDeliveries(limit = 50) {
           processedAt: result.ok || nextStatus === "giving_up" ? new Date() : null,
         })
         .where(eq(ruleActionDeliveries.id, delivery.id));
+      if (nextStatus === "giving_up") {
+        await reportGivenUp(delivery, rule, { error: result.error, responseStatus: result.status });
+      }
     } catch (error) {
       const nextAttemptCount = delivery.attempts + 1;
       const nextStatus = nextAttemptCount >= retryScheduleMs.length ? "giving_up" : "failed";
@@ -246,6 +289,9 @@ export async function processRuleDeliveries(limit = 50) {
           processedAt: nextStatus === "giving_up" ? new Date() : null,
         })
         .where(eq(ruleActionDeliveries.id, delivery.id));
+      if (nextStatus === "giving_up") {
+        await reportGivenUp(delivery, rule, { error: stringifyError(error), responseStatus: null });
+      }
     }
   }
 

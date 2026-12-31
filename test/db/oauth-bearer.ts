@@ -586,6 +586,7 @@ test("every Core team route refuses an OAuth token without its permission", asyn
 
     return [route, response.status, ((await response.json()) as { code?: string }).code];
   }));
-  expect(answers).toEqual(routes.map((route) => [route, 403, "insufficient_permission"]));
+  // The user's own settings in a team are closed to every token, so no permission would help
+  expect(answers).toEqual(routes.map((route) => [route, 403, route.includes(" /account/") ? undefined : "insufficient_permission"]));
 });
 

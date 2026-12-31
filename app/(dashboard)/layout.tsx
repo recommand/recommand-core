@@ -2,6 +2,7 @@ import { AppSidebar } from '@core/components/app-sidebar';
 import { SidebarInset, SidebarProvider } from '@core/components/ui/sidebar';
 import { ChooseLogin, useHasToChooseLogin } from '@core/components/two-factor/choose-login';
 import { TwoFactorRequired, useIsTwoFactorMissing } from '@core/components/two-factor/two-factor-required';
+import { useTeamFromLink } from '@core/hooks/use-team-from-link';
 import { useActiveTeam, useUser } from '@core/hooks/user';
 import { useUncompletedOnboardingSteps } from '@core/lib/onboarding-store';
 import { useIsNamingNewTeam } from '@core/lib/new-team-store';
@@ -39,6 +40,7 @@ export default function Layout() {
   // `sidebar.theme` UI config; without it the sidebar takes the theme's default.
   const sidebarTheme = useUIConfig<string | undefined>('sidebar.theme', undefined);
   const banners = useBanners();
+  const isSwitchingTeam = useTeamFromLink();
 
   // Before anything else: until then, a new account can't be logged in to again
   if (hasToChooseLogin) {
@@ -75,7 +77,7 @@ export default function Layout() {
       <AppSidebar />
       <SidebarInset>
         {banners.map(({ id, component: Banner }) => <Banner key={id} />)}
-        <Outlet />
+        {!isSwitchingTeam && <Outlet />}
       </SidebarInset>
     </SidebarProvider>
   );

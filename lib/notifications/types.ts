@@ -23,6 +23,8 @@ export type NotificationContent = {
   fields?: NotificationField[];
   /** A highlighted remark, for example an earlier sign-off with its comment. */
   note?: { title: string; text?: string };
+  /** What a grouped message is about: the newest few, and how many there are in all. */
+  list?: { items: Array<{ title: string; url?: string }>; total: number };
   /** Where the user handles it in the app. An absolute URL or a path. */
   link?: { label: string; url: string };
   /** Why the user gets this message, for example "The Purchase invoices workflow asks you to approve." */
@@ -73,21 +75,57 @@ export type NotificationActionInput<TData = unknown> = {
   reason: string | null;
 };
 
+export type NotificationPreferenceScope = "account" | "team";
+
 export type NotificationKind<TData = any> = {
   kind: string;
   /** English labels; the preferences screen translates them. */
   ui: { label: string; group: string; description?: string };
+  /**
+   * Whether a user chooses channels once for their account, or separately in
+   * each team. Use `team` when the kind is about the state of a team, such as
+   * failing webhooks. Defaults to `account`.
+   */
+  preferenceScope?: NotificationPreferenceScope;
+  /**
+   * The team permission a user needs to see and get the kind. Only for kinds
+   * whose `preferenceScope` is `team`. Without it every member can.
+   */
+  permission?: string;
+  /**
+   * Whether the kind makes sense in a team. Where it does not, members don't see
+   * it and get nothing. Only for kinds whose `preferenceScope` is `team`.
+   */
+  appliesTo?: (teamId: string) => Promise<boolean>;
+  /**
+   * Whether a user can also get the kind in their summaries, next to or instead
+   * of a message right away. Leave it out for a kind that can't wait, such as a
+   * request to approve. Only for kinds whose `preferenceScope` is `team`.
+   */
+  supportsSummary?: boolean;
   /** The channels a user gets when they chose none. Empty: off until the user turns it on. */
   defaultChannels: string[];
   /** Runs when a delivery is sent and when the confirmation page opens. */
   render: (ctx: NotificationRenderContext, notification: NotificationRecord<TData>) => Promise<NotificationContent>;
+  /**
+   * Turns on grouping: a user gets at most one message per team, kind and
+   * channel every 15 minutes, and what comes up in between goes into the next
+   * one. This writes a message about two or more notifications, newest first,
+   * with only the last one per `key`. Core adds the `list`. A message about one
+   * notification still uses `render`. Not for kinds with actions.
+   */
+  renderGroup?: (
+    ctx: NotificationRenderContext,
+    notifications: NotificationRecord<TData>[]
+  ) => Promise<Omit<NotificationContent, "list">>;
   actions?: NotificationActionDefinition[];
   /** Applies the user's choice. Must check again that the user may still act. */
   onAction?: (input: NotificationActionInput<TData>) => Promise<{ status: NotificationActionStatus }>;
 };
 
-/** What a channel gets to deliver one notification to one user. */
+/** What a channel gets to deliver one message to one user. */
 export type NotificationDelivery = {
+  /** What the message is about. The newest one, for a grouped message. */
   notification: NotificationRecord;
   content: NotificationContent;
   user: { id: string; email: string; language: string };

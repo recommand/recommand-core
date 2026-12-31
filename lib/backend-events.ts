@@ -1,3 +1,5 @@
+import type { Rule } from "./rules/types";
+
 export const CORE_BACKEND_EVENTS = Object.freeze({
     TEAM_CREATED: "team.created",
     TEAM_BEFORE_DELETE: "team.before_delete",
@@ -10,6 +12,7 @@ export const CORE_BACKEND_EVENTS = Object.freeze({
     TEAM_ROLE_UPDATED: "team.role.updated",
     TEAM_ROLE_DELETED: "team.role.deleted",
     TEAM_MEMBER_ROLES_CHANGED: "team.member.roles_changed",
+    RULE_ACTION_GIVEN_UP: "rule.action.given_up",
 });
 
 /**
@@ -19,6 +22,22 @@ export const CORE_BACKEND_EVENTS = Object.freeze({
 export type TeamDeletionEvent = {
     teamId: string;
     deletedBy: string | null;
+};
+
+/** The context of `RULE_ACTION_GIVEN_UP`: a delivery of a rule action failed and is not retried. */
+export type RuleActionGivenUpEvent = {
+    teamId: string;
+    rule: Pick<Rule, "actions" | "enabled" | "id" | "name">;
+    actionIndex: number;
+    /** What the last attempt ran into. */
+    error: string | null;
+    /** The status a webhook's endpoint answered the last attempt with, or null when there was no answer. */
+    responseStatus: number | null;
+    /**
+     * The last delivery of the action that succeeded before this one, if any. It
+     * is the same for all failures until the action works again.
+     */
+    lastSucceededId: string | null;
 };
 
 export type BackendEventListener<T> = (event: string, context: T) => void | Promise<void>;

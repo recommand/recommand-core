@@ -19,7 +19,7 @@ const _getPreferences = server.get(
     operationId: "getNotificationPreferences",
     summary: "Get my notification preferences",
     description:
-      "Every notification kind, grouped, with the channels the signed-in user gets it through: their own choice, or the kind's defaults.",
+      "Every notification kind that is set for the whole account, grouped, with the channels the signed-in user gets it through: their own choice, or the kind's defaults.",
     tags: [NOTIFICATIONS_TAG],
     responses: {
       ...describeSuccessResponse("The preferences", preferencesResponse),
@@ -45,7 +45,7 @@ const _setPreference = server.put(
   describeRoute({
     operationId: "setNotificationPreference",
     summary: "Set my channels for a notification kind",
-    description: "Chooses the channels the signed-in user gets one kind through. An empty list turns the kind off.",
+    description: "Chooses the channels the signed-in user gets one account-wide kind through, in every team. An empty list turns the kind off.",
     tags: [NOTIFICATIONS_TAG],
     responses: {
       ...describeSuccessResponse("The preference was saved"),

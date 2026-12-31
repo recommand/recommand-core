@@ -886,6 +886,7 @@ A reason is required,Een reden is verplicht
 Unknown notification kind,Onbekend soort melding
 Could not load notification preferences,Meldingsvoorkeuren konden niet worden geladen
 Could not save the notification preference,De meldingsvoorkeur kon niet worden opgeslagen
+You are not a member of this team,Je bent geen lid van dit team
 Your choice is recorded. You can close this page.,Je keuze is vastgelegd. Je kunt deze pagina sluiten.
 Already handled,Al afgehandeld
 This request was handled already\, or it is no longer needed. Nothing changed.,Dit verzoek is al afgehandeld of is niet meer nodig. Er is niets veranderd.
@@ -904,3 +905,74 @@ Comment\, optional,Opmerking\, optioneel
 Signing as {0},Je tekent als {0}
 Notifications,Meldingen
 Choose how you hear about what needs your attention.,Kies hoe je hoort wat je aandacht nodig heeft.
+{0} · your own notifications in this team,{0} · je eigen meldingen in dit team
+Your notifications,Je meldingen
+There is nothing you can turn on in this team. Notifications can need a permission you do not have here.,Je kunt in dit team niets inschakelen. Voor meldingen kan een recht nodig zijn dat je hier niet hebt.
+You are not a member of this team\, so you have no notifications in it.,Je bent geen lid van dit team\, dus je hebt er geen meldingen.
+You are not a member of the team in this link,Je bent geen lid van het team in deze link
+Your notifications could not be loaded,Je meldingen konden niet worden geladen
+Reload the page to try again.,Herlaad de pagina om het opnieuw te proberen.
+Notifications on,Meldingen aan
+Notifications off,Meldingen uit
+Could not load your summaries,Je samenvattingen konden niet worden geladen
+You sent several tests already. Try again in a few minutes.,Je hebt al enkele tests verstuurd. Probeer het over een paar minuten opnieuw.
+The test could not be sent. Try again.,De test kon niet worden verstuurd. Probeer het opnieuw.
+This notification can't be in a summary,Deze melding kan niet in een samenvatting
+Your notifications arrive at this address,Je meldingen komen aan op dit adres
+1 notification last week in {0},1 melding vorige week in {0}
+1 new notification in {0},1 nieuwe melding in {0}
+{0} notifications last week in {1},{0} meldingen vorige week in {1}
+{0} new notifications in {1},{0} nieuwe meldingen in {1}
+Weekly,Wekelijks
+Daily,Dagelijks
+You get this email because you asked for a test.,Je krijgt deze e-mail omdat je een test hebt gevraagd.
+You get this every {0} about {1}.,Je krijgt deze e-mail elke {0} over {1}.
+You get this every weekday about {0}.,Je krijgt deze e-mail elke werkdag over {0}.
+Change your notifications,Je meldingen wijzigen
+Test,Test
+Test: {0},Test: {0}
+This is a test. Nothing is waiting for this summary now\, and it is not sent when there is nothing to report.,Dit is een test. Er staat nu niets klaar voor deze samenvatting\, en ze wordt niet verstuurd als er niets te melden is.
+Open {0},{0} openen
+{0}: right away\, {1},{0}: meteen\, {1}
+{0}: right away,{0}: meteen
+{0}: in your summary,{0}: in je samenvatting
+{0} can't be in a summary,{0} kan niet in een samenvatting
+Right away,Meteen
+As soon as it happens,Zodra het gebeurt
+Summary,Samenvatting
+Test sent to {0},Test verstuurd naar {0}
+Send me a test,Stuur me een test
+Your summaries,Je samenvattingen
+A regular email that bundles the topics you choose.,Een regelmatige e-mail die de onderwerpen bundelt die je kiest.
+How often,Hoe vaak
+Every weekday,Elke werkdag
+Every week,Elke week
+Every {0},Elke {0}
+Day of the week,Dag van de week
+On {0},Op {0}
+Send at,Versturen om
+Time zone,Tijdzone
+Next one: {0}\, in {1}. Skipped when there is nothing to report.,Volgende: {0}\, in het {1}. Je krijgt er geen als er niets te melden is.
+Sent to {0} as soon as something happens. Add a summary to also get a regular overview.,Verstuurd naar {0} zodra er iets gebeurt. Voeg een samenvatting toe om ook een regelmatig overzicht te krijgen.
+Sent to {0}\, right away\, in a summary\, or both.,Verstuurd naar {0}\, meteen\, in een samenvatting of allebei.
+You don't hear about a topic with nothing chosen. Several problems at once arrive as one email per topic\, at most every 15 minutes.,Je hoort niets over een onderwerp waarvoor niets is gekozen. Meerdere problemen tegelijk komen aan als één e-mail per onderwerp\, hoogstens elke 15 minuten.
+None yet,Nog geen
+Add a summary,Samenvatting toevoegen
+Once it is added\, choose its topics in the list of notifications.,Kies na het toevoegen de onderwerpen in de lijst met meldingen.
+Edit summary,Samenvatting bewerken
+Actions for {0},Acties voor {0}
+On your schedule,Volgens je schema
+Every {0} at {1},Elke {0} om {1}
+Every weekday at {0},Elke werkdag om {0}
+{0}\, in summaries: {1},{0}\, in samenvattingen: {1}
+None,Geen
+Summary {0},Samenvatting {0}
+Edit {0},{0} bewerken
+You can have up to {0} summaries in a team.,Je kunt maximaal {0} samenvattingen hebben in een team.
+You no longer get this summary. Notifications you get right away stay as they are.,Je krijgt deze samenvatting niet meer. Meldingen die je meteen krijgt\, blijven zoals ze zijn.
+Could not add the summary,De samenvatting kon niet worden toegevoegd
+Could not save the summary,De samenvatting kon niet worden opgeslagen
+Could not remove the summary,De samenvatting kon niet worden verwijderd
+This summary no longer exists,Deze samenvatting bestaat niet meer
+You have the maximum number of summaries in this team,Je hebt het maximale aantal samenvattingen in dit team
+Unknown summary,Onbekende samenvatting

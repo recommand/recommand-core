@@ -309,6 +309,27 @@
       "when": 1793319283283,
       "tag": "20261030001443_goofy_paibok",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798041468190,
+      "tag": "20261223155748_notification_team_preferences",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798455320095,
+      "tag": "20261228105520_notification_deliveries_sent",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1798474229328,
+      "tag": "20261228161029_notification_summaries",
+      "breakpoints": true
     }
   ]
 }
