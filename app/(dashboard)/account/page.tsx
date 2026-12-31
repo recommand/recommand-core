@@ -10,6 +10,7 @@ import { FormField, FormGrid, fieldLabelClassName } from "@core/components/form-
 import { Section } from "@core/components/section";
 import { StatusLabel } from "@core/components/ui/status-pixel";
 import { PasswordInput } from "@core/components/form/password-input";
+import { NotificationPreferencesCard } from "@core/components/notifications/notification-preferences-card";
 import { AsyncButton } from "@core/components/async-button";
 import { TwoFactorSection } from "@core/components/two-factor/two-factor-section";
 import { RemovePasswordDialog } from "@core/components/two-factor/remove-password-dialog";
@@ -192,6 +193,8 @@ export default function AccountPage() {
           </Section>
 
           <TwoFactorSection />
+
+          <NotificationPreferencesCard />
 
           <SessionsCard />
 

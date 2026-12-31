@@ -19,10 +19,12 @@ import login from "./api/login";
 import teamLogo from "./api/team-logo";
 import manifest from "./api/manifest";
 import rules from "./api/rules";
+import notifications from "./api/notifications";
 import { initializeApiKeyCronJobs } from "./data/api-key-cron";
 import { initializeAuthChallengeCronJobs } from "./data/auth-challenge-cron";
 import { initializeIdempotencyKeyCronJobs } from "./data/idempotency-keys-cron";
 import { initializeOAuthClientCronJobs } from "./data/oauth-client-cron";
+import { initializeNotificationCronJobs } from "./data/notifications/cron";
 import { initializeRuleCronJobs } from "./data/rules/cron";
 import { initializeMetricsServer } from "./lib/metrics";
 import { ensureCliOAuthClient } from "./lib/oauth/cli-client";
@@ -42,6 +44,7 @@ export async function init(app: RecommandApp, server: Server) {
 
   await initializeIdempotencyKeyCronJobs(logger);
   await initializeRuleCronJobs(logger);
+  initializeNotificationCronJobs(logger);
   initializeApiKeyCronJobs(logger);
   initializeAuthChallengeCronJobs(logger);
   initializeOAuthClientCronJobs(logger);
@@ -74,5 +77,6 @@ server.route("/", twoFactor);
 server.route("/", teamLogo);
 server.route("/", manifest);
 server.route("/", rules);
+server.route("/", notifications);
 
 export default server;

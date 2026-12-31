@@ -77,10 +77,12 @@ export const Button = ({
   children,
   variant = 'primary',
   href,
+  style,
 }: {
   children: React.ReactNode;
   href: string;
   variant?: 'primary' | 'secondary';
+  style?: React.CSSProperties;
 }) => (
   <ReactEmailButton
     href={href}
@@ -99,6 +101,7 @@ export const Button = ({
             color: colors.ink,
             border: `1px solid ${colors.line}`,
           }),
+      ...style,
     }}
   >
     {children}

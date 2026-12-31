@@ -104,12 +104,14 @@ type SessionVerificationOptions = {
    * email started: only for what they need to choose how to log in. Everywhere else it doesn't count.
    */
   allowBeforeLoginChoice?: boolean;
+  /** Limits the ways that count, for example to a browser session only. */
+  allowedMethods?: AuthenticationMethod[];
 };
 
 export async function verifySession(
   c: Context,
   extensions: SessionVerificationExtension[] = [],
-  { allowBeforeLoginChoice = false }: SessionVerificationOptions = {}
+  { allowBeforeLoginChoice = false, allowedMethods }: SessionVerificationOptions = {}
 ): Promise<{
   userId: string | null;
   isAdmin: boolean;
@@ -121,14 +123,15 @@ export async function verifySession(
   }
 
   const verifyCookie: SessionVerificationExtension = (context) => verifySessionCookie(context, allowBeforeLoginChoice);
-  const verificationMethods: Array<[SessionVerificationExtension, AuthenticationMethod]> = [
+  const allMethods: Array<[SessionVerificationExtension, AuthenticationMethod]> = [
     [verifyCookie, "cookie"],
     [verifyJwtAuth, "apiKey"],
     [verifyBasicAuth, "apiKey"],
     ...extensions.map((extension) => [extension, "extension"] as [SessionVerificationExtension, AuthenticationMethod]),
     // After the existing methods, which it leaves as they are
     [verifyOAuthAccessToken, "oauth"],
-  ]
+  ];
+  const verificationMethods = allMethods.filter(([, label]) => !allowedMethods || allowedMethods.includes(label));
 
   let authenticated: { result: Session; method: AuthenticationMethod } | null = null;
 
