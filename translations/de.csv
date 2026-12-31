@@ -869,3 +869,7 @@ Team security,Teamsicherheit
 The two-factor authentication requirement of {0} was turned off. From now on its members can act in the team after logging in with their password alone.,Die vorgeschriebene Zwei-Faktor-Authentifizierung für {0} wurde deaktiviert. Ab sofort können die Mitglieder im Team arbeiten\, nachdem sie sich nur mit ihrem Passwort angemeldet haben.
 Go to the team,Zum Team
 If this wasn't meant to happen\, turn the requirement back on and contact support.,Falls das nicht beabsichtigt war\, schalten Sie die Vorgabe wieder ein und wenden Sie sich an den Support.
+Password changed,Passwort geändert
+The password of your {0} account was changed. You were signed out everywhere else.,Das Passwort Ihres {0}-Kontos wurde geändert. Sie wurden überall sonst abgemeldet.
+A password was set for your {0} account. It can now be used to log in\, together with your second factor.,Für Ihr {0}-Konto wurde ein Passwort festgelegt. Es kann jetzt zusammen mit Ihrem zweiten Faktor zur Anmeldung verwendet werden.
+If this wasn't you\, reset your password right away with "Forgot your password?" on the login page and contact support.,Wenn Sie das nicht waren\, setzen Sie Ihr Passwort sofort über "Passwort vergessen?" auf der Anmeldeseite zurück und wenden Sie sich an den Support.

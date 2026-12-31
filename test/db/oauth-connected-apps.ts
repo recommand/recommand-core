@@ -52,7 +52,8 @@ beforeEach(async () => {
   await pool.query(`INSERT INTO oauth_clients (id, kind, allowed_permissions, name, grant_types, redirect_uris, token_endpoint_auth_method, metadata_fetched_at) VALUES
     ('dcr_app', 'dynamic', NULL, 'Example', '{authorization_code}', '{https://app.example.com/callback}', 'none', NULL),
     ('https://cli.example.com/client.json', 'dynamic', NULL, NULL, '{authorization_code}', '{http://127.0.0.1/callback}', 'none', now()),
-    ('first_party_cli', 'first_party', '{test.global}', 'Support CLI', '{authorization_code,refresh_token}', '{http://127.0.0.1/callback}', 'none', NULL)`);
+    ('first_party_cli', 'first_party', '{test.global}', 'Support CLI', '{authorization_code,refresh_token}', '{http://127.0.0.1/callback}', 'none', NULL),
+    ('first_party_app', 'first_party', NULL, 'Desktop', '{authorization_code,refresh_token}', '{http://127.0.0.1/callback}', 'none', NULL)`);
 });
 
 const grantFor = async (userId: string, teamIds: string[], permissionIds: string[], clientId = "dcr_app") => {
@@ -115,17 +116,18 @@ describe("listing connected apps", () => {
   });
 
   test("shows an app connected more than once as one app, with what it holds altogether", async () => {
-    const first = await grantFor("member", ["one"], ["test.read", "test.write"]);
+    // Connected on two devices: a first-party app keeps the grant of each
+    const first = await grantFor("member", ["one"], ["test.read", "test.write"], "first_party_app");
     await pool.query("UPDATE oauth_grants SET created_at = now() - interval '1 day', last_used_at = now() - interval '1 hour' WHERE id = $1", [
       first.id,
     ]);
-    await grantFor("member", ["one", "two"], ["test.read"]);
+    await grantFor("member", ["one", "two"], ["test.read"], "first_party_app");
 
     const { body } = await list(await cookie());
     const { rows } = await pool.query("SELECT created_at, last_used_at FROM oauth_grants WHERE id = $1", [first.id]);
     expect(body.apps).toEqual([
       {
-        client: { firstParty: false, host: null, id: "dcr_app", name: "Example", uri: null },
+        client: { firstParty: true, host: null, id: "first_party_app", name: "Desktop", uri: null },
         connectedAt: rows[0].created_at.toISOString(),
         globalPermissions: [],
         lastUsedAt: rows[0].last_used_at.toISOString(),
@@ -152,7 +154,7 @@ describe("listing connected apps", () => {
 
   test("shows which of a team's resources an app was limited to, by name", async () => {
     await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('member', 'one', 'test.things'), ('member', 'two', 'test.things')");
-    const client = (await findClient("dcr_app"))!;
+    const client = (await findClient("first_party_app"))!;
     const connect = (resourceIds: string[], teamIds = ["one"]) =>
       createGrant({
         client,
@@ -208,7 +210,7 @@ describe("listing connected apps", () => {
 
   test("doesn't call an app limited when one of its grants reaches the whole team with another permission", async () => {
     await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('member', 'one', 'test.things'), ('member', 'one', 'test.things_write')");
-    const client = (await findClient("dcr_app"))!;
+    const client = (await findClient("first_party_app"))!;
     await createGrant({
       client,
       permissionIds: ["test.things"],
@@ -242,6 +244,19 @@ describe("listing connected apps", () => {
     expect((await list(await cookie())).body.apps[0].teams[0].resourceScopeTypes).toEqual([
       { id: "test.thing", name: "Things", resources: [{ id: "thing_a", name: "THING A" }] },
     ]);
+  });
+
+  test("shows a registered app with what it was granted last, and an app named by its metadata document with what it holds altogether", async () => {
+    await grantFor("member", ["one"], ["test.read", "test.write"]);
+    await grantFor("member", ["one"], ["test.read"]);
+    await grantFor("member", ["one"], ["test.read", "test.write"], "https://cli.example.com/client.json");
+    await grantFor("member", ["one"], ["test.read"], "https://cli.example.com/client.json");
+
+    const { body } = await list(await cookie());
+    const held = Object.fromEntries(
+      body.apps.map((app: any) => [app.client.id, app.teams.map((team: any) => team.permissions.map((permission: { id: string }) => permission.id))])
+    );
+    expect(held).toEqual({ dcr_app: [["test.read"]], "https://cli.example.com/client.json": [["test.read", "test.write"]] });
   });
 
   test("shows and disconnects a first-party app with global permissions", async () => {
